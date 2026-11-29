@@ -21,6 +21,6 @@ Ne jamais réordonner ces champs pour « remonter » un courant ou un pays jugé
 
 - Le critère est **industriel et biographique, jamais évaluatif** : il ne sert pas à départager les auteurs des artisans.
 
-- Ne proposer aucun nom antérieur à 1950 sans avoir vérifié la source : sur cette période les attributions de mémoire sont peu fiables.
+- Vérifier le type de source, pas seulement son nombre : plusieurs notices encyclopédiques concordantes peuvent recopier une même affirmation non sourcée. Une trace documentaire unique — registre, catalogue d'archive, presse d'époque, entretien contemporain — prime sur la répétition tertiaire.
 
 - Ne pas proposer de nom en l'absence de consensus académique. Quand ce critère entre en conflit avec la cohérence interne d'une catégorie large (par exemple le bas de tableau du CINEMA BIS EUROPEEN), signaler le conflit au lieu de trancher seul.
