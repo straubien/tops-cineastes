@@ -17,9 +17,17 @@ Ne jamais réordonner ces champs pour « remonter » un courant ou un pays jugé
 
 Ces règles valent pour tous les courants, quels que soient le pays et l'époque : elles portent sur des formes de carrière et des modes de production, jamais sur un cinéma national en particulier.
 
+**Ordre de lecture.** Déterminer d'abord l'axe du courant, car c'est lui qui désigne le critère ; appliquer ensuite le critère de cet axe ; n'arbitrer qu'en dernier recours. Les vérifications de la dernière section valent pour tous les axes.
+
+### Par où commencer : l'axe désigne le critère
+
+- **Trois axes, trois critères, et c'est voulu.** Les `periode` se décident au **régime de production**, départagé au besoin par les trois dimensions ci-dessus. Les `categorie` se décident au **circuit** de production et de distribution, avec la règle du passage substantiel, répété et délibéré. Les `mouvement`, `groupe` et `collectif` se décident à l'**appartenance effective au réseau** — qui a travaillé avec qui. Ces critères diffèrent à dessein : c'est ce qui fait que les trois axes disent trois choses distinctes d'une même carrière, au lieu de la répéter.
+
 - **Le critère d'appartenance est le centre de gravité de la carrière, pas son point de départ.** Si le centre de gravité est dans le courant, celui-ci est un rattachement de plein droit. S'il est ailleurs, un passage substantiel — répété et délibéré, pas un ou deux titres isolés — justifie un rattachement, mais jamais en tant que **seul** courant du cinéaste : sinon la fiche le juge au lieu de le décrire.
 
 - **Une filmographie d'un seul film a quand même un centre de gravité.** La clause des « un ou deux titres isolés » ne vaut que pour le cas où le centre de gravité est **ailleurs**. Quand toute l'œuvre tient dans un ou deux films, ces films *sont* le centre de gravité, et le rattachement est de plein droit. Une filmographie mince n'est pas une filmographie sans appartenance : ne laisser sans courant que ce qui est réellement indécidable, jamais ce qui est seulement bref.
+
+### Axe `periode` : le régime de production
 
 - **Pour un courant de type `periode`, c'est le régime de production qui décide, pas la date.** Un premier film tombant dans la fenêtre ne suffit pas à y rattacher quelqu'un ; un premier film antérieur ne l'en exclut pas ; et avoir tourné pendant la fenêtre ne suffit pas non plus. La question est : **la pratique du cinéaste a-t-elle changé avec le régime, ou a-t-il poursuivi la précédente dans l'époque nouvelle ?** Le critère joue dans les deux sens, et trois configurations reviennent :
   - débuter dans la fenêtre mais **hors du mode de production qui la définit** — en financement autonome là où la période est celle des studios intégrés — rattache à la période suivante, pas à celle-là ;
@@ -36,15 +44,19 @@ Ces règles valent pour tous les courants, quels que soient le pays et l'époque
 
 - **Pour une période ouverte, le test de la queue se lit contre l'arc de la carrière, non contre la fenêtre.** Une période sans borne de fermeture est par construction celle où tout cinéaste mort a cessé de tourner : appliquée à la lettre, la règle de la queue l'en viderait. La question devient alors si la série postérieure constitue une phase distincte de la carrière ou l'épuisement d'une forme fixée avant la borne.
 
-- **Quand aucune période ne couvre le régime d'un cinéaste, signaler le manque au lieu de rattacher par la date.** Des bornes contiguës laissent des angles morts : un régime qui se prolonge au-delà de la fermeture de sa période n'a plus de rattachement disponible, et un mode de production précoce qui anticipe la période suivante n'en a pas encore. Un rattachement pris faute de mieux décrit des dates et non un régime : le signaler comme tel plutôt que le présenter comme fondé.
+- **Quand aucune période ne couvre le régime d'un cinéaste, signaler le manque au lieu de rattacher par la date.** Des bornes contiguës laissent des angles morts : un régime qui se prolonge au-delà de la fermeture de sa période n'a plus de rattachement disponible, et un mode de production précoce qui anticipe la période suivante n'en a pas encore. Un rattachement pris faute de mieux décrit des dates et non un régime : le signaler comme tel plutôt que le présenter comme fondé. Troisième cas : un circuit parallèle là où les périodes disponibles ne périodisent qu'un régime de studio — le cinéaste n'a alors **aucune période**, et c'est la forme de la table, non une lacune de saisie.
 
-- **Trois axes, trois critères, et c'est voulu.** Les `periode` se décident au **régime de production**, départagé au besoin par les trois dimensions ci-dessus. Les `categorie` se décident au **circuit** de production et de distribution, avec la règle du passage substantiel, répété et délibéré. Les `mouvement`, `groupe` et `collectif` se décident à l'**appartenance effective au réseau** — qui a travaillé avec qui. Ces critères diffèrent à dessein : c'est ce qui fait que les trois axes disent trois choses distinctes d'une même carrière, au lieu de la répéter.
-
-- **Un précurseur n'est pas un membre.** Préparer un mouvement n'y fait pas entrer : les cinéastes dont la littérature établit la filiation en amont relèvent de sa généalogie, et la généalogie ne s'enregistre pas comme une appartenance. Corollaire : un `mouvement` dont les bornes reprennent une périodisation consacrée se décide à ce **canon** plutôt qu'au réseau, puisque sa date d'ouverture est déjà celle d'un film fondateur désigné par la littérature. Toute entorse au critère du réseau doit rester nommée comme telle, courant par courant.
+### Axe `categorie` : le circuit de production et de distribution
 
 - **Quand le financement et la distribution relèvent de circuits différents, c'est l'échelle et le mode de sortie qui tranchent.** Un film financé hors des majors mais distribué par l'une d'elles à budget de studio et en sortie large relève du circuit de cette major : le negative pickup, la prévente internationale, la mini-major et la filiale spécialisée sont les instruments ordinaires du circuit dominant, non des circuits parallèles. Le circuit parallèle se reconnaît à la conjonction d'un budget bas et d'une sortie limitée ou d'une acquisition en festival — jamais à la seule identité du financier.
 
 - **Une société de production détenue par le cinéaste n'est pas en soi de l'indépendance.** Quand le financement et la distribution viennent d'un acteur dominant du secteur, le circuit est celui de cet acteur, quelle que soit l'enseigne au générique : pas de rattachement à une catégorie définie par un circuit parallèle. Un rôle institutionnel ne vaut pas davantage — fonder une structure, un festival ou un fonds concerne les films des autres. Le critère porte sur le circuit des films que le cinéaste a lui-même réalisés.
+
+### Axes `mouvement`, `groupe`, `collectif` : l'appartenance au réseau
+
+- **Un précurseur n'est pas un membre.** Préparer un mouvement n'y fait pas entrer : les cinéastes dont la littérature établit la filiation en amont relèvent de sa généalogie, et la généalogie ne s'enregistre pas comme une appartenance. Corollaire : un `mouvement` dont les bornes reprennent une périodisation consacrée se décide à ce **canon** plutôt qu'au réseau, puisque sa date d'ouverture est déjà celle d'un film fondateur désigné par la littérature. Toute entorse au critère du réseau doit rester nommée comme telle, courant par courant.
+
+### Vérifications valables sur tous les axes
 
 - **Le courant qualifie une personne, pas un film.** Un film peut appartenir au cycle sans que son réalisateur appartienne au courant. Toujours vérifier qui a produit et distribué, pas seulement qui a signé.
 
