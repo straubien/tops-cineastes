@@ -64,8 +64,4 @@ Ces règles valent pour tous les courants, quels que soient le pays et l'époque
 
 - Ne pas proposer de nom en l'absence de consensus académique. Quand ce critère entre en conflit avec la cohérence interne d'une catégorie large — typiquement son bas de tableau, là où les rattachements sont les plus minces — signaler le conflit au lieu de trancher seul.
 
-<!-- ======== CLAUSE FACULTATIVE : supprimer ce bloc, marqueurs compris, pour l'écarter ======== -->
-
 - **Un rattachement qui met hors période les films par lesquels un cinéaste est connu doit être suspecté avant d'être retenu.** Non que la notoriété soit un critère — elle ne l'est pas — mais l'écart signale presque toujours que le régime a été mal spécifié en amont.
-
-<!-- ======== fin de la clause facultative ======== -->
