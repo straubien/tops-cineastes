@@ -2141,7 +2141,9 @@ function renderProfilPortrait(name,cin){
     var allKeys=courKeys.concat(catKeys).sort(function(a,b){return courantCount[b]-courantCount[a];});
     var allHtml=allKeys.slice(0,15).map(function(k){
       var isCat=tcCourantType(Number(k))==='categorie';
-      return '<span class="pp-mention'+(isCat?' pp-mention-categorie':'')+'"><span class="pp-mention-lab">'+escapeHtml(tcCourantLabel(Number(k)))+'</span><b>'+courantCount[k]+'</b></span>';
+      // Même puce, mêmes classes, même compteur : elle mène désormais à la
+      // fiche du courant (cf. tcActiverEtiquettesCourant).
+      return '<span class="pp-mention'+(isCat?' pp-mention-categorie':'')+'" data-courant-id="'+escapeHtml(String(k))+'" style="cursor:pointer"><span class="pp-mention-lab">'+escapeHtml(tcCourantLabel(Number(k)))+'</span><b>'+courantCount[k]+'</b></span>';
     }).join('');
     html+='<div class="pp-card"><div class="pp-card-head">'+t('pp_courants_categories')+'</div>'
       +'<div class="pp-mentions">'+allHtml+'</div>'
@@ -2164,6 +2166,7 @@ function renderProfilPortrait(name,cin){
   }
 
   host.innerHTML=html;
+  tcActiverEtiquettesCourant(host);
   block.style.display='';
 }
 
@@ -2732,7 +2735,10 @@ function openFiche(c){
   if(ficheCourantIds.length){
     var badgesHtml=ficheCourantIds.map(function(id){
       var badgeCls=tcCourantType(id)==='categorie'?'fiche-mention-badge fiche-mention-badge-categorie':'fiche-mention-badge';
-      return '<span class="'+badgeCls+'">'+escapeHtml(tcCourantLabel(id))+'</span>';
+      // L'étiquette mène à la fiche du courant (cf. tcActiverEtiquettesCourant,
+      // appelée plus bas). Elle reste le MÊME <span>, avec les mêmes classes :
+      // seul le curseur dit qu'elle mène quelque part.
+      return '<span class="'+badgeCls+'" data-courant-id="'+escapeHtml(String(id))+'" style="cursor:pointer">'+escapeHtml(tcCourantLabel(id))+'</span>';
     }).join('');
     ficheCourantHtml='<div class="fiche-courant">'+badgesHtml+'</div>';
   }
@@ -2764,6 +2770,7 @@ function openFiche(c){
     +fbHtml;
 
   wirePortraitFallbacks(document.getElementById('fiche-content'));
+  tcActiverEtiquettesCourant(document.getElementById('fiche-content'));
   tcChargerLienFacebook(c, document.getElementById('fiche-fb-slot'));
 
   var inner=document.getElementById('contribs-inner');
@@ -2831,6 +2838,50 @@ var _tcFicheEtape = false;     // une etape d'historique nous appartient-elle ?
 var _tcRetourInterne = false;  // ce retour en arriere, est-ce nous qui l'avons demande ?
 var _tcRestitution = false;    // sommes-nous en train de rouvrir une fiche ?
 
+// ── OU EN ETAIT LE DEFILEMENT DE LA FICHE QUITTEE ───────────────────────
+// Ouvrir un cineaste depuis la liste d'une fiche courant, puis revenir en
+// arriere, ramenait EN HAUT de la liste : la liste etait bien reconstruite a
+// l'identique, mais le defilement etait perdu. Deux raisons, toutes deux
+// traitees ici :
+//   1. c'est #fiche-overlay qui defile (overflow-y:auto), et le masquer
+//      (display:none) remet son scrollTop a zero — la valeur doit donc etre
+//      relevee AVANT la fermeture ;
+//   2. tcOuvrirOverlay pose le focus sur le premier element de la fiche, tout
+//      en haut : d'ou le preventScroll qui l'accompagne desormais.
+//
+// La position est rangee DANS L'ETAPE D'HISTORIQUE qui retient la fiche, et
+// non dans une variable : c'est l'etape qui sait quelle fiche on rouvre, et
+// deux niveaux d'enchainement (Statistiques → courant → cineaste) gardent
+// ainsi chacun le sien.
+function tcMemoriserDefilementFiche(){
+  var ov = document.getElementById('fiche-overlay');
+  if(!ov) return;
+  var etat = history.state;
+  var d = etat && etat.fiche;
+  // `fiche` peut valoir « true » : une fiche qu'on ne sait pas rouvrir n'a
+  // rien a retenir.
+  if(!d || typeof d !== 'object') return;
+  var copie = {};
+  Object.keys(d).forEach(function(k){ copie[k] = d[k]; });
+  copie.y = ov.scrollTop;
+  try{ history.replaceState({fiche: copie}, '', location.href); }catch(e){}
+}
+
+// Repose la position relevee au depart. Deux fois : tout de suite, le contenu
+// de la fiche etant deja en place quand tcOuvrirOverlay rend l'overlay
+// visible ; puis a l'image suivante, car une fiche dont la mise en page n'est
+// pas tout a fait finie bornerait le defilement a une valeur trop petite.
+function tcRestaurerDefilementFiche(y){
+  if(!y) return;
+  var ov = document.getElementById('fiche-overlay');
+  if(!ov) return;
+  var poser = function(){
+    if(ov.classList.contains('visible')) ov.scrollTop = y;
+  };
+  poser();
+  if(typeof requestAnimationFrame === 'function') requestAnimationFrame(poser);
+}
+
 // Chaque etape d'historique retient CE QUI etait ouvert. C'est ce qui permet
 // au bouton Retour de rouvrir la fiche precedente au lieu de tout fermer :
 // depuis les Statistiques, une fiche Courant puis une fiche Cineaste font
@@ -2861,6 +2912,10 @@ function tcRestituerFiche(d){
     tcFermerOverlay();
     return false;
   } finally { _tcRestitution = false; }
+  // La fiche est rouverte a l'identique : on y repose le defilement releve au
+  // moment ou on l'avait quittee, pour retrouver la liste a l'endroit exact
+  // ou on l'avait laissee.
+  tcRestaurerDefilementFiche(d.y);
   return true;
 }
 
@@ -2947,7 +3002,10 @@ function tcOuvrirOverlay(titre, adresse, etat){
   ov.addEventListener('keydown', tcPiegerFocus);
   setTimeout(function(){
     var f = ov.querySelector('[tabindex="0"],button,a');
-    if(f) f.focus();
+    // preventScroll : le premier element d'une fiche est son bouton Retour,
+    // tout en haut. Lui donner le focus ferait remonter une fiche rouverte a
+    // l'endroit ou on l'avait quittee (cf. tcRestaurerDefilementFiche).
+    if(f){ try{ f.focus({preventScroll:true}); }catch(e){ f.focus(); } }
   }, 50);
 }
 
@@ -2970,6 +3028,9 @@ function tcFermerOverlay(){
 // arriverait apres l'ouverture suivante et annulerait son adresse.
 function closeFiche(enchainement){
   var ouverte = tcFicheOuverte();
+  // AVANT la fermeture, et non apres : masquer l'overlay remet son defilement
+  // a zero, la position ne serait plus lisible.
+  if(ouverte) tcMemoriserDefilementFiche();
   tcFermerOverlay();
   if(!ouverte) return;
   // On ferme pour ouvrir autre chose : l'etape de CETTE fiche reste en
@@ -4486,6 +4547,37 @@ function renderCourantDetailList(){
   container.innerHTML='';
   container.appendChild(listDiv);
 }
+
+// ── LES ETIQUETTES DE COURANT MENENT A LA FICHE DU COURANT ──────────────
+// Le nom d'un courant s'affichait sans mener nulle part sur la fiche cineaste
+// comme dans le portrait de cinephile, alors que la frise des Statistiques,
+// elle, ouvrait deja la fiche du courant : le meme libelle etait cliquable ici
+// et mort la. Toute etiquette portant un « data-courant-id » ouvre desormais
+// cette fiche.
+//
+// AUCUN CHANGEMENT D'APPARENCE : ce sont les memes <span>, avec les memes
+// classes. On n'y ajoute que ce qui rend un element utilisable sans souris —
+// role="button", tabindex, Entree et Espace — par tcRendreActivable, comme
+// partout ailleurs sur le site.
+//
+// Pas d'aria-label : le texte de l'etiquette est deja le nom du courant (et,
+// dans le portrait, son nombre d'occurrences), et un libelle impose le
+// masquerait au lecteur d'ecran.
+function tcActiverEtiquettesCourant(racine){
+  if(!racine) return;
+  racine.querySelectorAll('[data-courant-id]').forEach(function(el){
+    var id=Number(el.getAttribute('data-courant-id'));
+    if(!id) return;
+    tcRendreActivable(el, function(){
+      // Depuis une fiche deja ouverte, on enchaine (l'etape d'historique de
+      // la fiche quittee reste en place, et le Retour y ramenera) ; depuis une
+      // page, il n'y a rien a refermer.
+      if(tcFicheOuverte()) closeFiche(true);
+      openCourantDetail(id);
+    });
+  });
+}
+
 function openCourantDetail(courantId){
   var courant=tcCourantLabel(courantId);
   var cin=DATA.cineastes.filter(function(c){

@@ -4031,8 +4031,35 @@ function courantNomFr(id){
   return row ? row.nom_fr : ('#' + id);
 }
 
+// ── LES PLUS UTILISÉS, EN TÊTE DU SÉLECTEUR ────────────────────────────
+// Cent cinquante entrées dans une liste déroulante, c'est un annuaire : on y
+// repose presque toujours l'une des mêmes quinze. Un groupe « Les plus
+// utilisés » s'ouvre donc au-dessus des deux groupes de famille, qui restent
+// intacts — exactement comme dans « Mes tops » côté public (cf. index.js,
+// mtRemplirCourantSelect) : le même geste, fait au même endroit, trouve ici
+// la même aide.
+//
+// LE CLASSEMENT SE LIT SUR L'INDEX LUI-MÊME, à chaque rendu d'un sélecteur :
+// rien n'est codé en dur, rien n'est demandé de plus à la base, et le haut de
+// la liste suit le catalogue quand il bouge.
+var COURANT_SLOT_FREQUENTS_MAX = 12;
+
+// Combien de fiches cinéaste portent chaque entrée du catalogue. Les QUATRE
+// colonnes comptent : un courant 4 est un rattachement comme un autre, et
+// c'est déjà ainsi que l'onglet « Cinéastes rattachés » les compte.
+function compteCourantsParFiche(){
+  var n = {};
+  ((DATA && DATA.cineastes) || []).forEach(function(c){
+    [c.courant, c.courant2, c.courant3, c.courant4].forEach(function(id){
+      if(id) n[Number(id)] = (n[Number(id)] || 0) + 1;
+    });
+  });
+  return n;
+}
+
 // Options d'un sélecteur d'emplacement : tout le catalogue, courants et
-// catégories séparés, libellés en français (la référence stockée en base).
+// catégories séparés, libellés en français (la référence stockée en base),
+// précédés des plus utilisés.
 function courantSlotOptionsHtml(selectedId){
   var rows = courantCatalogueRows().slice().sort(function(a, b){
     return String(a.nom_fr || '').localeCompare(String(b.nom_fr || ''), 'fr');
@@ -4041,11 +4068,31 @@ function courantSlotOptionsHtml(selectedId){
     return '<option value="' + r.id + '"' + (Number(r.id) === Number(selectedId) ? ' selected' : '') + '>'
       + escapeHtml(r.nom_fr) + '</option>';
   };
+  // Le groupe des plus utilisés n'écrit JAMAIS « selected », alors que les
+  // groupes de famille le font : une entrée figurant dans les deux porterait
+  // sinon deux fois l'attribut, et c'est la dernière option marquée que le
+  // navigateur retient — le sélecteur afficherait le bon nom, mais pris dans
+  // l'autre groupe. L'emplacement coché reste donc celui de son groupe
+  // alphabétique, où on le cherche des yeux.
+  var optFrequent = function(r){
+    return '<option value="' + r.id + '">' + escapeHtml(r.nom_fr) + '</option>';
+  };
+  // À nombre de fiches égal, l'ordre alphabétique : sans quoi deux entrées à
+  // égalité changeraient de place d'un rendu à l'autre.
+  var compte = compteCourantsParFiche();
+  var frequents = rows.filter(function(r){ return !!compte[Number(r.id)]; })
+    .sort(function(a, b){
+      var ca = compte[Number(a.id)], cb = compte[Number(b.id)];
+      if(ca !== cb) return cb - ca;
+      return String(a.nom_fr || '').localeCompare(String(b.nom_fr || ''), 'fr');
+    })
+    .slice(0, COURANT_SLOT_FREQUENTS_MAX);
   // Groupés par FAMILLE : une « école » ou un « studio » se rangent avec les
   // courants, comme ils s'afficheront sur la fiche publique.
   var courants = rows.filter(function(r){ return tcCourantTypeFamille(r.type) !== 'categorie'; });
   var categories = rows.filter(function(r){ return tcCourantTypeFamille(r.type) === 'categorie'; });
   return '<option value=""' + (selectedId ? '' : ' selected') + '>— emplacement vide —</option>'
+    + (frequents.length ? '<optgroup label="Les plus utilisés">' + frequents.map(optFrequent).join('') + '</optgroup>' : '')
     + (courants.length ? '<optgroup label="Courants">' + courants.map(opt).join('') + '</optgroup>' : '')
     + (categories.length ? '<optgroup label="Catégories">' + categories.map(opt).join('') + '</optgroup>' : '');
 }
