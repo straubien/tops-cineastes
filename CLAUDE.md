@@ -72,6 +72,25 @@ Ces règles valent pour tous les courants, quels que soient le pays et l'époque
 
 - **Un rattachement qui met hors période les films par lesquels un cinéaste est connu doit être suspecté avant d'être retenu.** Non que la notoriété soit un critère — elle ne l'est pas — mais l'écart signale presque toujours que le régime a été mal spécifié en amont.
 
+### Conventions nommées
+
+Ces conventions appliquent les règles ci-dessus à des structures et à des courants nommément. Contrairement aux entorses, elles valent pour tous les cinéastes concernés.
+
+**Circuits**
+
+- **Poverty Row** (Monogram, PRC, Lippert et équivalents) : circuit parallèle, donc catégorie indépendante, sous réserve d'un passage substantiel. **Republic** n'en relève pas : c'est une mini-major de l'ère classique, du circuit dominant.
+- **Exploitation** : la catégorie suit la définition d'Eric Schaefer pour l'exploitation classique (1919–1959 : road-show, colportage, films à scandale), puis les circuits de drive-in, de grindhouse et de vidéo. Une série B de studio ou de Poverty Row n'en relève pas.
+- **Cannon (1979–1989)** : mini-major, donc circuit dominant. Ses films comptent pour la période et ne donnent pas la catégorie d'exploitation. La Cannon d'avant 1979 et ses héritières des années 1990 (21st Century Film, Pathé-Cannon) se jugent au cas par cas.
+- **Distributeurs indépendants des années 1970–1990** (New Line avant 1994, Lions Gate avant 2000, Vestron, Hemdale, Avco Embassy, New World…) : au cas par cas, selon l'échelle de sortie.
+- **A24, Neon et distributeurs comparables** : indépendants, pas mini-majors. Leurs films à budget bas relèvent du circuit parallèle.
+- **Plateformes** (Netflix, Amazon, Apple, Hulu…) : leurs grandes productions originales comptent comme circuit dominant, leurs acquisitions de festival comme circuit parallèle.
+- **Animation de studio** : un réalisateur d'animation pour une major (Disney, Warner, Pixar, DreamWorks Animation, Illumination…) reçoit la période du circuit dominant en plus de la catégorie d'animation.
+- **Catégorie qui précise un circuit** : elle s'ajoute à la catégorie plus large au lieu de la remplacer. Ainsi `RACE FILMS` va avec `CINEMA INDEPENDANT AMERICAIN`, comme un mouvement né dans un circuit (`MUMBLECORE`) n'exclut pas la catégorie de ce circuit.
+
+**Canons**
+
+- **`NOUVEL HOLLYWOOD`** : seul le noyau qui fait consensus dans la littérature est retenu (Elsaesser, Horwath et King, *The Last Great American Picture Show* ; Biskind ; BFI). Les précurseurs (Peckinpah, Siegel, Aldrich) n'en sont pas membres, pas plus que les membres disputés (Forman, Milius, Beatty, Fonda, Nicholson). Schrader non plus : son appartenance tient à ses scénarios, alors que ses films comme réalisateur sont postérieurs au cœur de la période.
+
 ### Entorses nommées
 
 Chaque entorse à une règle ci-dessus est consignée ici, nommément et avec sa raison. Elle ne fait pas jurisprudence : ne pas l'étendre à un autre cinéaste sans décision explicite.
