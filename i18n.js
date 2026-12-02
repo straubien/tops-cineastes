@@ -115,7 +115,7 @@ var TC_TRANSLATIONS = {
     actu_filter_tops: "Tops",
     actu_filter_courants: "Courants",
     actu_filter_cineastes: "Cinéastes",
-    actu_rattachements: "Rattachements aux courants",
+    actu_rattachements: "Afficher les rattachements aux catégories/courants",
     actu_chargement: "Chargement…",
     actu_vide: "Aucune actualité pour le moment.",
     actu_erreur: "Erreur de chargement des actualités.",
