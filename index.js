@@ -2867,18 +2867,30 @@ function tcMemoriserDefilementFiche(){
   try{ history.replaceState({fiche: copie}, '', location.href); }catch(e){}
 }
 
-// Repose la position relevee au depart. Deux fois : tout de suite, le contenu
-// de la fiche etant deja en place quand tcOuvrirOverlay rend l'overlay
-// visible ; puis a l'image suivante, car une fiche dont la mise en page n'est
-// pas tout a fait finie bornerait le defilement a une valeur trop petite.
+// Repose la position relevee au depart. TROIS FOIS, et chacune a sa raison :
+//   1. tout de suite : le contenu de la fiche est deja en place quand
+//      tcOuvrirOverlay rend l'overlay visible, et poser la position avant que
+//      le navigateur ne peigne evite de montrer le haut de la liste ;
+//   2. une microtache plus tard : la notice d'un courant (courants.description)
+//      est posee par une promesse deja resolue, donc juste apres nous et
+//      AU-DESSUS de la liste. Tant qu'elle manque, la fiche est plus courte et
+//      le navigateur borne le defilement a son maximum du moment : la position
+//      demandee serait perdue. Ce second passage la repose une fois la fiche
+//      a sa vraie hauteur — et toujours avant la premiere image, donc sans
+//      rien faire sauter a l'ecran ;
+//   3. a l'image suivante, filet pour une mise en page qui se termine plus
+//      tard encore.
+// Reposer une position deja atteinte ne fait rien : les trois passages sont
+// sans effet des que la fiche a retrouve sa hauteur.
 function tcRestaurerDefilementFiche(y){
   if(!y) return;
   var ov = document.getElementById('fiche-overlay');
   if(!ov) return;
   var poser = function(){
-    if(ov.classList.contains('visible')) ov.scrollTop = y;
+    if(ov.classList.contains('visible') && ov.scrollTop !== y) ov.scrollTop = y;
   };
   poser();
+  if(typeof Promise === 'function') Promise.resolve().then(poser);
   if(typeof requestAnimationFrame === 'function') requestAnimationFrame(poser);
 }
 
@@ -3031,14 +3043,27 @@ function closeFiche(enchainement){
   // AVANT la fermeture, et non apres : masquer l'overlay remet son defilement
   // a zero, la position ne serait plus lisible.
   if(ouverte) tcMemoriserDefilementFiche();
-  tcFermerOverlay();
+  // ── POURQUOI L'OVERLAY N'EST PAS TOUJOURS MASQUE ICI ──────────────────
+  // Rendre l'etape d'historique peut ramener a une fiche PRECEDENTE — la
+  // fiche Courant d'ou un cineaste a ete ouvert. Masquer l'overlay
+  // maintenant pour le rouvrir au « popstate », c'est-a-dire une image plus
+  // tard, donnait un clignotement en deux temps : la page apparaissait le
+  // temps d'une image derriere le voile sombre, puis la fiche rejouait son
+  // animation d'ouverture — elle repart a chaque fois que l'element repasse
+  // de display:none a display:flex — et toute la liste remontait en fondu.
+  // Invisible tant que la fiche se rouvrait en haut, sur son bandeau noir ;
+  // flagrant des lors qu'elle se rouvre au milieu de la liste.
+  // On laisse donc l'overlay en place, et c'est le gestionnaire de
+  // « popstate » qui referme, s'il n'a aucune fiche a rouvrir.
+  var rendreEtape = ouverte && !enchainement && _tcFicheEtape;
+  if(!rendreEtape) tcFermerOverlay();
   if(!ouverte) return;
   // On ferme pour ouvrir autre chose : l'etape de CETTE fiche reste en
   // place, et la suivante empilera la sienne. Le Retour rouvrira donc
   // celle-ci. On ne touche pas a l'historique ici : history.back() est
   // asynchrone et arriverait apres l'ouverture suivante.
   if(enchainement) return;
-  if(_tcFicheEtape){
+  if(rendreEtape){
     // On consomme l'etape ajoutee a l'ouverture, pour qu'un Retour ulterieur
     // ramene bien a la page precedente et non a la fiche (A-106).
     _tcFicheEtape = false;
