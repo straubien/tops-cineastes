@@ -71,3 +71,9 @@ Ces règles valent pour tous les courants, quels que soient le pays et l'époque
 - Ne pas proposer de nom en l'absence de consensus académique. Quand ce critère entre en conflit avec la cohérence interne d'une catégorie large — typiquement son bas de tableau, là où les rattachements sont les plus minces — signaler le conflit au lieu de trancher seul.
 
 - **Un rattachement qui met hors période les films par lesquels un cinéaste est connu doit être suspecté avant d'être retenu.** Non que la notoriété soit un critère — elle ne l'est pas — mais l'écart signale presque toujours que le régime a été mal spécifié en amont.
+
+### Entorses nommées
+
+Chaque entorse à une règle ci-dessus est consignée ici, nommément et avec sa raison. Elle ne fait pas jurisprudence : ne pas l'étendre à un autre cinéaste sans décision explicite.
+
+- **KRAMER, Stanley — `CINEMA HOLLYWOODIEN CLASSIQUE` et `CINEMA HOLLYWOODIEN POST-CLASSIQUE`, sans frontière de régime propre à sa carrière.** Sa méthode reste la même de 1955 à 1973 : producteur-réalisateur, distribution United Artists. La règle du double rattachement ne donnerait donc qu'une période. Le double est retenu parce que ses deux séries sont des phases de maturité (*The Defiant Ones*, *On the Beach*, *Inherit the Wind* ; *Judgment at Nuremberg*, *Guess Who's Coming to Dinner*) et qu'une période unique mettrait l'une d'elles hors période. La frontière invoquée est celle de l'industrie (fin du Code de production, superproductions en roadshow), non celle de sa carrière.
