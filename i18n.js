@@ -913,7 +913,7 @@ var TC_TRANSLATIONS = {
     actu_filter_tops: "Tops",
     actu_filter_courants: "Movements",
     actu_filter_cineastes: "Filmmakers",
-    actu_rattachements: "Movement links",
+    actu_rattachements: "Show categories/movements links",
     actu_chargement: "Loading…",
     actu_vide: "No news for now.",
     actu_erreur: "Error loading news.",
