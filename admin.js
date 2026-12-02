@@ -4157,7 +4157,8 @@ function saveCourantFicheSlots(c, btn){
 
   showConfirmModal(
     'Enregistrer les emplacements de ' + c.nom + ' ?\n\n' + recap
-      + '\n\nLes propositions validées et les notifications liées seront mises à jour en conséquence.',
+      + '\n\nLes propositions validées et les notifications liées seront mises à jour en conséquence.'
+      + ' Chaque courant ajouté sans proposition préalable recevra son actualité.',
     function(){ applyCourantFicheSlots(c, slots, btn); }
   );
 }
@@ -4205,6 +4206,11 @@ async function applyCourantFicheSlots(c, slots, btn){
   }
   if(nb(rapport.propositions_supprimees) || nb(rapport.notifications_supprimees)){
     detail.push(nb(rapport.propositions_supprimees) + ' proposition(s) et ' + nb(rapport.notifications_supprimees) + ' notification(s) supprimées');
+  }
+  // Rattachement ajouté ici sans proposition préalable : la fonction SQL crée
+  // désormais l'entrée validée qui l'annonce dans les Actualités.
+  if(nb(rapport.propositions_creees)){
+    detail.push(nb(rapport.propositions_creees) + ' actualité(s) de rattachement créée(s)');
   }
   showAdminNotice('Emplacements de « ' + c.nom + ' » enregistrés'
     + (detail.length ? ' — ' + detail.join(', ') + '.' : '.'), true);

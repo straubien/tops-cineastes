@@ -1326,6 +1326,21 @@ function tcMurSplashIgnore(){
   try { return !!sessionStorage.getItem('tc-entered'); } catch(e){ return false; }
 }
 
+// Attente de la liste du back-office quand ce navigateur n'en a aucune en
+// cache (voir la couche 2). 1 500 ms d'attente, plus au plus 1 200 ms pour
+// les images (TC_MUR_ATTENTE_MAX) : on reste sous les 3 s du garde-fou.
+var TC_MUR_ATTENTE_RESEAU = 1500;
+var _murAttenteReseau = null;
+
+// Fin de cette attente, quelle qu'en soit l'issue : on devoile ce qui est en
+// place. Sans effet si l'on n'attendait pas, ou si l'on a deja cesse.
+function tcMurFinAttenteReseau(){
+  if(_murAttenteReseau === null) return;
+  clearTimeout(_murAttenteReseau);
+  _murAttenteReseau = null;
+  tcMurPreparerDevoilement();
+}
+
 // — Couche 2 : ce que ce navigateur a deja vu, applique tout de suite.
 (function(){
   if(tcMurSplashIgnore()){ tcMurDevoiler(); return; }
@@ -1339,6 +1354,18 @@ function tcMurSplashIgnore(){
   // style.css, que le script d'en-tete avait neutralises par anticipation.
   // Rien n'a encore ete montre, donc rien ne « change » a l'ecran.
   if(!_murApplique) document.documentElement.classList.remove('tc-mur-perso');
+  // PAS DE CACHE UTILISABLE : on laisse a la base une courte chance. Un
+  // navigateur qui ne garde rien d'une visite a l'autre — stockage bloque, ou
+  // donnees du site effacees a chaque fermeture, comme sur bien des postes de
+  // bureau — en etait reduit a la « toute premiere visite » a vie, donc au mur
+  // par defaut de style.css, quelle que soit la liste du back-office. On
+  // attend donc la reponse de la couche 3 au plus TC_MUR_ATTENTE_RESEAU ms ;
+  // passe ce delai, ou si elle echoue, on devoile le mur par defaut comme
+  // avant. Le total reste sous le garde-fou de trois secondes d'index.html.
+  if(!_murApplique && typeof TC_SB !== 'undefined' && TC_SB){
+    _murAttenteReseau = setTimeout(tcMurFinAttenteReseau, TC_MUR_ATTENTE_RESEAU);
+    return;
+  }
   tcMurPreparerDevoilement();
 })();
 
@@ -1372,9 +1399,18 @@ function tcMurSplashIgnore(){
     // elle est plus lente, la liste est simplement mise de cote pour la visite
     // suivante, comme le disait deja le commentaire en tete de section.
     if(!_murApplique && !_murDevoile){
-      if(tcMurAppliquer(conf)) tcMurPreparerDevoilement();
+      if(tcMurAppliquer(conf)){
+        // L'attente de la couche 2 a porte ses fruits : on la clot ici sans
+        // devoiler, puisque l'appel qui suit s'en charge avec les bons visages.
+        if(_murAttenteReseau !== null){ clearTimeout(_murAttenteReseau); _murAttenteReseau = null; }
+        tcMurPreparerDevoilement();
+      }
     }
-  }).catch(function(){});
+  }).catch(function(){}).then(function(){
+    // Toute autre issue (erreur, pas de liste, liste inutilisable) : on
+    // devoile le mur par defaut sans attendre la fin du delai.
+    tcMurFinAttenteReseau();
+  });
 })();
 
 function enterSite(){
@@ -4078,6 +4114,18 @@ function applyActuTabSelection(){
 
 // ── Filtres du fil Actualités (Tout / Tops / Courants / Cinéastes) ──
 var ACTU_FILTER_SELECTED='all';
+// ── Rattachements aux courants dans « Tout » : masqués par défaut ──
+// Nombreux, ils noyaient le reste du fil. Sous « Tout », ils n'apparaissent
+// que si le visiteur coche le bouton ; le filtre « Courants » les montre
+// toujours. Le choix est retenu par ce navigateur (simple confort : s'il ne
+// peut pas l'être, on revient au défaut, masqué).
+var ACTU_RATTACHEMENTS=false;
+try{ ACTU_RATTACHEMENTS=localStorage.getItem('tc-actu-rattachements')==='1'; }catch(e){}
+function tcActuBasculerRattachements(){
+  ACTU_RATTACHEMENTS=!ACTU_RATTACHEMENTS;
+  try{ localStorage.setItem('tc-actu-rattachements',ACTU_RATTACHEMENTS?'1':'0'); }catch(e){}
+  applyActuFilterSelection();
+}
 function applyActuFilterSelection(){
   var bar=document.getElementById('actu-filters');
   if(bar){
@@ -4085,9 +4133,17 @@ function applyActuFilterSelection(){
       btn.classList.toggle('active',btn.getAttribute('data-actu-filter')===ACTU_FILTER_SELECTED);
     });
   }
+  // Le bouton n'a de sens que sous « Tout ».
+  var bascule=document.getElementById('actu-rattachements-btn');
+  if(bascule){
+    bascule.style.display=(ACTU_FILTER_SELECTED==='all')?'':'none';
+    bascule.setAttribute('aria-pressed',ACTU_RATTACHEMENTS?'true':'false');
+  }
   var feed=document.getElementById('actu-feed');
   if(!feed||!_actuItemsCache)return;
-  var items=(ACTU_FILTER_SELECTED==='all')?_actuItemsCache:_actuItemsCache.filter(function(it){return it.type===ACTU_FILTER_SELECTED;});
+  var items=(ACTU_FILTER_SELECTED==='all')
+    ?(ACTU_RATTACHEMENTS?_actuItemsCache:_actuItemsCache.filter(function(it){return it.type!=='courants';}))
+    :_actuItemsCache.filter(function(it){return it.type===ACTU_FILTER_SELECTED;});
   if(!items.length){feed.innerHTML='<div class="empty-msg">'+t('actu_vide')+'</div>';tcActuMajBouton();return;}
   // Déposer des milliers de lignes d'un coup dans le document rendait
   // l'arrivée sur la page interminable : on n'en met que les premières, et
@@ -5685,6 +5741,9 @@ document.addEventListener('click',function(e){
       break;
     case 'actu-tout-afficher':
       tcActuToutAfficher();
+      break;
+    case 'actu-rattachements-toggle':
+      tcActuBasculerRattachements();
       break;
     case 'hommages-open':
       tcHommagesOpenCurrent();

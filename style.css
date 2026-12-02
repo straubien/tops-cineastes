@@ -882,9 +882,8 @@ a { text-decoration: none; color: inherit; }
    ko chacun ; c'est exactement la taille d'une tuile sur un écran de
    1440 px, donc aucune image n'est chargée pour rien.
 
-   Le réglage système « réduire les animations » est déjà pris en
-   charge par la règle globale en bas de ce fichier : les fondus
-   s'arrêtent alors sur la première couche, qui reste affichée. */
+   Le réglage système « réduire les animations » NE FIGE PAS ce mur :
+   voir l'exception dans la règle globale en bas de ce fichier. */
 .splash-mur {
   position: absolute;
   inset: 0;
@@ -3482,6 +3481,39 @@ li.tc-nc-sep:not(:first-child) { border-top: 0.5px solid var(--border-dark,#d0c8
 }
 .actu-filter-btn:hover { border-color: var(--rouge); color: var(--rouge-texte); }
 .actu-filter-btn.active { background: var(--rouge); border-color: var(--rouge); color: #fff; }
+/* Case à cocher « Rattachements aux courants » : masqués par défaut sous
+   « Tout ». Repoussée à droite et dessinée en case, pour ne pas se lire
+   comme un cinquième filtre exclusif. */
+.actu-rattachements-btn {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: 'TWCenCondEB', 'Arial Narrow', sans-serif;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 6px 2px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--text-dim, var(--text));
+}
+.actu-rattachements-btn::before {
+  content: "";
+  width: 12px;
+  height: 12px;
+  border: 1.5px solid var(--border-dark);
+  flex-shrink: 0;
+}
+.actu-rattachements-btn:hover { color: var(--rouge-texte); }
+.actu-rattachements-btn:hover::before { border-color: var(--rouge); }
+.actu-rattachements-btn[aria-pressed="true"] { color: var(--text); }
+.actu-rattachements-btn[aria-pressed="true"]::before {
+  background: var(--rouge);
+  border-color: var(--rouge);
+  box-shadow: inset 0 0 0 2px var(--bg, #fff);
+}
 .actu-plus-wrap { display: flex; justify-content: center; margin-top: 1.4rem; }
 .actu-voir-tout {
   font-family: var(--font);
@@ -4151,6 +4183,20 @@ li.tc-nc-sep:not(:first-child) { border-top: 0.5px solid var(--border-dark,#d0c8
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+  /* EXCEPTION : le fondu croisé du mur d'accueil. Ce n'est pas un
+     mouvement — rien ne glisse ni ne zoome, une image en remplace
+     lentement une autre —, et c'est précisément ce que le réglage
+     épargne. La règle ci-dessus le tuait pourtant : sur un poste où
+     Windows a les « effets d'animation » coupés (fréquent sur les PC
+     de bureau et en bureau à distance), l'animation finissait d'emblée,
+     les deux couches redevenaient opaques et le mur restait figé sur
+     ses visages de la couche B. On lui rend donc sa durée et sa
+     répétition ; le mur « fige » (index.js) garde son « animation: none ». */
+  .splash-mur > i::before,
+  .splash-mur > i::after {
+    animation-duration: 32s !important;
+    animation-iteration-count: infinite !important;
   }
 }
 
