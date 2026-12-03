@@ -56,13 +56,9 @@ Ces règles valent pour tous les courants, quels que soient le pays et l'époque
 
 - **Une catégorie définie par les filiales spécialisées ne s'étend pas aux mini-majors.** Quand une catégorie décrit le circuit des filiales « art et essai » détenues par les majors, elle couvre les films que ces filiales — et les sociétés indépendantes pendant qu'une major les détient — financent ou coproduisent. Les mini-majors, qui produisent pour le marché de masse, relèvent du circuit dominant et comptent pour la période, non pour cette catégorie. Un film produit hors de ces structures et seulement acquis en festival par une filiale reste du circuit parallèle.
 
-- **Un `studio` se décide comme une catégorie, au circuit de production.** Il rattache les cinéastes qui ont réalisé pour lui un passage substantiel, répété et délibéré, sous contrat ou dans ses productions. Une structure qui fédère des cinéastes autour d'une pratique commune, plutôt qu'elle ne les produit, relève du réseau : la typer en `groupe` ou en `collectif`, pas en `studio`.
-
 ### Axes `mouvement`, `groupe`, `collectif` : l'appartenance au réseau
 
 - **Un précurseur n'est pas un membre.** Préparer un mouvement n'y fait pas entrer : les cinéastes dont la littérature établit la filiation en amont relèvent de sa généalogie, et la généalogie ne s'enregistre pas comme une appartenance. Corollaire : un `mouvement` dont les bornes reprennent une périodisation consacrée se décide à ce **canon** plutôt qu'au réseau, puisque sa date d'ouverture est déjà celle d'un film fondateur désigné par la littérature. Toute entorse au critère du réseau doit rester nommée comme telle, courant par courant.
-
-- **Un `concept` se décide au canon.** Il rattache les cinéastes que la littérature présente comme les auteurs du concept ou comme ses praticiens déclarés. Un cinéaste seulement comparé au concept, ou qui s'en réclame après coup, relève de sa généalogie, et la généalogie n'est pas une appartenance.
 
 ### Vérifications valables sur tous les axes
 
