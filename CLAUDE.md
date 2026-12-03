@@ -56,9 +56,13 @@ Ces règles valent pour tous les courants, quels que soient le pays et l'époque
 
 - **Une catégorie définie par les filiales spécialisées ne s'étend pas aux mini-majors.** Quand une catégorie décrit le circuit des filiales « art et essai » détenues par les majors, elle couvre les films que ces filiales — et les sociétés indépendantes pendant qu'une major les détient — financent ou coproduisent. Les mini-majors, qui produisent pour le marché de masse, relèvent du circuit dominant et comptent pour la période, non pour cette catégorie. Un film produit hors de ces structures et seulement acquis en festival par une filiale reste du circuit parallèle.
 
+- **Un `studio` se décide comme une catégorie, au circuit de production.** Il rattache les cinéastes qui ont réalisé pour lui un passage substantiel, répété et délibéré, sous contrat ou dans ses productions. Une structure qui fédère des cinéastes autour d'une pratique commune, plutôt qu'elle ne les produit, relève du réseau : la typer en `groupe` ou en `collectif`, pas en `studio`.
+
 ### Axes `mouvement`, `groupe`, `collectif` : l'appartenance au réseau
 
 - **Un précurseur n'est pas un membre.** Préparer un mouvement n'y fait pas entrer : les cinéastes dont la littérature établit la filiation en amont relèvent de sa généalogie, et la généalogie ne s'enregistre pas comme une appartenance. Corollaire : un `mouvement` dont les bornes reprennent une périodisation consacrée se décide à ce **canon** plutôt qu'au réseau, puisque sa date d'ouverture est déjà celle d'un film fondateur désigné par la littérature. Toute entorse au critère du réseau doit rester nommée comme telle, courant par courant.
+
+- **Un `concept` se décide au canon.** Il rattache les cinéastes que la littérature présente comme les auteurs du concept ou comme ses praticiens déclarés. Un cinéaste seulement comparé au concept, ou qui s'en réclame après coup, relève de sa généalogie, et la généalogie n'est pas une appartenance.
 
 ### Vérifications valables sur tous les axes
 
@@ -81,6 +85,7 @@ Ces conventions appliquent les règles ci-dessus à des structures et à des cou
 - **Poverty Row** (Monogram, PRC, Lippert et équivalents) : circuit parallèle, donc catégorie indépendante, sous réserve d'un passage substantiel. **Republic** n'en relève pas : c'est une mini-major de l'ère classique, du circuit dominant.
 - **Exploitation** : la catégorie suit la définition d'Eric Schaefer pour l'exploitation classique (1919–1959 : road-show, colportage, films à scandale), puis les circuits de drive-in, de grindhouse et de vidéo. Une série B de studio ou de Poverty Row n'en relève pas.
 - **Cannon (1979–1989)** : mini-major, donc circuit dominant. Ses films comptent pour la période et ne donnent pas la catégorie d'exploitation. La Cannon d'avant 1979 et ses héritières des années 1990 (21st Century Film, Pathé-Cannon) se jugent au cas par cas.
+- **Productions britanniques financées par les majors (« Hollywood, England », vers 1955–1975)** : circuit dominant hollywoodien. Elles comptent pour la période hollywoodienne de leur fenêtre. La convention ne vaut que pour les films financés par une major dès la production : un film financé par des capitaux britanniques (Rank, EMI, British Lion) et seulement distribué par une major aux États-Unis reste britannique.
 - **Distributeurs indépendants des années 1970–1990** (New Line avant 1994, Lions Gate avant 2000, Vestron, Hemdale, Avco Embassy, New World…) : au cas par cas, selon l'échelle de sortie.
 - **A24, Neon et distributeurs comparables** : indépendants, pas mini-majors. Leurs films à budget bas relèvent du circuit parallèle.
 - **Labels de genre des filiales** (Dimension chez Miramax, Screen Gems chez Sony, Rogue chez Universal…) : ils produisent pour le marché de masse, avec des sorties larges. Ils relèvent donc du circuit dominant (période), et non de la catégorie des filiales art et essai.
