@@ -147,10 +147,6 @@ tcWithRetryTimeout(function(){ return loadAllCineastesAdmin(0, 1000); }).then(fu
   DATA = { cineastes: rows };
   cineastesIndex = rows.map(function(c){ return c&&c.nom; }).filter(function(n){ return typeof n==='string'; });
   if(currentUser){ renderDashboard(); populateContribSelect(); }
-  // L'onglet « Fiche cinéaste » compte les cinéastes sans pays sur ce
-  // catalogue : ouvert avant son arrivée, il affichait « Chargement… » pour
-  // toujours.
-  if(typeof ficheAdmMajCompteSansPays === 'function') ficheAdmMajCompteSansPays();
 });
 
 // Catalogue des courants (id -> libellés FR/EN), nécessaire pour afficher les
@@ -1837,7 +1833,7 @@ function deleteCommentAdmin(id, delBtn){
 // les deux drapeaux d'un côté, les quatre courants de l'autre, et les dates,
 // le statut, la photo, le lien Facebook nulle part.
 //
-// CE QU'IL ÉCRIT, ET PAR QUEL CHEMIN — deux chemins, et ce n'est pas un
+// CE QU'IL ÉCRIT, ET PAR QUEL CHEMIN — trois chemins, et ce n'est pas un
 // hasard :
 //
 //   • les colonnes propres à la fiche (dates, statut, pays, photo, Facebook)
@@ -1848,13 +1844,18 @@ function deleteCommentAdmin(id, delBtn){
 //     propositions validées et aux notifications dans la même transaction.
 //     Cet éditeur-là n'a pas été réécrit : il est repris tel quel, plus bas
 //     dans ce fichier (renderCourantFicheResult et la suite), et seulement
-//     affiché ici.
+//     affiché ici ;
+//   • le NOM par la fonction SQL tc_admin_renommer_cineaste, qui le propage
+//     aux huit endroits qui le portent en clair — voir juste en dessous.
 //
-// LE NOM N'EST PAS MODIFIABLE, ET C'EST UN CHOIX. Il est la clef unique qui
-// relie une fiche à ses tops, ses commentaires, les favoris des cinéphiles,
-// les deux collections JSON importées et les fichiers de /portraits. Un
-// renommage fait ici écrirait un nom neuf dans la table et laisserait tout le
-// reste pointer vers l'ancien — sans la moindre erreur à l'écran.
+// LE NOM SE MODIFIE, MAIS PAR UN TROISIÈME CHEMIN. Il est la clef unique qui
+// relie une fiche à ses tops, ses commentaires, les favoris des cinéphiles et
+// les propositions : un UPDATE de plus dans celui du haut écrirait un nom neuf
+// dans la table et laisserait tout le reste pointer vers l'ancien — sans la
+// moindre erreur à l'écran. Le renommage passe donc par la fonction SQL
+// tc_admin_renommer_cineaste (cf. ficheAdmPreparerRenommage, plus bas), seule
+// à pouvoir écrire dans « tops », « comments », « notifications » et
+// « contributors », et à le faire dans une seule transaction.
 //
 // POURQUOI LA LIGNE EST RELUE EN BASE À CHAQUE OUVERTURE. Le catalogue chargé
 // au démarrage ne porte pas « url_facebook » ni « fbid » : ces deux colonnes
@@ -1868,7 +1869,43 @@ function deleteCommentAdmin(id, delBtn){
 // analysé coûte une fraction de ce que coûte le même HTML redonné à
 // innerHTML. Le modèle sert maintenant à quatre endroits — les deux pays de
 // cette fiche, et les deux pays de l'éditeur de propositions.
+//
+// SEULS LES DEUX GROUPES ALPHABÉTIQUES SONT CLONÉS. Les deux groupes de tête
+// — le dernier choix, puis les plus utilisés — changent, eux, d'un appel au
+// suivant : le premier à chaque saisie, le second quand le catalogue grandit.
+// Ils sont donc fabriqués à part et posés DEVANT le clone, qui garde tout son
+// intérêt puisque c'est lui qui porte les cent quatre-vingts options.
 var _flagsSelectModele = null;
+
+// Combien de fiches portent chaque code pays. Les DEUX colonnes comptent : un
+// second pays de carrière est un pays de carrière. Même règle que le site
+// public (mtComptePays dans index.js).
+function flagsComptePays(){
+  var n = {};
+  ((DATA && DATA.cineastes) || []).forEach(function(c){
+    [c.pays, c.pays2].forEach(function(code){
+      if(code) n[code] = (n[code] || 0) + 1;
+    });
+  });
+  return n;
+}
+
+// Les douze pays les plus portés, du plus utilisé au moins utilisé. À égalité,
+// l'ordre alphabétique du libellé : sans quoi deux pays à égalité changeraient
+// de place d'un rendu à l'autre.
+var FLAGS_FREQUENTS_MAX = 12;
+
+function flagsPaysFrequents(libelles){
+  var compte = flagsComptePays();
+  return Object.keys(compte)
+    .filter(function(code){ return !!libelles[code]; })
+    .sort(function(a, b){
+      if(compte[b] !== compte[a]) return compte[b] - compte[a];
+      return libelles[a].localeCompare(libelles[b], 'fr');
+    })
+    .slice(0, FLAGS_FREQUENTS_MAX);
+}
+
 function flagsCountrySelect(currentCode, cssClass){
   if(!_flagsSelectModele){
     var groups = tcCountrySelectOptions();
@@ -1888,6 +1925,52 @@ function flagsCountrySelect(currentCode, cssClass){
   }
   var sel = _flagsSelectModele.cloneNode(true);
   if(cssClass) sel.className += ' ' + cssClass;
+
+  // ── LES DEUX GROUPES DE TÊTE ──
+  // Deux cent soixante-dix pays dans un menu, c'est un annuaire, alors que la
+  // saisie revient presque toujours aux mêmes quinze. Les deux groupes
+  // s'ouvrent donc au-dessus des groupes alphabétiques, qui restent intacts :
+  // le Honduras est toujours à sa place pour qui le cherche.
+  //
+  // LE CLASSEMENT SE LIT SUR L'INDEX À CHAQUE APPEL : rien n'est codé en dur,
+  // rien n'est demandé de plus à la base. Le catalogue arrive après la page ;
+  // un sélecteur fabriqué avant son arrivée n'a pas de groupe de tête, et le
+  // suivant l'aura.
+  var libellesPays = {};
+  var tousPays = tcCountrySelectOptions();
+  tousPays.iso.concat(tousPays.historic).forEach(function(o){ libellesPays[o.code] = o.label; });
+
+  var tete = document.createDocumentFragment();
+  var groupeTete = function(titre, codes){
+    if(!codes.length) return;
+    var g = document.createElement('optgroup');
+    g.label = titre;
+    codes.forEach(function(code){
+      var o = document.createElement('option');
+      o.value = code;
+      o.textContent = libellesPays[code];
+      g.appendChild(o);
+    });
+    tete.appendChild(g);
+  };
+
+  // Un code inconnu de flagsdata.js — retiré depuis, ou jamais connu — est
+  // écarté plutôt que d'ouvrir un groupe sans libellé.
+  var dernier = tcDernierChoix('pays');
+  groupeTete('Dernier sélectionné', (dernier && libellesPays[dernier]) ? [dernier] : []);
+  groupeTete('Les plus utilisés', flagsPaysFrequents(libellesPays));
+  // Devant la première option, donc avant « — » : les groupes de tête se
+  // lisent d'abord, et « — » reste la valeur par défaut d'un champ vide.
+  if(tete.childNodes.length) sel.insertBefore(tete, sel.firstChild);
+
+  // Le choix est retenu pour le prochain sélecteur fabriqué. Posé ici, et non
+  // par les quatre appelants : c'est la même mémoire pour les quatre champs.
+  tcSuivreChoix(sel, 'pays');
+
+  // Posé APRÈS les groupes de tête : un pays qui figure à la fois en tête et
+  // dans son groupe alphabétique serait sinon décoché par leur insertion.
+  // C'est la première option portant le code qui est retenue — celle du
+  // groupe de tête, donc, et le menu affiche bien le bon pays.
   sel.value = currentCode || '';
   // Un code retiré de flagsdata.js entre-temps ne figure plus dans la liste :
   // le sélecteur retomberait sur « — » et l'enregistrement effacerait
@@ -2033,10 +2116,59 @@ function renderFicheAdm(){
   nomEl.textContent = row.nom;
   var idEl = document.createElement('div');
   idEl.className = 'fiche-adm-id';
-  idEl.textContent = 'id ' + row.id + ' · nom non modifiable';
+  idEl.textContent = 'id ' + row.id;
   tete.appendChild(nomEl);
   tete.appendChild(idEl);
   bloc.appendChild(tete);
+
+  // — LE RENOMMAGE, DANS SA PROPRE LIGNE —
+  // Il n'est PAS dans la grille des autres colonnes, et son bouton n'est pas
+  // « Enregistrer la fiche » : les dates, le statut ou le pays ne touchent que
+  // la ligne affichée, alors que le nom est porté en clair par les tops, les
+  // commentaires, les favoris des cinéphiles et les propositions. Deux portées
+  // si différentes ne partagent pas un bouton.
+  var renWrap = document.createElement('div');
+  renWrap.className = 'fiche-adm-renommer';
+
+  var renChamp = document.createElement('div');
+  renChamp.className = 'field-wrap';
+  var renLab = document.createElement('div');
+  renLab.className = 'field-label';
+  renLab.textContent = 'Nom du cinéaste';
+  var renInput = document.createElement('input');
+  renInput.type = 'text';
+  renInput.className = 'autocomplete-input';
+  renInput.value = row.nom;
+  renInput.setAttribute('aria-label', 'Nom du cinéaste');
+  renChamp.appendChild(renLab);
+  renChamp.appendChild(renInput);
+
+  var renBtn = document.createElement('button');
+  renBtn.className = 'btn-secondary';
+  renBtn.textContent = FICHE_ADM_RENOMMER_LABEL;
+
+  renWrap.appendChild(renChamp);
+  renWrap.appendChild(renBtn);
+  bloc.appendChild(renWrap);
+
+  var renNote = document.createElement('div');
+  renNote.className = 'fiche-adm-note';
+  renNote.textContent = 'La forme attendue est « NOM, Prénom ». Le renommage est à part du reste de '
+    + 'la fiche : il réécrit aussi les tops, les commentaires, les favoris des cinéphiles, les '
+    + 'propositions et le mur d\'accueil, d\'un seul mouvement. Le décompte exact est affiché '
+    + 'avant confirmation.';
+  bloc.appendChild(renNote);
+
+  renBtn.addEventListener('click', function(){
+    ficheAdmPreparerRenommage(renInput.value, renBtn);
+  });
+  // La touche Entrée dans le champ vaut le bouton — mais n'enregistre jamais
+  // la fiche : ce champ-là n'appartient pas au même formulaire.
+  renInput.addEventListener('keydown', function(ev){
+    if(ev.key !== 'Enter') return;
+    ev.preventDefault();
+    ficheAdmPreparerRenommage(renInput.value, renBtn);
+  });
 
   // — La case « duo » —
   var duoLigne = document.createElement('div');
@@ -2370,7 +2502,154 @@ async function ficheAdmEnregistrer(maj, btn){
   _ficheAdmDuoEdite = null;
   showAdminNotice('✓ Fiche de « ' + nom + ' » enregistrée.', true);
   renderFicheAdm();
-  ficheAdmMajCompteSansPays();
+  refreshStatsIfActive();
+}
+
+// ── RENOMMER UN CINÉASTE ──────────────────────────────────────────────────
+// Une coquille de saisie, une graphie à corriger, un prénom oublié : le nom
+// d'une fiche n'était modifiable que dans l'éditeur SQL de Supabase, et à la
+// main dans huit tables — ou pas du tout, ce qui laissait la fiche avec sa
+// faute.
+//
+// POURQUOI UN SEUL APPEL, ET PAS HUIT. « cineastes.nom » est en UNIQUE mais
+// aucune clef étrangère ne le référence : rien, dans la base, ne tient
+// ensemble les 11 913 lignes de « tops », les commentaires, les favoris des
+// cinéphiles et les propositions qui le portent en clair. Renommer la seule
+// ligne de « cineastes » depuis cette page les laisserait tous pointer vers un
+// nom disparu — sans la moindre erreur à l'écran, la fiche s'afficherait
+// simplement sans ses tops.
+//
+// ET LA PAGE N'EN A PAS LE DROIT. Les règles RLS ne donnent au back-office
+// aucune politique UPDATE sur « tops », ni d'UPDATE administrateur sur
+// « comments », « notifications » ou « contributors ». Huit requêtes d'ici
+// échoueraient sur six d'entre elles. D'où tc_admin_renommer_cineaste, en
+// SECURITY DEFINER, qui fait tout dans UNE transaction : si un seul des dix
+// UPDATE échoue, aucun n'est conservé.
+//
+// DEUX TEMPS, COMME LA SUPPRESSION : un appel qui ne fait que compter
+// (p_confirmer = false), le récapitulatif chiffré, puis l'écriture. Un
+// back-office qui renomme en silence est un back-office dans lequel on ne peut
+// rien vérifier.
+//
+// CE QUE LA BASE NE PEUT PAS ATTEINDRE, et qui a été écarté sciemment :
+// muzard.json, cnudde.json et les fichiers de /portraits ne sont pas en base.
+// Décision prise explicitement : sans incidence pour le site, donc aucun
+// contrôle ici — ni blocage, ni avertissement.
+var FICHE_ADM_RENOMMER_LABEL = 'Renommer';
+
+async function ficheAdmPreparerRenommage(saisie, btn){
+  var ancien = _ficheAdmNom;
+  if(!ancien || !_ficheAdmRow){
+    showAdminNotice('Choisissez d\'abord un cinéaste.', false);
+    return;
+  }
+  ficheAdmErreur(null);
+
+  var nouveau = String(saisie == null ? '' : saisie).trim();
+  if(!nouveau){
+    ficheAdmErreur('Le nouveau nom est vide.');
+    return;
+  }
+  if(nouveau === ancien){
+    ficheAdmErreur('Le nom est inchangé.');
+    return;
+  }
+  // Le doublon est refusé par la base (contrainte UNIQUE) et par la fonction
+  // SQL ; ce contrôle-ci n'évite qu'un aller-retour, et surtout il nomme la
+  // vraie raison : un renommage ne fusionne pas deux fiches.
+  var existe = (DATA && DATA.cineastes || []).some(function(c){ return c && c.nom === nouveau; });
+  if(existe){
+    ficheAdmErreur('Une autre fiche porte déjà le nom « ' + nouveau
+      + ' ». Un renommage ne fusionne pas deux fiches : supprimez ou corrigez d\'abord l\'autre.');
+    return;
+  }
+
+  if(btn){ btn.disabled = true; btn.textContent = 'Vérification…'; }
+
+  var res;
+  try {
+    res = await tcWithRetryTimeout(function(){
+      return sb.rpc('tc_admin_renommer_cineaste',
+        { p_ancien: ancien, p_nouveau: nouveau, p_confirmer: false });
+    });
+  } catch(err){
+    if(btn){ btn.disabled = false; btn.textContent = FICHE_ADM_RENOMMER_LABEL; }
+    ficheAdmErreur(messageRpcAbsent(err, 'tc_admin_renommer_cineaste', 'A-FAIRE-DANS-SUPABASE-13.sql'));
+    return;
+  }
+  if(btn){ btn.disabled = false; btn.textContent = FICHE_ADM_RENOMMER_LABEL; }
+  if(res.error){
+    console.error('[admin] décompte avant renommage : ' + (res.error.message || ''), res.error);
+    ficheAdmErreur(messageRpcAbsent(res.error, 'tc_admin_renommer_cineaste', 'A-FAIRE-DANS-SUPABASE-13.sql'));
+    return;
+  }
+
+  var r = res.data || {};
+  var nb = function(v){ return typeof v === 'number' ? v : 0; };
+  var lignes = [
+    admLigneCompte(nb(r.tops), 'top', 'tops'),
+    admLigneCompte(nb(r.soumissions), 'soumission', 'soumissions'),
+    admLigneCompte(nb(r.commentaires), 'commentaire', 'commentaires'),
+    admLigneCompte(nb(r.propositions_cineaste), 'proposition de cinéaste', 'propositions de cinéaste'),
+    admLigneCompte(nb(r.propositions_courants), 'proposition de courant', 'propositions de courants'),
+    admLigneCompte(nb(r.notifications), 'notification', 'notifications'),
+    admLigneCompte(nb(r.favoris), 'liste de favoris', 'listes de favoris'),
+    admLigneCompte(nb(r.mur_accueil), 'entrée du mur d\'accueil', 'entrées du mur d\'accueil')
+  ].join('\n');
+
+  showConfirmModal(
+    'Renommer « ' + ancien +' » en « ' + nouveau + ' » ?\n\n'
+      + 'Le nouveau nom sera écrit dans la fiche et dans :\n' + lignes
+      + '\n\nLe tout dans une seule transaction : en cas d\'échec, rien n\'est modifié.',
+    function(){ ficheAdmRenommer(ancien, nouveau, btn); }
+  );
+}
+
+// Écriture effective. AUCUNE RELANCE, pour la même raison que la suppression :
+// la rejouer après un délai réseau échouerait sur « Cinéaste introuvable » —
+// puisque la première tentative a abouti — et annoncerait un échec pour un
+// renommage réussi.
+async function ficheAdmRenommer(ancien, nouveau, btn){
+  if(btn){ btn.disabled = true; btn.textContent = 'Renommage…'; }
+  var res;
+  try {
+    res = await tcWithRetryTimeout(function(){
+      return sb.rpc('tc_admin_renommer_cineaste',
+        { p_ancien: ancien, p_nouveau: nouveau, p_confirmer: true });
+    }, { retries: 0 });
+  } catch(err){
+    if(btn){ btn.disabled = false; btn.textContent = FICHE_ADM_RENOMMER_LABEL; }
+    ficheAdmErreur(messageRpcAbsent(err, 'tc_admin_renommer_cineaste', 'A-FAIRE-DANS-SUPABASE-13.sql'));
+    return;
+  }
+  if(btn){ btn.disabled = false; btn.textContent = FICHE_ADM_RENOMMER_LABEL; }
+  if(res.error){
+    console.error('[admin] renommage d\'un cinéaste : ' + (res.error.message || ''), res.error);
+    ficheAdmErreur(messageRpcAbsent(res.error, 'tc_admin_renommer_cineaste', 'A-FAIRE-DANS-SUPABASE-13.sql'));
+    return;
+  }
+
+  // Le catalogue et l'index des noms gardés en mémoire par la page suivent la
+  // base : sans cela l'autocomplétion continuerait de proposer l'ancien nom,
+  // et les statistiques afficheraient l'état d'avant.
+  var cache = (DATA && DATA.cineastes || []).find(function(c){ return c && c.nom === ancien; });
+  if(cache) cache.nom = nouveau;
+  var j = cineastesIndex.indexOf(ancien);
+  if(j !== -1) cineastesIndex[j] = nouveau;
+
+  // L'onglet entier désigne maintenant le nouveau nom : la fiche relue, le
+  // champ de recherche, et l'éditeur des quatre emplacements — qui est repéré
+  // par le nom, et non par l'identifiant de la ligne.
+  _ficheAdmNom = nouveau;
+  _ficheAdmRow.nom = nouveau;
+  _courantFicheSelected = nouveau;
+  var input = document.getElementById('courant-fiche-cineaste-input');
+  if(input) input.value = nouveau;
+
+  _ficheAdmDuoEdite = null;
+  showAdminNotice('✓ « ' + ancien + ' » renommé en « ' + nouveau + ' ».', true);
+  renderFicheAdm();
+  renderCourantFicheResult(nouveau);
   refreshStatsIfActive();
 }
 
@@ -2582,77 +2861,12 @@ async function ficheAdmSupprimer(nom, btn){
 
   showAdminNotice('✓ « ' + nom + ' » supprimé de la base'
     + (detail.length ? ' — ' + detail.join(', ') + '.' : '.'), true);
-  ficheAdmMajCompteSansPays();
   refreshStatsIfActive();
 }
 
 var _ficheAdmDeleteBtn = document.getElementById('fiche-adm-delete-btn');
 if(_ficheAdmDeleteBtn) _ficheAdmDeleteBtn.addEventListener('click', function(){
   ficheAdmPreparerSuppression(_ficheAdmDeleteBtn);
-});
-
-// ── LES CINÉASTES SANS PAYS ───────────────────────────────────────────────
-// Reprise de l'ancien onglet « Drapeaux » : c'était sa seule fonction que la
-// recherche par nom ne couvrait pas, puisqu'elle demande de parcourir tout
-// l'index. La liste n'ouvre plus un tableau de formulaires, elle sert de
-// raccourci : un nom cliqué ouvre la fiche complète.
-var _ficheAdmNullOuvert = false;
-
-function ficheAdmSansPays(){
-  return (DATA && DATA.cineastes ? DATA.cineastes : [])
-    .filter(function(c){ return !c.pays; })
-    .sort(function(a, b){ return tcComparerNoms(a.nom, b.nom); });
-}
-
-function ficheAdmMajCompteSansPays(){
-  var el = document.getElementById('fiche-null-count');
-  if(!el) return;
-  if(!DATA || !DATA.cineastes){ el.textContent = 'Chargement de l\'index…'; return; }
-  var n = ficheAdmSansPays().length;
-  el.textContent = n ? (n + ' cinéaste(s) sans pays') : 'Tous les cinéastes ont un pays renseigné.';
-  if(_ficheAdmNullOuvert) ficheAdmRendreSansPays();
-}
-
-function ficheAdmRendreSansPays(){
-  var host = document.getElementById('fiche-null-list');
-  if(!host) return;
-  host.innerHTML = '';
-  if(!_ficheAdmNullOuvert){ host.style.display = 'none'; return; }
-  host.style.display = 'block';
-  var rows = ficheAdmSansPays();
-  if(!rows.length){
-    host.textContent = 'Tous les cinéastes ont un pays renseigné.';
-    return;
-  }
-  // Plafonné : trois mille boutons d'un coup geleraient la page, et la liste
-  // est de toute façon une file d'attente que l'on vide par le haut.
-  var visibles = rows.slice(0, 200);
-  visibles.forEach(function(c){
-    var b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'fiche-adm-null-item';
-    b.textContent = c.nom;
-    b.addEventListener('click', function(){
-      var input = document.getElementById('courant-fiche-cineaste-input');
-      if(input) input.value = c.nom;
-      ficheAdmSelectionner(c.nom);
-    });
-    host.appendChild(b);
-  });
-  if(rows.length > visibles.length){
-    var reste = document.createElement('div');
-    reste.className = 'fiche-adm-note';
-    reste.textContent = visibles.length + ' affichés sur ' + rows.length
-      + ' — renseignez-en quelques-uns, la liste se raccourcit d\'elle-même.';
-    host.appendChild(reste);
-  }
-}
-
-var _ficheNullBtn = document.getElementById('fiche-null-btn');
-if(_ficheNullBtn) _ficheNullBtn.addEventListener('click', function(){
-  _ficheAdmNullOuvert = !_ficheAdmNullOuvert;
-  this.classList.toggle('active', _ficheAdmNullOuvert);
-  ficheAdmRendreSansPays();
 });
 
 // ── LE POINT D'ENTRÉE DE L'ONGLET ─────────────────────────────────────────
@@ -2682,7 +2896,6 @@ function ficheAdmVider(){
 
 function initFicheAdmin(){
   initCourantFicheSearch();
-  ficheAdmMajCompteSansPays();
 }
 
 
@@ -3149,7 +3362,7 @@ async function rejectCourant(id, apprBtn, rejBtn){
 })();
 
 // Dernières lignes lues du catalogue : elles alimentent aussi les sélecteurs
-// d'emplacement de la section « Courants et catégories d'un cinéaste ».
+// d'emplacement de la section « Catégories et courants d'un cinéaste ».
 var _courantCatalogueRows = [];
 
 
@@ -3172,15 +3385,15 @@ function estTypeDeBase(cle){ return COURANT_TYPES_DE_BASE.indexOf(cle) !== -1; }
 // coup d'œil de quel côté se rangera l'entrée créée.
 function courantTypeOptionsHtml(selected){
   var liste = typeof tcCourantTypesListe === 'function' ? tcCourantTypesListe() : [];
-  if(!liste.length) return '<option value="courant">Courant</option><option value="categorie">Catégorie</option>';
+  if(!liste.length) return '<option value="categorie">Catégorie</option><option value="courant">Courant</option>';
   var opt = function(ty){
     return '<option value="' + escapeHtml(ty.cle) + '"' + (ty.cle === selected ? ' selected' : '') + '>'
       + escapeHtml(ty.nom_fr) + '</option>';
   };
   var fCourant  = liste.filter(function(ty){ return ty.famille !== 'categorie'; });
   var fCategorie = liste.filter(function(ty){ return ty.famille === 'categorie'; });
-  return (fCourant.length ? '<optgroup label="Famille : courant">' + fCourant.map(opt).join('') + '</optgroup>' : '')
-       + (fCategorie.length ? '<optgroup label="Famille : catégorie">' + fCategorie.map(opt).join('') + '</optgroup>' : '');
+  return (fCategorie.length ? '<optgroup label="Famille : catégorie">' + fCategorie.map(opt).join('') + '</optgroup>' : '')
+       + (fCourant.length ? '<optgroup label="Famille : courant">' + fCourant.map(opt).join('') + '</optgroup>' : '');
 }
 
 // Recharge la table, puis redessine TOUT ce qui en dépend : la liste des
@@ -3970,7 +4183,7 @@ async function addCourantToCatalogue(){
 var _courantGestionBtnAdd = document.getElementById('courant-gestion-btn-add');
 if(_courantGestionBtnAdd) _courantGestionBtnAdd.addEventListener('click', addCourantToCatalogue);
 
-// ── Courants et catégories d'une fiche cinéaste ───────────────────────────
+// ── Catégories et courants d'une fiche cinéaste ───────────────────────────
 // Quatre emplacements (colonnes courant / courant2 / courant3 / courant4).
 // L'admin peut y changer le courant affecté, le vider, ou échanger deux
 // emplacements pour modifier la « place » d'un courant sans toucher à son
@@ -4057,9 +4270,10 @@ function compteCourantsParFiche(){
   return n;
 }
 
-// Options d'un sélecteur d'emplacement : tout le catalogue, courants et
-// catégories séparés, libellés en français (la référence stockée en base),
-// précédés des plus utilisés.
+// Options d'un sélecteur d'emplacement : tout le catalogue, catégories et
+// courants séparés, libellés en français (la référence stockée en base),
+// précédés des plus utilisés et, au-dessus d'eux, du dernier choix fait dans
+// ce navigateur.
 function courantSlotOptionsHtml(selectedId){
   var rows = courantCatalogueRows().slice().sort(function(a, b){
     return String(a.nom_fr || '').localeCompare(String(b.nom_fr || ''), 'fr');
@@ -4087,14 +4301,24 @@ function courantSlotOptionsHtml(selectedId){
       return String(a.nom_fr || '').localeCompare(String(b.nom_fr || ''), 'fr');
     })
     .slice(0, COURANT_SLOT_FREQUENTS_MAX);
+  // Le dernier emplacement renseigné dans ce navigateur, au-dessus même des
+  // plus utilisés. Même règle que pour « Les plus utilisés » : jamais de
+  // « selected », pour que la coche reste dans le groupe de famille.
+  //
+  // Une entrée retirée du catalogue entre-temps n'ouvre pas de groupe vide :
+  // faute de ligne à son id, elle est simplement ignorée.
+  var dernierId = tcDernierChoix('courant');
+  var dernier = dernierId ? rows.find(function(r){ return String(r.id) === String(dernierId); }) : null;
+
   // Groupés par FAMILLE : une « école » ou un « studio » se rangent avec les
   // courants, comme ils s'afficheront sur la fiche publique.
   var courants = rows.filter(function(r){ return tcCourantTypeFamille(r.type) !== 'categorie'; });
   var categories = rows.filter(function(r){ return tcCourantTypeFamille(r.type) === 'categorie'; });
   return '<option value=""' + (selectedId ? '' : ' selected') + '>— emplacement vide —</option>'
+    + (dernier ? '<optgroup label="Dernier sélectionné">' + optFrequent(dernier) + '</optgroup>' : '')
     + (frequents.length ? '<optgroup label="Les plus utilisés">' + frequents.map(optFrequent).join('') + '</optgroup>' : '')
-    + (courants.length ? '<optgroup label="Courants">' + courants.map(opt).join('') + '</optgroup>' : '')
-    + (categories.length ? '<optgroup label="Catégories">' + categories.map(opt).join('') + '</optgroup>' : '');
+    + (categories.length ? '<optgroup label="Catégories">' + categories.map(opt).join('') + '</optgroup>' : '')
+    + (courants.length ? '<optgroup label="Courants">' + courants.map(opt).join('') + '</optgroup>' : '');
 }
 
 // Repart de l'état enregistré en base : sert à l'ouverture d'une fiche comme au
@@ -4129,6 +4353,13 @@ function renderCourantFicheSlots(c){
     sel.innerHTML = courantSlotOptionsHtml(id);
     sel.addEventListener('change', function(){
       _courantFicheSlots[i] = sel.value ? Number(sel.value) : null;
+      // Retenu pour le prochain menu ouvert, ici comme sur le site public :
+      // la saisie se fait par séries, et l'emplacement 2 veut presque
+      // toujours ce qu'on vient de poser dans l'emplacement 1. Le groupe
+      // n'apparaîtra qu'au rendu suivant, et c'est voulu : déplacer une
+      // option sous le curseur au moment où l'on vient de cliquer ferait
+      // sauter la liste.
+      tcMemoriserChoix('courant', sel.value);
     });
 
     var move = document.createElement('div');
@@ -5356,8 +5587,8 @@ function buildStatsSummary(totals, totalFiches){
   var kpis = statsEl('div', 'stats-summary-kpis');
   [
     ['', totalFiches ? statsFmtPct(totals.fiches / totalFiches) : '—', 'des ' + statsFmtNb(totalFiches) + ' fiches'],
-    ['is-courant', statsFmtNb(totals.fichesCourant), 'dont au moins un courant'],
     ['is-categorie', statsFmtNb(totals.fichesCategorie), 'dont au moins une catégorie'],
+    ['is-courant', statsFmtNb(totals.fichesCourant), 'dont au moins un courant'],
     ['', statsFmtNb(totals.affectations), 'affectations au total']
   ].forEach(function(kpiDef){
     var kpi = statsEl('div', 'stats-summary-kpi' + (kpiDef[0] ? ' ' + kpiDef[0] : ''));
@@ -5387,7 +5618,7 @@ function buildStatsFiltres(items){
   // La légende est TOUJOURS là : la famille ne se lit jamais à la seule
   // couleur de la barre, elle est aussi écrite sous chaque nom.
   var keys = statsEl('div', 'stats-legend-keys');
-  [['is-courant', 'Courant cinématographique'], ['is-categorie', 'Catégorie']].forEach(function(keyDef){
+  [['is-categorie', 'Catégorie'], ['is-courant', 'Courant cinématographique']].forEach(function(keyDef){
     var key = statsEl('span', 'stats-legend-key ' + keyDef[0]);
     key.appendChild(document.createElement('i'));
     key.appendChild(document.createTextNode(keyDef[1]));
@@ -5425,7 +5656,7 @@ function buildStatsFiltres(items){
   typesPresents.sort(function(a, b){ return a.localeCompare(b, 'fr'); });
 
   filtres.appendChild(statsFiltreSelect('stats-filtre-famille', 'Famille',
-    [['', 'Toutes les familles'], ['courant', 'Courants seulement'], ['categorie', 'Catégories seulement']],
+    [['', 'Toutes les familles'], ['categorie', 'Catégories seulement'], ['courant', 'Courants seulement']],
     STATS_ETAT.famille,
     function(v){ STATS_ETAT.famille = v; }));
 

@@ -301,6 +301,22 @@ body {
   text-transform: uppercase;
   color: var(--brun-pale);
 }
+/* Le renommage : sa propre ligne, au-dessus de la grille des autres colonnes.
+   Le champ et son bouton sont alignés par le bas — le bouton se cale sur le
+   champ, et non sur son étiquette — et passent l'un sous l'autre sur un
+   écran étroit. Bouton secondaire, et non primaire : « Enregistrer la fiche »
+   reste l'action principale de l'onglet. */
+.fiche-adm-renommer {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 14px 0 6px;
+}
+.fiche-adm-renommer .field-wrap { flex: 1 1 320px; min-width: 0; }
+.fiche-adm-renommer .autocomplete-input { width: 100%; }
+.fiche-adm-renommer .btn-secondary { flex: 0 0 auto; }
+
 .fiche-adm-duo-ligne { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; font-size: 14px; }
 .fiche-adm-duo-ligne label { cursor: pointer; }
 .fiche-adm-volet { margin-bottom: 14px; }
@@ -329,30 +345,6 @@ body {
   padding: 8px 10px;
 }
 .fiche-adm-note { font-size: 13px; color: var(--brun-pale); margin: 0 0 4px; }
-
-/* La file des cinéastes sans pays : un raccourci, pas un formulaire. Un nom
-   cliqué ouvre la fiche complète juste en dessous. */
-.fiche-adm-null-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 1rem;
-  max-height: 220px;
-  overflow-y: auto;
-  padding: 10px;
-  background: var(--bg-subtle);
-  border: 1px solid var(--border-dim);
-}
-.fiche-adm-null-item {
-  font-family: var(--font);
-  font-size: 14px;
-  padding: 4px 10px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  cursor: pointer;
-}
-.fiche-adm-null-item:hover { background: var(--rouge); border-color: var(--rouge); color: #fff; }
-.fiche-adm-null-list .fiche-adm-note { flex-basis: 100%; margin: 4px 0 0; }
 
 /* ── LA SUPPRESSION D'UNE FICHE ────────────────────────────────────────────
    Un encadré à part, et non un bouton de plus dans la rangée « Enregistrer /

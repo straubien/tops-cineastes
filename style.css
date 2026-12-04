@@ -538,7 +538,7 @@
   --vert:        #1a6b3a;
   --ambre:       #9c6b1f;
   /* Or des etiquettes de courant des fiches (#A8841E) : repris par la frise
-     "Courants & Categories" et par les statistiques du back-office, pour un
+     "Categories & Courants" et par les statistiques du back-office, pour un
      seul code couleur or = courant / rouge = categorie. --or sert de FOND
      (point de frise, barres, pastilles), --or-texte au petit texte, qui
      demande 4,5:1 sur fond clair -- meme partage que --rouge / --rouge-texte
@@ -2185,8 +2185,10 @@ html.tc-mur-perso .splash-mur > i { --a: none; --b: none; }
   box-shadow: 0 0 0 4px var(--bg);
   flex-shrink: 0;
 }
-/* Classement unique "Courants & Categories" : le point reprend l'or de
-   l'etiquette de courant des fiches, et reste rouge pour une categorie. */
+/* Classement unique "Categories & Courants" : le point reprend l'or de
+   l'etiquette de courant des fiches, et reste rouge pour une categorie.
+   LA COULEUR NE SUIT PAS LE COTE : les categories sont passees a gauche de
+   l'axe, leur point est reste rouge. */
 .courant-tl-dot.is-courant { background: var(--or); }
 .courant-tl-content {
   margin-left: 34px;
@@ -2216,11 +2218,11 @@ html.tc-mur-perso .splash-mur > i { --a: none; --b: none; }
   .courant-tl-name { font-size: 18px; }
 }
 
-/* ── FRISE EN MIROIR : COURANTS A GAUCHE, CATEGORIES A DROITE ───
+/* ── FRISE EN MIROIR : CATEGORIES A GAUCHE, COURANTS A DROITE ───
    Meme frise et meme tri que ci-dessus : une seule chronologie, lue de
    haut en bas. Seul le placement change — l'axe passe au milieu, les
-   courants (point or) se rangent a sa gauche, les categories (point
-   rouge, classe « is-droite » posee par renderCourantTimeline) a sa
+   categories (point rouge) se rangent a sa gauche, les courants (point
+   or, classe « is-droite » posee par renderCourantTimeline) a sa
    droite, et CHAQUE COTE porte sa propre colonne d'annees, a
    l'exterieur de l'entree.
    En dessous de 760 px, aucune de ces regles ne s'applique : la frise

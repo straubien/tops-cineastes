@@ -2071,6 +2071,12 @@ function tcPortraitAgreger(name,cin){
   };
 }
 
+// Le seuil de la carte « Catégories / Courants cinématographiques » du portrait
+// cinéphile : une entrée paraît à partir de ce nombre de cinéastes cités qui y
+// sont rattachés. En dessous, elle décrit le hasard de l'index plus que le goût
+// du cinéphile.
+var PP_MENTIONS_SEUIL=10;
+
 function renderProfilPortrait(name,cin){
   var block=document.getElementById('profil-portrait-block');
   var host=document.getElementById('profil-portrait-content');
@@ -2134,20 +2140,33 @@ function renderProfilPortrait(name,cin){
       +'<div class="pp-note">'+t('pp_cinemas_note')+'</div></div>';
   }
 
-  // 4) Courants & catégories (comptés séparément selon le type du catalogue)
+  // 4) Catégories & courants (comptés séparément selon le type du catalogue)
+  //
+  // LE SEUIL, ET NON PLUS UN TOP 15. La carte retenait les quinze premières
+  // entrées, quel que soit leur poids : un cinéphile qui cite trois cents
+  // cinéastes y voyait donc une catégorie rattachée deux fois, à côté d'une
+  // autre rattachée quatre-vingts. Le bas de la liste décrivait le hasard des
+  // fiches plutôt qu'un goût. Une entrée paraît désormais à partir de
+  // PP_MENTIONS_SEUIL rattachements, et le plafond a disparu avec le top :
+  // le garder écarterait une entrée à douze rattachements pendant qu'une
+  // autre, à dix, resterait affichée — exactement ce que le seuil corrige.
   var courKeys=Object.keys(courantCount).filter(function(k){return tcCourantType(Number(k))!=='categorie';}).sort(function(a,b){return courantCount[b]-courantCount[a];});
   var catKeys=Object.keys(courantCount).filter(function(k){return tcCourantType(Number(k))==='categorie';}).sort(function(a,b){return courantCount[b]-courantCount[a];});
   if(courKeys.length||catKeys.length){
-    var allKeys=courKeys.concat(catKeys).sort(function(a,b){return courantCount[b]-courantCount[a];});
-    var allHtml=allKeys.slice(0,15).map(function(k){
+    var allKeys=catKeys.concat(courKeys)
+      .filter(function(k){return courantCount[k]>=PP_MENTIONS_SEUIL;})
+      .sort(function(a,b){return courantCount[b]-courantCount[a];});
+    var allHtml=allKeys.map(function(k){
       var isCat=tcCourantType(Number(k))==='categorie';
       // Même puce, mêmes classes, même compteur : elle mène désormais à la
       // fiche du courant (cf. tcActiverEtiquettesCourant).
       return '<span class="pp-mention'+(isCat?' pp-mention-categorie':'')+'" data-courant-id="'+escapeHtml(String(k))+'" style="cursor:pointer"><span class="pp-mention-lab">'+escapeHtml(tcCourantLabel(Number(k)))+'</span><b>'+courantCount[k]+'</b></span>';
     }).join('');
-    html+='<div class="pp-card"><div class="pp-card-head">'+t('pp_courants_categories')+'</div>'
-      +'<div class="pp-mentions">'+allHtml+'</div>'
-      +'<div class="pp-note">'+t('pp_courants_categories_note')+'</div></div>';
+    if(allKeys.length){
+      html+='<div class="pp-card"><div class="pp-card-head">'+t('pp_courants_categories')+'</div>'
+        +'<div class="pp-mentions">'+allHtml+'</div>'
+        +'<div class="pp-note">'+t('pp_courants_categories_note')+'</div></div>';
+    }
   }
 
   // 5) En activité / disparus
@@ -4727,10 +4746,12 @@ function tcPoseAlinea(p,bloc){
 // La famille de chaque entrée se lit à la couleur du point — l'or des étiquettes
 // de courant sur les fiches, le rouge pour une catégorie — doublée d'un libellé
 // réservé aux lecteurs d'écran : l'information ne repose pas sur la seule couleur.
+// LA COULEUR NE SUIT PAS LE CÔTÉ : les catégories ont changé de bord, pas de
+// teinte. Le point rouge reste celui de la catégorie, l'or celui du courant.
 //
-// FRISE EN MIROIR : l'axe passe au milieu, les courants se rangent à sa gauche
-// et les catégories à sa droite (classe « is-droite »), chaque côté portant sa
-// propre colonne d'années. Le tri reste celui du classement unique — une seule
+// FRISE EN MIROIR : l'axe passe au milieu, les catégories se rangent à sa
+// gauche et les courants à sa droite (classe « is-droite »), chaque côté
+// portant sa propre colonne d'années. Le tri reste celui du classement unique — une seule
 // chronologie commune, lue de haut en bas — et c'est la feuille de style qui
 // place les deux côtés ; sous 760 px, elle revient à une colonne unique.
 // « Une seule fois par groupe d'années identiques » se compte désormais PAR
@@ -4779,7 +4800,7 @@ function renderCourantTimeline(el,keys){
     var debutHtml=(debut!==''&&debut===prevDebut[cote])?'':debut;
     prevDebut[cote]=debut;
     var famille=escapeHtml(t(estCategorie?'ranking_famille_categorie':'ranking_famille_courant'));
-    html+='<div class="courant-tl-item'+(estCategorie?' is-droite':'')+'" data-courant="'+escapeHtml(String(k))+'">'
+    html+='<div class="courant-tl-item'+(estCategorie?'':' is-droite')+'" data-courant="'+escapeHtml(String(k))+'">'
       +'<div class="courant-tl-year">'+debutHtml+'</div>'
       +'<div class="courant-tl-dot'+(estCategorie?'':' is-courant')+'" title="'+famille+'"></div>'
       +'<div class="courant-tl-content">'
@@ -4861,7 +4882,7 @@ function renderStatistiques(){
     +mkHero(totalContribs,t('stat_contrib'),t('stat_deces',dec))
     +mkHero(st,t('stat_cin_sans_tops'),t('stat_sans_tops',st))
     +mkHero(totalFilms,t('stat_films'),t('stat_films_sub'))
-    +mkHeroDouble(totalCourants,t('stat_courants'),totalCategories,t('stat_categories'));
+    +mkHeroDouble(totalCategories,t('stat_categories'),totalCourants,t('stat_courants'));
 
   var topsParCinephile=Object.keys(IMPORTED_COUNTS).map(function(k){return IMPORTED_COUNTS[k].tops;}).filter(function(n){return n>0;});
   var moyTops=0,medTops=0;
@@ -7216,6 +7237,15 @@ function openFicheThematique(themeNom){
     };
     var frequents = mtPlusUtilises(mtComptePays(), libelles, MT_FREQUENTS_MAX);
     var html = '<option value="">' + t('prop_pays_default') + '</option>';
+    // Le dernier pays choisi dans ce navigateur, tout en haut. Un code que
+    // flagsdata.js ne connaît plus — ou que l'on n'a jamais connu — n'ouvre
+    // pas de groupe vide : il est simplement ignoré.
+    var dernier = tcDernierChoix('pays');
+    if(dernier && libelles[dernier]){
+      html += '<optgroup label="' + escapeHtml(t('mt_dernier_selectionne')) + '">'
+        + opt(dernier, libelles[dernier])
+        + '</optgroup>';
+    }
     if(frequents.length){
       html += '<optgroup label="' + escapeHtml(t('prop_pays_frequents')) + '">'
         + frequents.map(function(code){ return opt(code, libelles[code]); }).join('')
@@ -7247,6 +7277,10 @@ function openFicheThematique(themeNom){
       var avant = sel.value;
       sel.innerHTML = html;
       if(avant) sel.value = avant;
+      // Le choix est retenu pour la prochaine ouverture. L'écouteur se pose
+      // une fois par élément, et non à chaque remplissage : ce sont les
+      // <option> qui sont remplacées ici, pas le <select> lui-même.
+      tcSuivreChoix(sel, 'pays');
     });
   }
   mtRemplirPaysSelects();
@@ -7639,7 +7673,8 @@ function openFicheThematique(themeNom){
     return n;
   }
 
-  // Le menu « Courant », courants et catégories les plus utilisés en tête.
+  // Le menu « Courant », catégories et courants les plus utilisés en tête, et
+  // au-dessus d'eux le dernier choix de ce navigateur.
   //
   // REFAIT À CHAQUE OUVERTURE DE L'ONGLET, et non une fois pour toutes : le
   // classement se lit sur l'index, qui n'est pas encore arrivé quand la page
@@ -7664,12 +7699,35 @@ function openFicheThematique(themeNom){
       .map(function(id){ return parId[id]; })
       .filter(function(c){ return !!c; });
 
+    // Le dernier courant choisi dans ce navigateur, tout en haut. Une entrée
+    // retirée du catalogue entre-temps n'ouvre pas de groupe vide : faute de
+    // libellé, elle est simplement ignorée.
+    //
+    // C'EST L'IDENTIFIANT QUI EST MÉMORISÉ, PAS LA VALEUR DU MENU. Ici le
+    // <option> porte le nom français (c'est lui que la proposition écrit en
+    // base), alors que les quatre emplacements du back-office portent l'id.
+    // Mémoriser la valeur telle quelle ferait deux mémoires incompatibles
+    // sous une seule clef : le nom d'un côté, le nombre de l'autre, et un
+    // groupe vide dès qu'on passe d'un écran à l'autre.
+    var dernier = parId[tcDernierChoix('courant')] || null;
+
     var avant = sel.value;
     sel.innerHTML = '<option value="">' + t('mt_courant_select_default') + '</option>'
+      + (dernier ? '<optgroup label="' + escapeHtml(t('mt_dernier_selectionne')) + '">' + optionHtml(dernier) + '</optgroup>' : '')
       + (frequents.length ? '<optgroup label="' + escapeHtml(t('mt_courant_optgroup_frequents')) + '">' + frequents.map(optionHtml).join('') + '</optgroup>' : '')
-      + (courantsList.length ? '<optgroup label="' + escapeHtml(t('mt_courant_optgroup_courants')) + '">' + courantsList.map(optionHtml).join('') + '</optgroup>' : '')
-      + (categoriesList.length ? '<optgroup label="' + escapeHtml(t('mt_courant_optgroup_categories')) + '">' + categoriesList.map(optionHtml).join('') + '</optgroup>' : '');
+      + (categoriesList.length ? '<optgroup label="' + escapeHtml(t('mt_courant_optgroup_categories')) + '">' + categoriesList.map(optionHtml).join('') + '</optgroup>' : '')
+      + (courantsList.length ? '<optgroup label="' + escapeHtml(t('mt_courant_optgroup_courants')) + '">' + courantsList.map(optionHtml).join('') + '</optgroup>' : '');
     if(avant) sel.value = avant;
+
+    // D'où la traduction en sens inverse au moment d'enregistrer le choix :
+    // du nom affiché vers l'id du catalogue.
+    if(!sel._tcSuiviCourant){
+      sel._tcSuiviCourant = true;
+      sel.addEventListener('change', function(){
+        var choisi = mtGetExistingCourants().find(function(c){ return c.value === sel.value; });
+        tcMemoriserChoix('courant', choisi && choisi.id ? choisi.id : '');
+      });
+    }
   }
 
   function mtInitCourantTab(){

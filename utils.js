@@ -1172,3 +1172,50 @@ function tcBarreRoving(bar){
     items[j].focus();
   });
 }
+
+// ── LE DERNIER CHOIX D'UN MENU DÉROULANT ──────────────────────────────────
+// Deux cent soixante-dix pays, cent cinquante courants : les menus les plus
+// longs du site portent déjà un groupe « Les plus utilisés » en tête, qui se
+// lit sur l'index. Celui-là répond à « qu'est-ce qu'on met d'habitude ? », pas
+// à « qu'est-ce que je viens de mettre ? » — et la saisie, elle, se fait par
+// séries : huit cinéastes japonais d'affilée, puis six néo-réalistes.
+//
+// D'où cette seconde ligne, posée AU-DESSUS de la première : le dernier choix
+// réellement enregistré pour ce genre de champ, dans ce navigateur.
+//
+// UN SEUL ÉLÉMENT, ET C'EST VOULU. « Dernier sélectionné » est au singulier :
+// une pile des cinq derniers rendrait le haut du menu mouvant, alors que tout
+// son intérêt est d'être toujours à la même place, sous le pouce.
+//
+// DEUX GENRES, PAS PLUS : 'pays' et 'courant'. Les quatre emplacements d'une
+// fiche partagent donc la même mémoire, comme les deux pays de carrière — ce
+// qu'on vient de saisir dans l'emplacement 1 est précisément ce qu'on cherche
+// dans l'emplacement 2.
+//
+// Le stockage peut manquer (navigation privée, quota atteint, réglages du
+// navigateur) : lecture et écriture échouent alors en silence et le menu s'en
+// tient à ses groupes habituels. Aucun champ ne dépend de cette mémoire pour
+// fonctionner, et rien n'en sort jamais vers la base.
+var TC_DERNIER_PREFIXE = 'tc-dernier-';
+
+function tcDernierChoix(genre){
+  try { return localStorage.getItem(TC_DERNIER_PREFIXE + genre) || ''; }
+  catch(e){ return ''; }
+}
+
+// « — emplacement vide — » et « — » ne sont pas des choix : les mémoriser
+// mettrait une ligne vide en tête du menu suivant.
+function tcMemoriserChoix(genre, valeur){
+  if(!valeur) return;
+  try { localStorage.setItem(TC_DERNIER_PREFIXE + genre, String(valeur)); }
+  catch(e){}
+}
+
+// Mémorise le choix d'un <select> à chaque changement. Posé une seule fois par
+// élément : les menus de l'admin sont reconstruits à chaque rendu de fiche, et
+// un écouteur de plus à chaque passage finirait par en compter des dizaines.
+function tcSuivreChoix(sel, genre){
+  if(!sel || sel._tcSuiviChoix) return;
+  sel._tcSuiviChoix = true;
+  sel.addEventListener('change', function(){ tcMemoriserChoix(genre, sel.value); });
+}
