@@ -141,6 +141,13 @@ var TC_TRANSLATIONS = {
     actu_commentaire: function(a){ return a[0] + " a commenté le top \"" + a[1] + "\"."; },
     actu_courant_valide: function(a){ return "Le courant « " + a[2] + " » a été validé pour " + a[1] + "."; },
     actu_categorie_valide: function(a){ return "La catégorie « " + a[2] + " » a été validée pour " + a[1] + "."; },
+    // Plusieurs rattachements proposés d'un même envoi et validés : le fil les
+    // raconte sur une seule ligne (cf. le regroupement dans renderActualites).
+    // a[2] est alors la LISTE des noms, mise entre guillemets par
+    // tcI18nListeCitee, et non un nom unique.
+    actu_courants_valides: function(a){ return "Les courants " + tcI18nListeCitee(a[2], "et") + " ont été validés pour " + a[1] + "."; },
+    actu_categories_valides: function(a){ return "Les catégories " + tcI18nListeCitee(a[2], "et") + " ont été validées pour " + a[1] + "."; },
+    actu_courants_categories_valides: function(a){ return "Les courants et catégories " + tcI18nListeCitee(a[2], "et") + " ont été validés pour " + a[1] + "."; },
     page_contributeurs_h: "Cinéphiles",
     contrib_compare_btn: "Comparer",
     page_statistiques_h: "Statistiques",
@@ -174,6 +181,9 @@ var TC_TRANSLATIONS = {
     mt_courant_hint: "Proposez un courant cinématographique déjà répertorié pour un cinéaste. La proposition sera vérifiée par Mathieu avant publication.",
     mt_courant_label: "Courant",
     mt_courant_select_default: "Sélectionner un courant existant…",
+    mt_courant_label_autre: "Autre courant (facultatif)",
+    mt_courant_select_default_autre: "Ajouter un autre courant (facultatif)…",
+    mt_courant_multi_hint: "Jusqu'à quatre rattachements peuvent être proposés en une fois pour le même cinéaste. L'ordre des champs ne traduit aucune hiérarchie.",
     mt_courant_optgroup_frequents: "Les plus utilisés",
     mt_dernier_selectionne: "Dernier sélectionné",
     mt_courant_optgroup_courants: "Courants cinématographiques",
@@ -938,6 +948,9 @@ var TC_TRANSLATIONS = {
     actu_commentaire: function(a){ return a[0] + " commented on the top \"" + a[1] + "\"."; },
     actu_courant_valide: function(a){ return "The movement « " + a[2] + " » was approved for " + a[1] + "."; },
     actu_categorie_valide: function(a){ return "The category « " + a[2] + " » was approved for " + a[1] + "."; },
+    actu_courants_valides: function(a){ return "The movements " + tcI18nListeCitee(a[2], "and") + " were approved for " + a[1] + "."; },
+    actu_categories_valides: function(a){ return "The categories " + tcI18nListeCitee(a[2], "and") + " were approved for " + a[1] + "."; },
+    actu_courants_categories_valides: function(a){ return "The movements and categories " + tcI18nListeCitee(a[2], "and") + " were approved for " + a[1] + "."; },
     page_contributeurs_h: "Cinephiles",
     contrib_compare_btn: "Compare",
     page_statistiques_h: "Statistics",
@@ -971,6 +984,9 @@ var TC_TRANSLATIONS = {
     mt_courant_hint: "Suggest an already listed film movement for a filmmaker. The suggestion will be reviewed by Mathieu before publication.",
     mt_courant_label: "Movement",
     mt_courant_select_default: "Select an existing movement…",
+    mt_courant_label_autre: "Another movement (optional)",
+    mt_courant_select_default_autre: "Add another movement (optional)…",
+    mt_courant_multi_hint: "Up to four attachments can be suggested at once for the same filmmaker. The order of the fields implies no hierarchy.",
     mt_courant_optgroup_frequents: "Most used",
     mt_dernier_selectionne: "Last selected",
     mt_courant_optgroup_courants: "Film movements",
@@ -1629,6 +1645,16 @@ function tcDateHeure(iso){
          + t('date_liaison')
          + d.toLocaleTimeString(loc, { hour:'2-digit', minute:'2-digit' });
   }catch(e){ return ''; }
+}
+
+// Énumère des noms dans une phrase, chacun entre guillemets :
+// « A », « B » et « C ». Sert aux actualités qui annoncent plusieurs
+// rattachements validés d'un même envoi. La conjonction est passée par la
+// traduction appelante ("et", "and"), c'est elle qui connaît sa langue.
+function tcI18nListeCitee(items, conj){
+  var l = (Array.isArray(items) ? items : [items]).map(function(x){ return '« ' + x + ' »'; });
+  if(l.length < 2) return l.join('');
+  return l.slice(0, -1).join(', ') + ' ' + conj + ' ' + l[l.length - 1];
 }
 
 function t(key, arg){

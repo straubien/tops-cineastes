@@ -209,6 +209,12 @@
 /* .contrib-select porte 1,6 rem de marge basse, prévus pour un formulaire
    sans conseil dessous : ici le conseil appartient au champ, il se colle. */
 #prop-pays { margin-bottom: 0; }
+/* Les quatre emplacements de « Proposer un courant » forment un seul groupe :
+   marge basse resserrée entre eux, celle du formulaire conservée sous le
+   conseil qui ferme le groupe. */
+#mt-panel-courant .mt-courant-slot { margin-bottom: 0.55rem; }
+#mt-panel-courant .mt-courant-slot:last-of-type { margin-bottom: 0; }
+#mt-panel-courant .mt-courant-multi-hint { margin-bottom: 1.6rem; }
 /* Duos : la case qui ouvre le second volet, et l'intertitre de chaque membre */
 .prop-duo-row { margin: 0 0 1.2rem; }
 .prop-membre-titre { font-size: 13px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--rouge,#A33025); margin: 0 0 0.8rem; }
@@ -762,9 +768,26 @@
               <div class="mt-block-step">2</div>
               <div class="mt-block-title" data-i18n="mt_courant_label">Courant</div>
             </div>
-            <select id="mt-courant-select" aria-label="Courant" data-i18n-aria="mt_courant_label" class="contrib-select">
+            <!-- QUATRE EMPLACEMENTS, UN SEUL ENVOI : on peut proposer jusqu'à
+                 quatre rattachements d'un coup pour le même cinéaste. Chacun
+                 part en base comme une proposition distincte — une ligne de
+                 courant_proposals, une validation, une notification ; seul le
+                 fil Actualités les raconte ensemble. L'ordre des champs ne
+                 traduit aucune hiérarchie : c'est la modération qui affecte
+                 chaque courant validé au premier emplacement libre de la fiche. -->
+            <select id="mt-courant-select" aria-label="Courant" data-i18n-aria="mt_courant_label" class="contrib-select mt-courant-slot">
               <option value="" data-i18n="mt_courant_select_default">Sélectionner un courant existant…</option>
             </select>
+            <select id="mt-courant-select-2" aria-label="Autre courant (facultatif)" data-i18n-aria="mt_courant_label_autre" class="contrib-select mt-courant-slot">
+              <option value="" data-i18n="mt_courant_select_default_autre">Ajouter un autre courant (facultatif)…</option>
+            </select>
+            <select id="mt-courant-select-3" aria-label="Autre courant (facultatif)" data-i18n-aria="mt_courant_label_autre" class="contrib-select mt-courant-slot">
+              <option value="" data-i18n="mt_courant_select_default_autre">Ajouter un autre courant (facultatif)…</option>
+            </select>
+            <select id="mt-courant-select-4" aria-label="Autre courant (facultatif)" data-i18n-aria="mt_courant_label_autre" class="contrib-select mt-courant-slot">
+              <option value="" data-i18n="mt_courant_select_default_autre">Ajouter un autre courant (facultatif)…</option>
+            </select>
+            <div class="prop-field-hint mt-courant-multi-hint" data-i18n="mt_courant_multi_hint">Jusqu'à quatre rattachements peuvent être proposés en une fois pour le même cinéaste. L'ordre des champs ne traduit aucune hiérarchie.</div>
 
             <div class="actions">
               <button class="btn-primary" id="mt-courant-btn-submit" data-i18n="mt_courant_btn_submit">Soumettre pour validation</button>

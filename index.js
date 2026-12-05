@@ -3922,10 +3922,44 @@ function renderActualites(){
       var dn=tcAuthorLabel(c.author_contributor_id);
       items.push({date:c.created_at,html:'<span class="actu-icon">💬</span> '+t('actu_commentaire',[escapeHtml(dn),formatNomQualifie(c.cineaste_nom||'')]),cineaste:c.cineaste_nom,type:'comments'});
     });
+    // UN ENVOI, UNE LIGNE. Le formulaire « Proposer un courant » accepte
+    // quatre rattachements d'un coup et en écrit quatre lignes distinctes —
+    // c'est ce qu'attendent la base, la modération, les notifications et
+    // « Mes propositions soumises ». Ici seulement, les lignes d'un même
+    // envoi se racontent ensemble. La clé de regroupement est (cinéphile,
+    // cinéaste, instant de soumission) : submitted_at vaut now(), donc le
+    // même instant pour toutes les lignes d'un insert, et un instant distinct
+    // d'un envoi à l'autre. Seules les lignes validées arrivent jusqu'ici :
+    // si un seul rattachement d'un envoi est accepté, la phrase reste au
+    // singulier, exactement comme avant.
+    var courantGroupes=[],courantParCle={};
     courantProps.forEach(function(p){
-      var dn=(p.contributors&&p.contributors.display_name)||'?';
-      var actuKey=tcCourantTypeFromName(p.courant||'')==='categorie'?'actu_categorie_valide':'actu_courant_valide';
-      items.push({date:p.reviewed_at||p.submitted_at,html:'<span class="actu-icon">🏷️</span> '+t(actuKey,[escapeHtml(dn),formatNomQualifie(p.cineaste_nom||''),'<span class="actu-courant-name">'+escapeHtml(tcCourantLabelFromName(p.courant||''))+'</span>']),cineaste:p.cineaste_nom,type:'courants'});
+      var cle=String(p.contributor_id||'')+'|'+tcCleNomCineaste(p.cineaste_nom||'')+'|'+String(p.submitted_at||p.id);
+      var g=courantParCle[cle];
+      if(!g){g=courantParCle[cle]={rows:[]};courantGroupes.push(g);}
+      g.rows.push(p);
+    });
+    courantGroupes.forEach(function(g){
+      // Ordre de saisie des champs : les lignes d'un envoi se suivent par id.
+      var rows=g.rows.slice().sort(function(a,b){return a.id<b.id?-1:(a.id>b.id?1:0);});
+      var dn=(rows[0].contributors&&rows[0].contributors.display_name)||'?';
+      var cin=rows[0].cineaste_nom||'';
+      // Validations échelonnées : la ligne porte la date de la dernière.
+      var date=rows.reduce(function(d,r){var x=r.reviewed_at||r.submitted_at;return(!d||new Date(x)>new Date(d))?x:d;},null);
+      var noms=rows.map(function(r){return '<span class="actu-courant-name">'+escapeHtml(tcCourantLabelFromName(r.courant||''))+'</span>';});
+      var familles=rows.map(function(r){return tcCourantTypeFromName(r.courant||'');});
+      var toutesCategories=familles.every(function(f){return f==='categorie';});
+      var tousCourants=familles.every(function(f){return f!=='categorie';});
+      var actuKey,arg;
+      if(rows.length===1){
+        actuKey=toutesCategories?'actu_categorie_valide':'actu_courant_valide';
+        arg=[escapeHtml(dn),formatNomQualifie(cin),noms[0]];
+      }else{
+        // Un envoi peut mêler les deux familles : la phrase le dit alors.
+        actuKey=toutesCategories?'actu_categories_valides':(tousCourants?'actu_courants_valides':'actu_courants_categories_valides');
+        arg=[escapeHtml(dn),formatNomQualifie(cin),noms];
+      }
+      items.push({date:date,html:'<span class="actu-icon">🏷️</span> '+t(actuKey,arg),cineaste:cin,type:'courants'});
     });
     // Versions dont on possède une empreinte, par source, de la plus
     // récente à la plus ancienne : une mise à jour ne peut se raconter top
@@ -7399,11 +7433,20 @@ function openFicheThematique(themeNom){
     var btn = this;
     btn.disabled = true; btn.textContent = t('prop_envoi');
 
+    // DOUBLON = MÊME NOM **ET** MÊME PRÉNOM. Le nom de famille seul ne suffit
+    // pas : deux homonymes de prénoms différents sont deux cinéastes, et une
+    // proposition pour SMITH, Alice en attente interdisait jusqu'ici d'en
+    // envoyer une pour SMITH, John. Le `ilike` sur le nom reste un simple
+    // filtre de lecture (il ramène les homonymes) ; c'est la comparaison
+    // ci-dessous, sur le couple complet, qui décide.
     var dupRes;
     try {
-      dupRes = await tcWithRetryTimeout(function(){ return sbMT.from('cineaste_proposals').select('id, nom').eq('status', 'pending').ilike('nom', nom); });
+      dupRes = await tcWithRetryTimeout(function(){ return sbMT.from('cineaste_proposals').select('id, nom, prenom').eq('status', 'pending').ilike('nom', nom); });
     } catch(err){ btn.disabled = false; btn.textContent = t('prop_btn_submit'); alert(t('prop_err_err') + friendlyError(err)); return; }
-    if(!dupRes.error && dupRes.data && dupRes.data.some(function(p){ return normStr(p.nom || '') === normStr(nom); })){
+    if(!dupRes.error && dupRes.data && dupRes.data.some(function(p){
+      return normStr(p.nom || '') === normStr(nom)
+          && normStr((p.prenom || '').trim()) === normStr((prenom || '').trim());
+    })){
       btn.disabled = false; btn.textContent = t('prop_btn_submit');
       alert(t('prop_alert_already_pending'));
       return;
@@ -7673,6 +7716,13 @@ function openFicheThematique(themeNom){
     return n;
   }
 
+  // Les quatre emplacements du formulaire, dans l'ordre de saisie. Ils
+  // partagent un seul menu : seule l'invitation du premier choix diffère (le
+  // premier invite à choisir, les suivants à ajouter). L'ordre ne vaut pas
+  // hiérarchie — c'est la modération qui place chaque courant validé dans le
+  // premier emplacement libre de la fiche.
+  var MT_COURANT_SELECTS = ['mt-courant-select', 'mt-courant-select-2', 'mt-courant-select-3', 'mt-courant-select-4'];
+
   // Le menu « Courant », catégories et courants les plus utilisés en tête, et
   // au-dessus d'eux le dernier choix de ce navigateur.
   //
@@ -7681,8 +7731,9 @@ function openFicheThematique(themeNom){
   // s'ouvre. Cent cinquante entrées à retrier, c'est gratuit ; les reconstruire
   // une fois de trop ne coûte rien, les afficher dans le mauvais ordre si.
   function mtRemplirCourantSelect(){
-    var sel = document.getElementById('mt-courant-select');
-    if(!sel) return;
+    var sels = MT_COURANT_SELECTS.map(function(id){ return document.getElementById(id); })
+      .filter(function(el){ return !!el; });
+    if(!sels.length) return;
     var existants = mtGetExistingCourants();
     var courantsList = existants.filter(function(c){ return c.type !== 'categorie'; });
     var categoriesList = existants.filter(function(c){ return c.type === 'categorie'; });
@@ -7711,23 +7762,27 @@ function openFicheThematique(themeNom){
     // groupe vide dès qu'on passe d'un écran à l'autre.
     var dernier = parId[tcDernierChoix('courant')] || null;
 
-    var avant = sel.value;
-    sel.innerHTML = '<option value="">' + t('mt_courant_select_default') + '</option>'
-      + (dernier ? '<optgroup label="' + escapeHtml(t('mt_dernier_selectionne')) + '">' + optionHtml(dernier) + '</optgroup>' : '')
+    var groupes = (dernier ? '<optgroup label="' + escapeHtml(t('mt_dernier_selectionne')) + '">' + optionHtml(dernier) + '</optgroup>' : '')
       + (frequents.length ? '<optgroup label="' + escapeHtml(t('mt_courant_optgroup_frequents')) + '">' + frequents.map(optionHtml).join('') + '</optgroup>' : '')
       + (categoriesList.length ? '<optgroup label="' + escapeHtml(t('mt_courant_optgroup_categories')) + '">' + categoriesList.map(optionHtml).join('') + '</optgroup>' : '')
       + (courantsList.length ? '<optgroup label="' + escapeHtml(t('mt_courant_optgroup_courants')) + '">' + courantsList.map(optionHtml).join('') + '</optgroup>' : '');
-    if(avant) sel.value = avant;
 
-    // D'où la traduction en sens inverse au moment d'enregistrer le choix :
-    // du nom affiché vers l'id du catalogue.
-    if(!sel._tcSuiviCourant){
-      sel._tcSuiviCourant = true;
-      sel.addEventListener('change', function(){
-        var choisi = mtGetExistingCourants().find(function(c){ return c.value === sel.value; });
-        tcMemoriserChoix('courant', choisi && choisi.id ? choisi.id : '');
-      });
-    }
+    sels.forEach(function(sel, rang){
+      var avant = sel.value;
+      sel.innerHTML = '<option value="">' + t(rang === 0 ? 'mt_courant_select_default' : 'mt_courant_select_default_autre') + '</option>' + groupes;
+      if(avant) sel.value = avant;
+
+      // D'où la traduction en sens inverse au moment d'enregistrer le choix :
+      // du nom affiché vers l'id du catalogue. Le dernier choix mémorisé est
+      // celui du dernier emplacement touché, quel qu'il soit.
+      if(!sel._tcSuiviCourant){
+        sel._tcSuiviCourant = true;
+        sel.addEventListener('change', function(){
+          var choisi = mtGetExistingCourants().find(function(c){ return c.value === sel.value; });
+          tcMemoriserChoix('courant', choisi && choisi.id ? choisi.id : '');
+        });
+      }
+    });
   }
 
   function mtInitCourantTab(){
@@ -7750,12 +7805,20 @@ function openFicheThematique(themeNom){
     if(!mtCurrentContributor){ alert(t('mt_alert_login')); return; }
     var cineasteInput = document.getElementById('mt-courant-cineaste-input').value.trim();
     var cineaste = mtCourantSelectedCineaste || cineasteInput;
-    var courant = document.getElementById('mt-courant-select').value;
+    // Les quatre emplacements ne forment qu'un envoi : on retient ceux qui
+    // sont renseignés, dans l'ordre de saisie et sans doublon (proposer deux
+    // fois le même courant n'ajouterait qu'une ligne à modérer pour rien).
+    var courants = [];
+    MT_COURANT_SELECTS.forEach(function(id){
+      var el = document.getElementById(id);
+      var v = el ? el.value : '';
+      if(v && courants.indexOf(v) === -1) courants.push(v);
+    });
 
     if(!cineaste){ alert(t('mt_no_cin_alert')); return; }
     var existeVraiment = DATA && DATA.cineastes ? DATA.cineastes.some(function(c){ return normStr(c.nom) === normStr(cineaste); }) : false;
     if(!existeVraiment){ alert(t('mt_no_cin_alert')); return; }
-    if(!courant){ alert(t('mt_courant_alert_no_courant')); return; }
+    if(!courants.length){ alert(t('mt_courant_alert_no_courant')); return; }
 
     var btn = document.getElementById('mt-courant-btn-submit');
     btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>' + t('mt_envoi');
@@ -7763,12 +7826,19 @@ function openFicheThematique(themeNom){
     var res;
     try {
       res = await tcWithRetryTimeout(function(){
-        return sbMT.from('courant_proposals').insert({
-          contributor_id: mtCurrentContributor.id,
-          cineaste_nom: cineaste,
-          courant: courant,
-          status: 'pending'
-        }).select('id');
+        // UNE LIGNE PAR RATTACHEMENT, et un seul insert : la base, la
+        // modération, les notifications et « Mes propositions soumises »
+        // continuent de les traiter un par un. Les lignes d'un même envoi
+        // partagent leur submitted_at (now() est le même pour tout l'insert),
+        // ce qui permet au fil Actualités de les réunir sur une seule ligne.
+        return sbMT.from('courant_proposals').insert(courants.map(function(courant){
+          return {
+            contributor_id: mtCurrentContributor.id,
+            cineaste_nom: cineaste,
+            courant: courant,
+            status: 'pending'
+          };
+        })).select('id');
       }, { retries: 0 });
     } catch(err){
       if(tcIsAuthError(err)) tcNotifyAuthExpired();
@@ -7782,7 +7852,10 @@ function openFicheThematique(themeNom){
     if(!res.data || !res.data.length){ alert(t('mt_err_submit') + tcTexte('droits_insuffisants','Droits insuffisants.')); return; }
 
     document.getElementById('mt-courant-cineaste-input').value = '';
-    document.getElementById('mt-courant-select').value = '';
+    MT_COURANT_SELECTS.forEach(function(id){
+      var el = document.getElementById(id);
+      if(el) el.value = '';
+    });
     mtCourantSelectedCineaste = null;
     var sm = document.getElementById('mt-courant-success-msg');
     if(sm){ sm.classList.add('visible'); setTimeout(function(){ sm.classList.remove('visible'); }, 4000); }
