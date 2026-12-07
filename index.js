@@ -3137,6 +3137,24 @@ function tcActuAvatarHtml(id,fallbackName){
 function tcActuLigneHtml(vignette,phrase){
   return vignette+'<span class="actu-label">'+phrase+'</span>';
 }
+
+// ── UN NOM DE CINÉASTE NE SE COUPE PAS EN DEUX ──────────────────
+// « PORTER, Edwin S. » laissait son prénom seul sur la ligne suivante dès
+// que la phrase arrivait en bout de ligne. Les espaces du nom deviennent
+// donc insécables : le nom entier passe à la ligne d'un bloc plutôt que de
+// se faire couper. Seuls les espaces du TEXTE sont touchés, jamais ceux des
+// balises que formatNom et formatNomQualifie posent autour (<b>, le
+// qualifiant d'homonyme) — d'où la lecture segment par segment, chacun
+// commençant après un « > » ou au début de la chaîne. Le texte est déjà
+// échappé à ce stade, donc dépourvu de « < » et de « > » parasites.
+// Dernier recours, sur un écran trop étroit pour le nom le plus long :
+// `overflow-wrap` sur .actu-label autorise la coupure plutôt que de laisser
+// la page déborder sur le côté.
+function tcActuNomInsecable(html){
+  return String(html).replace(/(^|>)([^<]+)/g,function(_,avant,texte){
+    return avant+texte.replace(/ /g,' ');
+  });
+}
 function tcFormatDate(iso){
   // Format et liaison « a »/« at » suivent la langue choisie (A-077).
   return tcDateHeure(iso);
@@ -3912,7 +3930,8 @@ function renderActualites(){
     props.forEach(function(p){
       var nomComplet=((p.prenom?p.prenom+' ':'')+p.nom).trim();
       var approved=p.status==='approved';
-      var label=approved?t('actu_proposition_validee',escapeHtml(nomComplet)):t('actu_proposition',escapeHtml(nomComplet));
+      var nomHtml=tcActuNomInsecable(escapeHtml(nomComplet));
+      var label=approved?t('actu_proposition_validee',nomHtml):t('actu_proposition',nomHtml);
       var icon=approved?'✅':'🎬';
       var item={date:p.reviewed_at||p.submitted_at,html:tcActuLigneHtml('<span class="actu-icon">'+icon+'</span>',label),type:'cineastes'};
       // Une proposition validée devient un cinéaste dans l'index : on renseigne
@@ -3934,12 +3953,13 @@ function renderActualites(){
       var key=s.contributor_id&&cin?tcActuTopKey(s.contributor_id,cin):null;
       var isModif=(s.parsed_json&&(s.parsed_json.isModification||s.parsed_json.approvalCount>1))||(key&&(legacyKeys.has(key)||seenKeys.has(key)));
       if(key)seenKeys.add(key);
-      var label=isModif?t('actu_top_modifie',[escapeHtml(dn),formatNomQualifie(cin)]):t('actu_top_nouveau',[escapeHtml(dn),formatNomQualifie(cin)]);
+      var nomHtml=tcActuNomInsecable(formatNomQualifie(cin));
+      var label=isModif?t('actu_top_modifie',[escapeHtml(dn),nomHtml]):t('actu_top_nouveau',[escapeHtml(dn),nomHtml]);
       items.push({date:s.reviewed_at||s.submitted_at,html:tcActuLigneHtml(tcActuAvatarHtml(s.contributor_id,dn),label),cineaste:cin,type:'tops'});
     });
     coms.forEach(function(c){
       var dn=tcAuthorLabel(c.author_contributor_id);
-      items.push({date:c.created_at,html:tcActuLigneHtml('<span class="actu-icon">💬</span>',t('actu_commentaire',[escapeHtml(dn),formatNomQualifie(c.cineaste_nom||'')])),cineaste:c.cineaste_nom,type:'comments'});
+      items.push({date:c.created_at,html:tcActuLigneHtml('<span class="actu-icon">💬</span>',t('actu_commentaire',[escapeHtml(dn),tcActuNomInsecable(formatNomQualifie(c.cineaste_nom||''))])),cineaste:c.cineaste_nom,type:'comments'});
     });
     // UN CINÉASTE, UNE LIGNE. Le formulaire « Proposer un courant » accepte
     // quatre rattachements d'un coup et en écrit quatre lignes distinctes —
@@ -4025,14 +4045,15 @@ function renderActualites(){
       var familles=rows.map(function(r){return tcCourantTypeFromName(r.courant||'');});
       var toutesCategories=familles.every(function(f){return f==='categorie';});
       var tousCourants=familles.every(function(f){return f!=='categorie';});
+      var nomHtml=tcActuNomInsecable(formatNomQualifie(cin));
       var actuKey,arg;
       if(rows.length===1){
         actuKey=toutesCategories?'actu_categorie_valide':'actu_courant_valide';
-        arg=[escapeHtml(dn),formatNomQualifie(cin),noms[0]];
+        arg=[escapeHtml(dn),nomHtml,noms[0]];
       }else{
         // Un cinéaste peut mêler les deux familles : la phrase le dit alors.
         actuKey=toutesCategories?'actu_categories_valides':(tousCourants?'actu_courants_valides':'actu_courants_categories_valides');
-        arg=[escapeHtml(dn),formatNomQualifie(cin),noms];
+        arg=[escapeHtml(dn),nomHtml,noms];
       }
       items.push({date:date,html:tcActuLigneHtml('<span class="actu-icon">🏷️</span>',t(actuKey,arg)),cineaste:cin,type:'courants'});
     });
@@ -4231,10 +4252,10 @@ function tcMajItemsActualite(p,changements){
   var ch=changements&&changements[tcMajCle(p)];
   if(ch&&(ch.a.length||ch.m.length)){
     return ch.a.map(function(nom){
-      return {date:p.date, html:tcActuLigneHtml(avatar,t('actu_top_nouveau',[escapeHtml(aut.nom),formatNomQualifie(nom)])),
+      return {date:p.date, html:tcActuLigneHtml(avatar,t('actu_top_nouveau',[escapeHtml(aut.nom),tcActuNomInsecable(formatNomQualifie(nom))])),
               cineaste:nom, type:'tops'};
     }).concat(ch.m.map(function(nom){
-      return {date:p.date, html:tcActuLigneHtml(avatar,t('actu_top_modifie',[escapeHtml(aut.nom),formatNomQualifie(nom)])),
+      return {date:p.date, html:tcActuLigneHtml(avatar,t('actu_top_modifie',[escapeHtml(aut.nom),tcActuNomInsecable(formatNomQualifie(nom))])),
               cineaste:nom, type:'tops'};
     }));
   }

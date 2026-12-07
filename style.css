@@ -3434,7 +3434,11 @@ li.tc-nc-sep:not(:first-child) { border-top: 0.5px solid var(--border-dark,#d0c8
   gap: 5px;
   min-width: 0;
 }
-.actu-label { min-width: 0; }
+/* Les noms de cinéastes sont rendus insécables (cf. tcActuNomInsecable) pour
+   qu'ils passent à la ligne d'un bloc. Sur un écran trop étroit pour le plus
+   long d'entre eux, il faut bien que le navigateur puisse couper quelque
+   part : sans cette ligne, la page déborderait sur le côté. */
+.actu-label { min-width: 0; overflow-wrap: anywhere; }
 .actu-icon { margin-right: 4px; flex: 0 0 auto; }
 .actu-courant-name { font-family: 'TWCenCondEB', 'Arial Narrow', sans-serif; font-size: 16px; }
 .actu-avatar {
