@@ -3422,11 +3422,24 @@ li.tc-nc-sep:not(:first-child) { border-top: 0.5px solid var(--border-dark,#d0c8
 .actu-item:last-child { border-bottom: none; }
 .actu-item-clickable { cursor: pointer; }
 .actu-item-clickable:hover .actu-text { color: var(--rouge-texte); }
-.actu-text { font-family: var(--font-names); font-size: 20px; color: var(--text); }
-.actu-icon { margin-right: 4px; }
+/* La vignette (icône ou avatar) et la phrase sont deux blocs côte à côte :
+   une phrase qui passe à la ligne — un cinéaste rattaché à plusieurs
+   catégories ou courants, par exemple — reprend alors au fer du texte et
+   non sous la vignette. Le `gap` remplace l'espace typographique qui les
+   séparait avant, et que la mise en flex avalerait. */
+.actu-text {
+  font-family: var(--font-names); font-size: 20px; color: var(--text);
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+}
+.actu-label { min-width: 0; }
+.actu-icon { margin-right: 4px; flex: 0 0 auto; }
 .actu-courant-name { font-family: 'TWCenCondEB', 'Arial Narrow', sans-serif; font-size: 16px; }
 .actu-avatar {
   display: inline-flex; vertical-align: middle; margin-right: 6px;
+  flex: 0 0 auto; align-self: center;
   width: 36px; height: 36px; border-radius: 50%; overflow: hidden;
   align-items: center; justify-content: center;
   background: var(--rouge); color: #f0ece3;

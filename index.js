@@ -3127,6 +3127,16 @@ function tcActuAvatarHtml(id,fallbackName){
   if(url)return '<span class="actu-avatar"><img src="'+escapeHtml(url)+'" alt="" loading="lazy"></span>';
   return '<span class="actu-avatar">'+escapeHtml(initials)+'</span>';
 }
+// ── UNE ACTUALITÉ : SA VIGNETTE D'UN CÔTÉ, SA PHRASE DE L'AUTRE ──
+// La phrase est enfermée dans son propre bloc, séparé de l'icône ou de
+// l'avatar qui la précède. Sans cela, une phrase trop longue — typiquement
+// un cinéaste rattaché à plusieurs catégories ou courants — repassait à la
+// ligne sous la vignette, décalée de quelques pixels par rapport à sa
+// première ligne. Avec deux blocs côte à côte (cf. .actu-text, en flex),
+// le retour à la ligne se fait au même fer que le début du texte.
+function tcActuLigneHtml(vignette,phrase){
+  return vignette+'<span class="actu-label">'+phrase+'</span>';
+}
 function tcFormatDate(iso){
   // Format et liaison « a »/« at » suivent la langue choisie (A-077).
   return tcDateHeure(iso);
@@ -3797,6 +3807,15 @@ function tcCourantTypeFromName(nomFr){
   return row?tcCourantTypeFamille(row.type):'courant';
 }
 
+// Résout le même nom vers l'identifiant du courant dans le catalogue. C'est
+// par cet identifiant que les fiches rangent leurs rattachements (colonnes
+// courant à courant4), là où courant_proposals les nomme en toutes lettres.
+function tcCourantIdFromName(nomFr){
+  if(!nomFr||!DATA||!DATA.courants)return null;
+  var row=DATA.courants.find(function(r){return typeof r.nom_fr==='string'&&r.nom_fr.toLowerCase()===nomFr.toLowerCase();});
+  return row?Number(row.id):null;
+}
+
 // Items du fil Actualités mis en cache après chargement réseau, pour que les
 // clics sur les filtres (Tout/Tops/Courants/Cinéastes) se contentent de
 // refiltrer/réafficher sans re-solliciter Supabase.
@@ -3895,7 +3914,7 @@ function renderActualites(){
       var approved=p.status==='approved';
       var label=approved?t('actu_proposition_validee',escapeHtml(nomComplet)):t('actu_proposition',escapeHtml(nomComplet));
       var icon=approved?'✅':'🎬';
-      var item={date:p.reviewed_at||p.submitted_at,html:'<span class="actu-icon">'+icon+'</span> '+label,type:'cineastes'};
+      var item={date:p.reviewed_at||p.submitted_at,html:tcActuLigneHtml('<span class="actu-icon">'+icon+'</span>',label),type:'cineastes'};
       // Une proposition validée devient un cinéaste dans l'index : on renseigne
       // sa clé (format "NOM, Prénom") pour rendre la mention cliquable → fiche.
       if(approved){
@@ -3916,36 +3935,92 @@ function renderActualites(){
       var isModif=(s.parsed_json&&(s.parsed_json.isModification||s.parsed_json.approvalCount>1))||(key&&(legacyKeys.has(key)||seenKeys.has(key)));
       if(key)seenKeys.add(key);
       var label=isModif?t('actu_top_modifie',[escapeHtml(dn),formatNomQualifie(cin)]):t('actu_top_nouveau',[escapeHtml(dn),formatNomQualifie(cin)]);
-      items.push({date:s.reviewed_at||s.submitted_at,html:tcActuAvatarHtml(s.contributor_id,dn)+' '+label,cineaste:cin,type:'tops'});
+      items.push({date:s.reviewed_at||s.submitted_at,html:tcActuLigneHtml(tcActuAvatarHtml(s.contributor_id,dn),label),cineaste:cin,type:'tops'});
     });
     coms.forEach(function(c){
       var dn=tcAuthorLabel(c.author_contributor_id);
-      items.push({date:c.created_at,html:'<span class="actu-icon">💬</span> '+t('actu_commentaire',[escapeHtml(dn),formatNomQualifie(c.cineaste_nom||'')]),cineaste:c.cineaste_nom,type:'comments'});
+      items.push({date:c.created_at,html:tcActuLigneHtml('<span class="actu-icon">💬</span>',t('actu_commentaire',[escapeHtml(dn),formatNomQualifie(c.cineaste_nom||'')])),cineaste:c.cineaste_nom,type:'comments'});
     });
-    // UN ENVOI, UNE LIGNE. Le formulaire « Proposer un courant » accepte
+    // UN CINÉASTE, UNE LIGNE. Le formulaire « Proposer un courant » accepte
     // quatre rattachements d'un coup et en écrit quatre lignes distinctes —
     // c'est ce qu'attendent la base, la modération, les notifications et
-    // « Mes propositions soumises ». Ici seulement, les lignes d'un même
-    // envoi se racontent ensemble. La clé de regroupement est (cinéphile,
-    // cinéaste, instant de soumission) : submitted_at vaut now(), donc le
-    // même instant pour toutes les lignes d'un insert, et un instant distinct
-    // d'un envoi à l'autre. Seules les lignes validées arrivent jusqu'ici :
-    // si un seul rattachement d'un envoi est accepté, la phrase reste au
-    // singulier, exactement comme avant.
+    // « Mes propositions soumises ». Ici seulement, ces lignes se racontent
+    // ensemble, et pas seulement celles d'un même envoi : TOUS les
+    // rattachements validés d'un même cinéaste tiennent sur une seule
+    // actualité. Un rattachement de plus ne crée donc pas une ligne de plus,
+    // il complète celle qui existe déjà — c'est pourquoi la clé de
+    // regroupement est le seul nom du cinéaste, sans le cinéphile ni
+    // l'instant de soumission.
+    //
+    // ET ELLE RESTE OÙ ELLE EST. La ligne porte la date du PREMIER
+    // rattachement validé, pas du dernier : complétée, elle se met à jour
+    // sur place au lieu de remonter en tête du fil. Le fil raconte ainsi
+    // « ce cinéaste a reçu ses rattachements à cette date-là », et les
+    // actualités déjà lues ne se bousculent plus à chaque validation.
+    //
+    // Réserve : tant que le visiteur n'a pas demandé l'intégralité du fil,
+    // seules les ACTU_LOT dernières lignes de la table sont ici ; un très
+    // vieux rattachement du même cinéaste peut donc manquer à l'appel, et la
+    // ligne porte alors la date du plus ancien rattachement connu. Le bouton
+    // « tout afficher » rétablit la date exacte.
     var courantGroupes=[],courantParCle={};
     courantProps.forEach(function(p){
-      var cle=String(p.contributor_id||'')+'|'+tcCleNomCineaste(p.cineaste_nom||'')+'|'+String(p.submitted_at||p.id);
+      var cle=tcCleNomCineaste(p.cineaste_nom||'')||('#'+String(p.id));
       var g=courantParCle[cle];
       if(!g){g=courantParCle[cle]={rows:[]};courantGroupes.push(g);}
       g.rows.push(p);
     });
+    // Index nom → fiche, construit une seule fois. La boucle qui suit a
+    // besoin des emplacements de courants de chaque cinéaste ; relire les
+    // 3 600 fiches à chaque groupe coûterait bien plus cher que cette table.
+    var fichesParNom={};
+    ((DATA&&DATA.cineastes)||[]).forEach(function(c){
+      var k=tcCleNomCineaste(c.nom);
+      if(k&&!fichesParNom[k])fichesParNom[k]=c;
+    });
     courantGroupes.forEach(function(g){
-      // Ordre de saisie des champs : les lignes d'un envoi se suivent par id.
+      // Les rattachements du plus ancien au plus récent : l'id est une
+      // séquence. Cet ordre ne sert qu'à départager — le dédoublonnage
+      // garde ainsi la plus ancienne saisie, et les courants absents de la
+      // fiche gardent entre eux leur ordre d'arrivée.
       var rows=g.rows.slice().sort(function(a,b){return a.id<b.id?-1:(a.id>b.id?1:0);});
+      // Un même courant validé deux fois (deux cinéphiles l'ont proposé) ne
+      // se dit qu'une fois : on garde la première occurrence, donc la plus
+      // ancienne saisie.
+      var vus={};
+      rows=rows.filter(function(r){
+        var k=String(r.courant||'').trim().toLowerCase();
+        if(!k||vus[k])return false;
+        vus[k]=true;return true;
+      });
+      if(!rows.length)return;
+      // Nom du cinéaste et cinéphile : lus sur le rattachement le plus
+      // ancien, avant que la phrase ne soit remise dans l'ordre de la fiche.
       var dn=(rows[0].contributors&&rows[0].contributors.display_name)||'?';
       var cin=rows[0].cineaste_nom||'';
-      // Validations échelonnées : la ligne porte la date de la dernière.
-      var date=rows.reduce(function(d,r){var x=r.reviewed_at||r.submitted_at;return(!d||new Date(x)>new Date(d))?x:d;},null);
+      // L'ORDRE CITÉ EST CELUI DES EMPLACEMENTS DE LA FICHE — courant,
+      // courant2, courant3, courant4 — et non celui des validations. Ces
+      // emplacements suivent le déroulé de la carrière du cinéaste ; une
+      // phrase qui les citerait dans l'ordre où la modération les a
+      // acceptés raconterait autre chose. La ligne suit donc la fiche, et
+      // se remet d'elle-même dans l'ordre si la fiche est réordonnée.
+      // Un courant qui ne figure dans aucun emplacement — fiche absente de
+      // l'index, rattachement retiré depuis — passe en fin de phrase.
+      var fiche=fichesParNom[tcCleNomCineaste(cin)];
+      var rangs={};
+      if(fiche)tcCourantIds(fiche).forEach(function(id,i){rangs[String(id)]=i;});
+      var rangDe=function(r){
+        var rang=rangs[String(tcCourantIdFromName(r.courant||''))];
+        return rang===undefined?99:rang;
+      };
+      rows.sort(function(a,b){
+        var ra=rangDe(a),rb=rangDe(b);
+        if(ra!==rb)return ra-rb;
+        return a.id<b.id?-1:(a.id>b.id?1:0);
+      });
+      // La ligne porte la date du PREMIER rattachement validé : elle garde
+      // ainsi sa place dans le fil quand un rattachement s'y ajoute.
+      var date=g.rows.reduce(function(d,r){var x=r.reviewed_at||r.submitted_at;return(!d||new Date(x)<new Date(d))?x:d;},null);
       var noms=rows.map(function(r){return '<span class="actu-courant-name">'+escapeHtml(tcCourantLabelFromName(r.courant||''))+'</span>';});
       var familles=rows.map(function(r){return tcCourantTypeFromName(r.courant||'');});
       var toutesCategories=familles.every(function(f){return f==='categorie';});
@@ -3955,11 +4030,11 @@ function renderActualites(){
         actuKey=toutesCategories?'actu_categorie_valide':'actu_courant_valide';
         arg=[escapeHtml(dn),formatNomQualifie(cin),noms[0]];
       }else{
-        // Un envoi peut mêler les deux familles : la phrase le dit alors.
+        // Un cinéaste peut mêler les deux familles : la phrase le dit alors.
         actuKey=toutesCategories?'actu_categories_valides':(tousCourants?'actu_courants_valides':'actu_courants_categories_valides');
         arg=[escapeHtml(dn),formatNomQualifie(cin),noms];
       }
-      items.push({date:date,html:'<span class="actu-icon">🏷️</span> '+t(actuKey,arg),cineaste:cin,type:'courants'});
+      items.push({date:date,html:tcActuLigneHtml('<span class="actu-icon">🏷️</span>',t(actuKey,arg)),cineaste:cin,type:'courants'});
     });
     // Versions dont on possède une empreinte, par source, de la plus
     // récente à la plus ancienne : une mise à jour ne peut se raconter top
@@ -4156,14 +4231,14 @@ function tcMajItemsActualite(p,changements){
   var ch=changements&&changements[tcMajCle(p)];
   if(ch&&(ch.a.length||ch.m.length)){
     return ch.a.map(function(nom){
-      return {date:p.date, html:avatar+' '+t('actu_top_nouveau',[escapeHtml(aut.nom),formatNomQualifie(nom)]),
+      return {date:p.date, html:tcActuLigneHtml(avatar,t('actu_top_nouveau',[escapeHtml(aut.nom),formatNomQualifie(nom)])),
               cineaste:nom, type:'tops'};
     }).concat(ch.m.map(function(nom){
-      return {date:p.date, html:avatar+' '+t('actu_top_modifie',[escapeHtml(aut.nom),formatNomQualifie(nom)]),
+      return {date:p.date, html:tcActuLigneHtml(avatar,t('actu_top_modifie',[escapeHtml(aut.nom),formatNomQualifie(nom)])),
               cineaste:nom, type:'tops'};
     }));
   }
-  var item={date:p.date, html:avatar+' '+t('actu_top_json_update',escapeHtml(aut.nom)), type:'tops'};
+  var item={date:p.date, html:tcActuLigneHtml(avatar,t('actu_top_json_update',escapeHtml(aut.nom))), type:'tops'};
   if(p.precedente)item.maj={source:p.source, version:p.version, precedente:p.precedente};
   return [item];
 }
