@@ -145,9 +145,9 @@ var TC_TRANSLATIONS = {
     // raconte sur une seule ligne (cf. le regroupement dans renderActualites).
     // a[2] est alors la LISTE des noms, mise entre guillemets par
     // tcI18nListeCitee, et non un nom unique.
-    actu_courants_valides: function(a){ return "Les courants " + tcI18nListeCitee(a[2], "et") + " ont été validés pour " + a[1] + "."; },
-    actu_categories_valides: function(a){ return "Les catégories " + tcI18nListeCitee(a[2], "et") + " ont été validées pour " + a[1] + "."; },
-    actu_courants_categories_valides: function(a){ return "Les courants et catégories " + tcI18nListeCitee(a[2], "et") + " ont été validés pour " + a[1] + "."; },
+    actu_courants_valides: function(a){ return "Les courants " + tcI18nListeCitee(a[2], "et") + ' <span class="actu-queue">ont été validés pour ' + a[1] + '.</span>'; },
+    actu_categories_valides: function(a){ return "Les catégories " + tcI18nListeCitee(a[2], "et") + ' <span class="actu-queue">ont été validées pour ' + a[1] + '.</span>'; },
+    actu_courants_categories_valides: function(a){ return "Les courants et catégories " + tcI18nListeCitee(a[2], "et") + ' <span class="actu-queue">ont été validés pour ' + a[1] + '.</span>'; },
     page_contributeurs_h: "Cinéphiles",
     contrib_compare_btn: "Comparer",
     page_statistiques_h: "Statistiques",
@@ -948,9 +948,9 @@ var TC_TRANSLATIONS = {
     actu_commentaire: function(a){ return a[0] + " commented on the top \"" + a[1] + "\"."; },
     actu_courant_valide: function(a){ return "The movement « " + a[2] + " » was approved for " + a[1] + "."; },
     actu_categorie_valide: function(a){ return "The category « " + a[2] + " » was approved for " + a[1] + "."; },
-    actu_courants_valides: function(a){ return "The movements " + tcI18nListeCitee(a[2], "and") + " were approved for " + a[1] + "."; },
-    actu_categories_valides: function(a){ return "The categories " + tcI18nListeCitee(a[2], "and") + " were approved for " + a[1] + "."; },
-    actu_courants_categories_valides: function(a){ return "The movements and categories " + tcI18nListeCitee(a[2], "and") + " were approved for " + a[1] + "."; },
+    actu_courants_valides: function(a){ return "The movements " + tcI18nListeCitee(a[2], "and") + ' <span class="actu-queue">were approved for ' + a[1] + '.</span>'; },
+    actu_categories_valides: function(a){ return "The categories " + tcI18nListeCitee(a[2], "and") + ' <span class="actu-queue">were approved for ' + a[1] + '.</span>'; },
+    actu_courants_categories_valides: function(a){ return "The movements and categories " + tcI18nListeCitee(a[2], "and") + ' <span class="actu-queue">were approved for ' + a[1] + '.</span>'; },
     page_contributeurs_h: "Cinephiles",
     contrib_compare_btn: "Compare",
     page_statistiques_h: "Statistics",
