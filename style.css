@@ -3441,6 +3441,11 @@ li.tc-nc-sep:not(:first-child) { border-top: 0.5px solid var(--border-dark,#d0c8
 .actu-label { min-width: 0; overflow-wrap: anywhere; }
 .actu-icon { margin-right: 4px; flex: 0 0 auto; }
 .actu-courant-name { font-family: 'TWCenCondEB', 'Arial Narrow', sans-serif; font-size: 16px; }
+/* La queue de phrase des rattachements multiples — « ont été validés pour
+   X » — se déplace d'un bloc. Sans cela le navigateur coupe après « pour »
+   et laisse le nom du cinéaste seul sur la seconde ligne. */
+.actu-queue { white-space: nowrap; }
+@media (max-width: 480px) { .actu-queue { white-space: normal; } }
 .actu-avatar {
   display: inline-flex; vertical-align: middle; margin-right: 6px;
   flex: 0 0 auto; align-self: center;
