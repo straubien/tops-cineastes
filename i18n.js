@@ -145,9 +145,9 @@ var TC_TRANSLATIONS = {
     // raconte sur une seule ligne (cf. le regroupement dans renderActualites).
     // a[2] est alors la LISTE des noms, mise entre guillemets par
     // tcI18nListeCitee, et non un nom unique.
-    actu_courants_valides: function(a){ return "Les courants " + tcI18nListeCitee(a[2], "et") + ' <span class="actu-queue">ont été validés pour ' + a[1] + '.</span>'; },
-    actu_categories_valides: function(a){ return "Les catégories " + tcI18nListeCitee(a[2], "et") + ' <span class="actu-queue">ont été validées pour ' + a[1] + '.</span>'; },
-    actu_courants_categories_valides: function(a){ return "Les courants et catégories " + tcI18nListeCitee(a[2], "et") + ' <span class="actu-queue">ont été validés pour ' + a[1] + '.</span>'; },
+    actu_courants_valides: function(a){ return tcI18nListeCitee("Les courants", a[2], "et") + ' <span class="actu-queue">ont été validés pour ' + a[1] + '.</span>'; },
+    actu_categories_valides: function(a){ return tcI18nListeCitee("Les catégories", a[2], "et") + ' <span class="actu-queue">ont été validées pour ' + a[1] + '.</span>'; },
+    actu_courants_categories_valides: function(a){ return tcI18nListeCitee("Les courants et catégories", a[2], "et") + ' <span class="actu-queue">ont été validés pour ' + a[1] + '.</span>'; },
     page_contributeurs_h: "Cinéphiles",
     contrib_compare_btn: "Comparer",
     page_statistiques_h: "Statistiques",
@@ -184,6 +184,17 @@ var TC_TRANSLATIONS = {
     mt_courant_label_autre: "Autre courant (facultatif)",
     mt_courant_select_default_autre: "Ajouter un autre courant (facultatif)…",
     mt_courant_multi_hint: "Jusqu'à quatre rattachements peuvent être proposés en une fois pour le même cinéaste. L'ordre des champs ne traduit aucune hiérarchie.",
+    // Ce à quoi le cinéaste est déjà rattaché, affiché dès que son nom est
+    // reconnu, et ce qui empêche d'en proposer deux fois le même.
+    mt_courant_deja_titre: "Déjà rattaché à :",
+    mt_courant_deja_aucun: "Ce cinéaste n'est encore rattaché à aucune catégorie ni à aucun courant.",
+    mt_courant_deja_attente: "Déjà proposé, en attente de validation :",
+    mt_courant_deja_ordre: "L'ordre est celui de la fiche : il suit la carrière du cinéaste et ne traduit aucune hiérarchie.",
+    mt_courant_famille_courant: "courant",
+    mt_courant_famille_categorie: "catégorie",
+    mt_courant_opt_deja: "déjà rattaché",
+    mt_courant_opt_attente: "déjà proposé",
+    mt_courant_alert_doublon: function(a){ return "Déjà rattaché ou déjà proposé pour ce cinéaste : " + a + ". Retirez ce choix avant de soumettre."; },
     mt_courant_optgroup_frequents: "Les plus utilisés",
     mt_dernier_selectionne: "Dernier sélectionné",
     mt_courant_optgroup_courants: "Courants cinématographiques",
@@ -948,9 +959,9 @@ var TC_TRANSLATIONS = {
     actu_commentaire: function(a){ return a[0] + " commented on the top \"" + a[1] + "\"."; },
     actu_courant_valide: function(a){ return "The movement « " + a[2] + " » was approved for " + a[1] + "."; },
     actu_categorie_valide: function(a){ return "The category « " + a[2] + " » was approved for " + a[1] + "."; },
-    actu_courants_valides: function(a){ return "The movements " + tcI18nListeCitee(a[2], "and") + ' <span class="actu-queue">were approved for ' + a[1] + '.</span>'; },
-    actu_categories_valides: function(a){ return "The categories " + tcI18nListeCitee(a[2], "and") + ' <span class="actu-queue">were approved for ' + a[1] + '.</span>'; },
-    actu_courants_categories_valides: function(a){ return "The movements and categories " + tcI18nListeCitee(a[2], "and") + ' <span class="actu-queue">were approved for ' + a[1] + '.</span>'; },
+    actu_courants_valides: function(a){ return tcI18nListeCitee("The movements", a[2], "and") + ' <span class="actu-queue">were approved for ' + a[1] + '.</span>'; },
+    actu_categories_valides: function(a){ return tcI18nListeCitee("The categories", a[2], "and") + ' <span class="actu-queue">were approved for ' + a[1] + '.</span>'; },
+    actu_courants_categories_valides: function(a){ return tcI18nListeCitee("The movements and categories", a[2], "and") + ' <span class="actu-queue">were approved for ' + a[1] + '.</span>'; },
     page_contributeurs_h: "Cinephiles",
     contrib_compare_btn: "Compare",
     page_statistiques_h: "Statistics",
@@ -987,6 +998,15 @@ var TC_TRANSLATIONS = {
     mt_courant_label_autre: "Another movement (optional)",
     mt_courant_select_default_autre: "Add another movement (optional)…",
     mt_courant_multi_hint: "Up to four attachments can be suggested at once for the same filmmaker. The order of the fields implies no hierarchy.",
+    mt_courant_deja_titre: "Already attached to:",
+    mt_courant_deja_aucun: "This filmmaker is not attached to any category or movement yet.",
+    mt_courant_deja_attente: "Already suggested, awaiting approval:",
+    mt_courant_deja_ordre: "The order is the one on the filmmaker’s page: it follows their career and implies no hierarchy.",
+    mt_courant_famille_courant: "movement",
+    mt_courant_famille_categorie: "category",
+    mt_courant_opt_deja: "already attached",
+    mt_courant_opt_attente: "already suggested",
+    mt_courant_alert_doublon: function(a){ return "Already attached or already suggested for this filmmaker: " + a + ". Please remove it before submitting."; },
     mt_courant_optgroup_frequents: "Most used",
     mt_dernier_selectionne: "Last selected",
     mt_courant_optgroup_courants: "Film movements",
@@ -1651,10 +1671,36 @@ function tcDateHeure(iso){
 // « A », « B » et « C ». Sert aux actualités qui annoncent plusieurs
 // rattachements validés d'un même envoi. La conjonction est passée par la
 // traduction appelante ("et", "and"), c'est elle qui connaît sa langue.
-function tcI18nListeCitee(items, conj){
-  var l = (Array.isArray(items) ? items : [items]).map(function(x){ return '« ' + x + ' »'; });
-  if(l.length < 2) return l.join('');
-  return l.slice(0, -1).join(', ') + ' ' + conj + ' ' + l[l.length - 1];
+// ── LA COUPURE TOMBE APRÈS LE SECOND RATTACHEMENT CITÉ ──────────
+// « Les courants « A » et « B » ont été validés pour X » se coupait n'importe
+// où : avant « et », entre un guillemet et le nom qu'il ouvre, ou au milieu
+// d'un nom de courant. Deux blocs insécables l'en empêchent désormais :
+// chaque nom cité avec ses guillemets (.actu-cite), et le DERNIER cité avec
+// sa conjonction (.actu-cite-groupe), pour que « et » ne reste jamais seul en
+// bout de ligne. Il ne subsiste donc qu'un point de coupure utile entre les
+// cités et la queue de phrase, elle-même insécable (.actu-queue) : à deux
+// rattachements — le cas courant —, la ligne se coupe exactement après le
+// guillemet fermant du SECOND. Au-delà de deux, elle se coupe entre deux
+// cités, jamais à l'intérieur de l'un d'eux.
+//
+// POURQUOI PAS UN SEUL GRAND BLOC INSÉCABLE allant de « Les courants » au
+// second guillemet fermant : les noms du catalogue vont jusqu'à trente-huit
+// caractères, et deux d'entre eux mis bout à bout dépassent la largeur de la
+// colonne même sur un grand écran — la phrase passerait alors par-dessus la
+// date. Mieux vaut une coupure devant « et « B » » dans ce cas extrême qu'un
+// chevauchement.
+//
+// Les espaces intérieurs des guillemets sont insécables pour la même raison,
+// et c'est aussi la bonne typographie. `intro` est le début de phrase, déjà
+// traduit ; les noms arrivent, eux, déjà échappés et enveloppés par
+// renderActualites.
+function tcI18nListeCitee(intro, items, conj){
+  var l = (Array.isArray(items) ? items : [items]).map(function(x){
+    return '<span class="actu-cite">\u00ab\u00a0' + x + '\u00a0\u00bb</span>';
+  });
+  if(l.length < 2) return intro + ' ' + l.join('');
+  var dernier = '<span class="actu-cite-groupe">' + conj + ' ' + l[l.length - 1] + '</span>';
+  return intro + ' ' + l.slice(0, -1).join(', ') + ' ' + dernier;
 }
 
 function t(key, arg){

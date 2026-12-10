@@ -909,6 +909,133 @@ function loadData(){
 }
 loadData();
 
+// ══════════════════════════════════════════════════════════════
+// LES NOUVEAUTÉS VALIDÉES SANS RECHARGER LA PAGE
+// ══════════════════════════════════════════════════════════════
+// Un cinéaste validé, un rattachement accepté : il fallait recharger la page
+// pour les voir. Les données étaient lues une fois, au chargement, et plus
+// jamais ensuite.
+//
+// Elles sont donc RELUES : au retour sur l'onglet, puis toutes les
+// TC_REVISITE_MS tant qu'il reste au premier plan — là où le back-office se
+// rafraîchit déjà de la même façon (cf. startDashboardAutoRefresh dans
+// admin.js). Et immédiatement quand le back-office, ouvert dans le même
+// navigateur, annonce une validation (cf. admPrevenirLeSite).
+//
+// TROIS PRÉCAUTIONS, et elles font tout l'intérêt du procédé :
+//   1. On ne rend RIEN si rien n'a changé. Une empreinte des colonnes
+//      visibles est comparée à la précédente ; l'immense majorité des
+//      relectures s'arrêtent là, sans un pixel modifié.
+//   2. On FUSIONNE au lieu de remplacer. Les objets de DATA.cineastes portent
+//      des informations ajoutées APRÈS le chargement — tops_contributeurs,
+//      alimenté par les tops Supabase et les JSON : remplacer le tableau les
+//      ferait disparaître du site jusqu'au prochain rechargement complet.
+//   3. Une relecture qui échoue ne dit rien et n'écrit pas le cache local :
+//      l'affichage en place est conservé, et on réessaiera au passage suivant.
+// La fiche ouverte à l'écran n'est pas redessinée sous les yeux du visiteur :
+// elle relira les données à sa prochaine ouverture.
+var TC_REVISITE_MS = 60000;
+var _tcRevisiteEnCours = false;
+var _tcRevisiteEmpreinte = null;
+
+// Empreinte des colonnes chargées — TC_CINEASTES_COLONNES, donc exactement ce
+// que le site affiche : la liste est lue à la source pour que l'ajout d'une
+// colonne demain n'échappe pas à la comparaison. Un simple condensé numérique
+// (djb2), pour ne pas garder en mémoire une chaîne de plusieurs centaines de
+// kilo-octets à chaque passage.
+function tcEmpreinteCineastes(rows){
+  var cols = TC_CINEASTES_COLONNES.split(',');
+  var h = 5381;
+  for(var i = 0; i < rows.length; i++){
+    for(var k = 0; k < cols.length; k++){
+      var v = rows[i][cols[k]];
+      var txt = (v === null || v === undefined ? '' : String(v)) + '\u0001';
+      for(var j = 0; j < txt.length; j++) h = ((h * 33) ^ txt.charCodeAt(j)) >>> 0;
+    }
+  }
+  return rows.length + ':' + h;
+}
+
+// Un cinéaste qui vient d'entrer dans l'index peut déjà figurer dans des tops
+// déjà chargés : on lui rend ses cinéphiles, comme le fait le chargement
+// initial, sinon il apparaîtrait sans aucun top jusqu'au rechargement.
+function tcRendreTopsConnus(c){
+  if(!Array.isArray(c.tops_contributeurs)) c.tops_contributeurs = [];
+  if(MUZARD_DATA && MUZARD_DATA[c.nom] && c.tops_contributeurs.indexOf('MATHIEU MUZARD') === -1) c.tops_contributeurs.push('MATHIEU MUZARD');
+  if(CNUDDE_DATA && CNUDDE_DATA[c.nom] && c.tops_contributeurs.indexOf('KARINE CNUDDE') === -1) c.tops_contributeurs.push('KARINE CNUDDE');
+  Object.keys(SUPABASE_TOPS || {}).forEach(function(jsonName){
+    var tops = SUPABASE_TOPS[jsonName];
+    if(tops && tops[c.nom] && c.tops_contributeurs.indexOf(jsonName) === -1) c.tops_contributeurs.push(jsonName);
+  });
+}
+
+// Le nom fait l'identité d'une fiche ici : les colonnes chargées n'incluent
+// pas l'identifiant de la table (cf. TC_CINEASTES_COLONNES), et c'est déjà par
+// le nom que les tops et les fiches se rejoignent partout ailleurs.
+function tcFusionnerCineastes(frais){
+  var parNom = {};
+  DATA.cineastes.forEach(function(c){ if(c.nom) parNom[c.nom] = c; });
+  DATA.cineastes = frais.map(function(row){
+    var connu = parNom[row.nom];
+    if(!connu){ tcRendreTopsConnus(row); return row; }
+    // Même objet, colonnes rafraîchies : tout ce qui pointait vers cette
+    // fiche continue de la désigner.
+    Object.keys(row).forEach(function(k){
+      if(k !== 'tops_contributeurs') connu[k] = row[k];
+    });
+    return connu;
+  });
+}
+
+function tcRevisiterDonnees(){
+  if(_tcRevisiteEnCours || !_tcDataInitialized || !DATA || !DATA.cineastes) return;
+  if(document.visibilityState === 'hidden') return;
+  _tcRevisiteEnCours = true;
+  // L'état de départ est pris ici, et non au chargement : à la première
+  // relecture, DATA porte déjà la réponse réseau définitive.
+  if(_tcRevisiteEmpreinte === null) _tcRevisiteEmpreinte = tcEmpreinteCineastes(DATA.cineastes);
+  Promise.all([
+    tcWithRetryTimeout(function(){ return loadAllCineastes(0,1000); }).catch(function(){ return null; }),
+    tcWithRetryTimeout(function(){ return tcLoadCourants(TC_SB); }).catch(function(){ return null; })
+  ]).then(function(res){
+    var frais = res[0], courants = res[1];
+    if(!frais || !frais.length) return;
+    if(courants && courants.length){
+      DATA.courants = courants;
+      var map = {};
+      courants.forEach(function(row){ map[row.id] = row; });
+      _TC_COURANTS_CACHE = map;
+    }
+    var empreinte = tcEmpreinteCineastes(frais);
+    if(empreinte === _tcRevisiteEmpreinte) return;
+    _tcRevisiteEmpreinte = empreinte;
+    tcFusionnerCineastes(frais);
+    tcWriteDataCache(DATA.cineastes, DATA.courants);
+    tcMarquerListePerimee();
+    buildAlpha();
+    // La page affichée se redessine avec les nouvelles données. Pour l'Index,
+    // tcRafraichirIndexSiBesoin préserve la lettre, la recherche et le filtre
+    // en cours, là où tcAfterLangChange les ignorerait.
+    var page = sessionStorage.getItem('tc-page') || 'index';
+    if(page === 'index') tcRafraichirIndexSiBesoin();
+    else if(typeof window.tcAfterLangChange === 'function') window.tcAfterLangChange();
+  }).catch(function(){}).then(function(){ _tcRevisiteEnCours = false; });
+}
+
+setInterval(tcRevisiterDonnees, TC_REVISITE_MS);
+document.addEventListener('visibilitychange', function(){
+  if(document.visibilityState === 'visible') tcRevisiterDonnees();
+});
+// Le back-office valide dans un autre onglet du même navigateur : inutile
+// d'attendre la relecture suivante. Un navigateur sans BroadcastChannel ne
+// perd que cette immédiateté — la relecture périodique, elle, reste.
+try{
+  var _tcCanalDonnees = new window.BroadcastChannel('tc-donnees');
+  _tcCanalDonnees.addEventListener('message', function(ev){
+    if(ev && ev.data === 'cineastes-modifies') tcRevisiterDonnees();
+  });
+}catch(e){}
+
 // ── Détection des mises à jour de muzard.json/cnudde.json pour Actualités ──
 // Repose sur le champ "version" de chaque JSON. Une contrainte unique
 // (source, version) en base garantit qu'une version donnée ne peut déclencher
@@ -7782,6 +7909,149 @@ function openFicheThematique(themeNom){
   var _courantTabInitDone = false;
   var mtCourantSelectedCineaste = null;
 
+  // ── CE À QUOI LE CINÉASTE EST DÉJÀ RATTACHÉ ───────────────
+  // Le formulaire laissait reproposer un rattachement déjà en place : rien
+  // n'indiquait ce que la fiche portait, et la modération recevait deux fois
+  // la même ligne. Trois sources répondent désormais à la question, et trois
+  // seulement :
+  //   — les emplacements de la fiche (courant à courant4), c'est-à-dire les
+  //     rattachements EN VIGUEUR ;
+  //   — les propositions déjà validées, que tout le monde peut lire ;
+  //   — les propositions encore EN ATTENTE que la politique de lecture de
+  //     courant_proposals laisse voir, c'est-à-dire les siennes.
+  // Une proposition en attente d'un AUTRE cinéphile reste donc invisible ici :
+  // ce doublon-là se tranche à la modération, comme avant. Une proposition
+  // REFUSÉE ne compte pas davantage — un refus n'interdit pas de reproposer
+  // plus tard, sur une autre source.
+  // L'ordre affiché est celui de la fiche — chronologique, il suit la carrière
+  // et ne traduit aucune hiérarchie — et n'est jamais réordonné ; un courant
+  // validé qui ne figure dans aucun emplacement ferme la liste, faute de place
+  // où le situer.
+  var mtCourantDeja = { nom: '', enVigueur: [], enAttente: [] };
+  // Chaque lecture porte un numéro : la réponse d'un nom abandonné entre-temps
+  // ne doit pas venir écraser l'affichage du nom courant.
+  var _mtCourantDejaJeton = 0;
+
+  function mtCourantCle(nom){ return String(nom || '').trim().toLowerCase(); }
+  function mtCourantDansListe(liste, nom){
+    var k = mtCourantCle(nom);
+    return liste.some(function(n){ return mtCourantCle(n) === k; });
+  }
+
+  // La fiche de l'index que désigne le nom saisi, ou null tant qu'il n'en
+  // désigne aucune (même test que celui qui garde la soumission).
+  function mtCourantFiche(nom){
+    if(!nom || !DATA || !DATA.cineastes) return null;
+    var cible = normStr(nom);
+    for(var i = 0; i < DATA.cineastes.length; i++){
+      if(normStr(DATA.cineastes[i].nom) === cible) return DATA.cineastes[i];
+    }
+    return null;
+  }
+
+  // Les noms FRANÇAIS des rattachements d'une fiche, dans l'ordre des
+  // emplacements. C'est le nom français qui sert de clé ici : c'est lui que
+  // portent la valeur des menus et la colonne courant_proposals.courant, là
+  // où la fiche range des identifiants.
+  function mtCourantNomsDeFiche(fiche){
+    if(!fiche) return [];
+    var catalogue = (DATA && DATA.courants) || [];
+    return tcCourantIds(fiche).map(function(id){
+      for(var i = 0; i < catalogue.length; i++){
+        if(Number(catalogue[i].id) === Number(id)) return catalogue[i].nom_fr;
+      }
+      return null;
+    }).filter(function(v){ return !!v; });
+  }
+
+  // '' (libre), 'deja' (en vigueur) ou 'attente' (proposé, non traité).
+  function mtCourantEtat(nomFr){
+    if(!mtCourantDeja.nom || !nomFr) return '';
+    if(mtCourantDansListe(mtCourantDeja.enVigueur, nomFr)) return 'deja';
+    if(mtCourantDansListe(mtCourantDeja.enAttente, nomFr)) return 'attente';
+    return '';
+  }
+
+  // Les propositions déjà enregistrées pour ce cinéaste, refusées exclues.
+  // Une lecture qui échoue ne bloque rien : le formulaire se contente alors
+  // des rattachements de la fiche, exactement comme avant.
+  function mtCourantLireProposees(nom){
+    return tcWithRetryTimeout(function(){
+      return sbMT.from('courant_proposals').select('courant, status')
+        .eq('cineaste_nom', nom).neq('status', 'rejected');
+    }).then(function(res){
+      return (res && !res.error && res.data) ? res.data : [];
+    }).catch(function(){ return []; });
+  }
+
+  function mtCourantRendreDeja(){
+    var box = document.getElementById('mt-courant-deja');
+    if(!box) return;
+    if(!mtCourantDeja.nom){ box.style.display = 'none'; box.innerHTML = ''; return; }
+    var liste = function(noms){
+      return '<ul class="mt-courant-deja-liste">' + noms.map(function(n){
+        var famille = t(tcCourantTypeFromName(n) === 'categorie' ? 'mt_courant_famille_categorie' : 'mt_courant_famille_courant');
+        return '<li><span class="mt-courant-deja-nom">' + escapeHtml(tcCourantLabelFromName(n)) + '</span>'
+          + ' <span class="mt-courant-deja-famille">(' + escapeHtml(famille) + ')</span></li>';
+      }).join('') + '</ul>';
+    };
+    var html = '';
+    if(mtCourantDeja.enVigueur.length){
+      html += '<div class="mt-courant-deja-titre">' + escapeHtml(t('mt_courant_deja_titre')) + '</div>'
+        + liste(mtCourantDeja.enVigueur)
+        + '<div class="mt-courant-deja-note">' + escapeHtml(t('mt_courant_deja_ordre')) + '</div>';
+    } else {
+      html += '<div class="mt-courant-deja-note">' + escapeHtml(t('mt_courant_deja_aucun')) + '</div>';
+    }
+    if(mtCourantDeja.enAttente.length){
+      html += '<div class="mt-courant-deja-attente">'
+        + '<div class="mt-courant-deja-titre">' + escapeHtml(t('mt_courant_deja_attente')) + '</div>'
+        + liste(mtCourantDeja.enAttente) + '</div>';
+    }
+    box.innerHTML = html;
+    box.style.display = '';
+  }
+
+  // Appelé à chaque frappe et à chaque choix dans la liste. Tant que le nom
+  // saisi ne désigne aucune fiche, l'encart reste vide et les menus intacts.
+  // Les rattachements de la fiche s'affichent aussitôt, les propositions
+  // lorsque la base répond.
+  function mtCourantMajDeja(){
+    var input = document.getElementById('mt-courant-cineaste-input');
+    if(!input) return;
+    var fiche = mtCourantFiche(mtCourantSelectedCineaste || input.value.trim());
+    if(!fiche){
+      if(!mtCourantDeja.nom) return;
+      _mtCourantDejaJeton++;
+      mtCourantDeja = { nom: '', enVigueur: [], enAttente: [] };
+      mtCourantRendreDeja();
+      mtRemplirCourantSelect();
+      return;
+    }
+    if(mtCourantDeja.nom === fiche.nom) return;
+    var jeton = ++_mtCourantDejaJeton;
+    mtCourantDeja = { nom: fiche.nom, enVigueur: mtCourantNomsDeFiche(fiche), enAttente: [] };
+    mtCourantRendreDeja();
+    mtRemplirCourantSelect();
+    mtCourantLireProposees(fiche.nom).then(function(rows){
+      if(jeton !== _mtCourantDejaJeton) return;
+      var enVigueur = mtCourantDeja.enVigueur.slice(), enAttente = [];
+      rows.forEach(function(r){
+        var nom = r && r.courant;
+        if(!nom) return;
+        if(r.status === 'approved'){
+          if(!mtCourantDansListe(enVigueur, nom)) enVigueur.push(nom);
+        } else if(!mtCourantDansListe(enVigueur, nom) && !mtCourantDansListe(enAttente, nom)){
+          enAttente.push(nom);
+        }
+      });
+      mtCourantDeja.enVigueur = enVigueur;
+      mtCourantDeja.enAttente = enAttente;
+      mtCourantRendreDeja();
+      mtRemplirCourantSelect();
+    });
+  }
+
   // Liste des courants du catalogue de référence (table "courants", chargée
   // indépendamment des fiches cinéastes) — aucune saisie libre n'est proposée,
   // il est donc impossible de créer un nouveau courant depuis ce formulaire
@@ -7833,7 +8103,15 @@ function openFicheThematique(themeNom){
     var existants = mtGetExistingCourants();
     var courantsList = existants.filter(function(c){ return c.type !== 'categorie'; });
     var categoriesList = existants.filter(function(c){ return c.type === 'categorie'; });
-    var optionHtml = function(c){ return '<option value="' + escapeHtml(c.value) + '">' + escapeHtml(c.label) + '</option>'; };
+    // Un rattachement déjà en place ou déjà proposé reste visible dans le
+    // menu — il renseigne — mais grisé et dit pourquoi : le proposer une
+    // seconde fois n'a pas de sens (cf. mtCourantEtat).
+    var optionHtml = function(c){
+      var etat = mtCourantEtat(c.value);
+      var libelle = c.label + (etat === 'deja' ? ' — ' + t('mt_courant_opt_deja')
+        : (etat === 'attente' ? ' — ' + t('mt_courant_opt_attente') : ''));
+      return '<option value="' + escapeHtml(c.value) + '"' + (etat ? ' disabled' : '') + '>' + escapeHtml(libelle) + '</option>';
+    };
 
     // Les plus utilisés, courants et catégories mêlés : ce qui compte ici est
     // la fréquence, pas la famille, et le groupe reste court.
@@ -7866,7 +8144,14 @@ function openFicheThematique(themeNom){
     sels.forEach(function(sel, rang){
       var avant = sel.value;
       sel.innerHTML = '<option value="">' + t(rang === 0 ? 'mt_courant_select_default' : 'mt_courant_select_default_autre') + '</option>' + groupes;
-      if(avant) sel.value = avant;
+      // Le choix précédent est rendu — sauf si le changement de cinéaste vient
+      // de le griser : l'emplacement revient alors à vide, plutôt que d'afficher
+      // un rattachement que la soumission refuserait.
+      if(avant){
+        sel.value = avant;
+        var opt = sel.options[sel.selectedIndex];
+        if(sel.value !== avant || !opt || opt.disabled) sel.value = '';
+      }
 
       // D'où la traduction en sens inverse au moment d'enregistrer le choix :
       // du nom affiché vers l'id du catalogue. Le dernier choix mémorisé est
@@ -7890,10 +8175,13 @@ function openFicheThematique(themeNom){
       inputId: 'mt-courant-cineaste-input',
       dropdownId: 'mt-courant-cineaste-dropdown',
       getItems: function(){ return DATA && DATA.cineastes ? DATA.cineastes.map(function(c){ return c.nom; }) : []; },
-      onSelect: function(nom){ mtCourantSelectedCineaste = nom; }
+      onSelect: function(nom){ mtCourantSelectedCineaste = nom; mtCourantMajDeja(); }
     });
     document.getElementById('mt-courant-cineaste-input').addEventListener('input', function(){
       mtCourantSelectedCineaste = null;
+      // Le nom se valide aussi à la frappe, sans passer par la liste : dès
+      // qu'il désigne une fiche, ses rattachements s'affichent.
+      mtCourantMajDeja();
     });
   }
 
@@ -7918,6 +8206,26 @@ function openFicheThematique(themeNom){
 
     var btn = document.getElementById('mt-courant-btn-submit');
     btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>' + t('mt_envoi');
+
+    // PAS DEUX FOIS LE MÊME RATTACHEMENT POUR LE MÊME CINÉASTE. Les menus
+    // grisent déjà ce qui est en place ou en attente ; ce contrôle-ci est le
+    // dernier mot, relu juste avant l'envoi — une validation ou une autre
+    // proposition a pu arriver depuis que le nom a été saisi.
+    var ficheCin = mtCourantFiche(cineaste);
+    var dejaPris = mtCourantNomsDeFiche(ficheCin);
+    (await mtCourantLireProposees(ficheCin ? ficheCin.nom : cineaste)).forEach(function(r){
+      if(r && r.courant) dejaPris.push(r.courant);
+    });
+    var doublons = courants.filter(function(v){ return mtCourantDansListe(dejaPris, v); });
+    if(doublons.length){
+      alert(t('mt_courant_alert_doublon', doublons.map(function(v){ return tcCourantLabelFromName(v); }).join(', ')));
+      btn.disabled = false; btn.textContent = t('mt_courant_btn_submit');
+      // L'encart et les menus retrouvent l'état réel du cinéaste : la raison
+      // du refus reste sous les yeux au lieu de disparaître avec l'alerte.
+      mtCourantDeja.nom = '';
+      mtCourantMajDeja();
+      return;
+    }
 
     var res;
     try {
@@ -7953,6 +8261,9 @@ function openFicheThematique(themeNom){
       if(el) el.value = '';
     });
     mtCourantSelectedCineaste = null;
+    // Le champ vient d'être vidé : l'encart se vide avec lui, et les menus
+    // rendent les options qu'ils grisaient pour ce cinéaste.
+    mtCourantMajDeja();
     var sm = document.getElementById('mt-courant-success-msg');
     if(sm){ sm.classList.add('visible'); setTimeout(function(){ sm.classList.remove('visible'); }, 4000); }
     mtLoadMyCourantProposals();

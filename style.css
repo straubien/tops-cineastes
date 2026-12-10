@@ -3446,6 +3446,16 @@ li.tc-nc-sep:not(:first-child) { border-top: 0.5px solid var(--border-dark,#d0c8
    et laisse le nom du cinéaste seul sur la seconde ligne. */
 .actu-queue { white-space: nowrap; }
 @media (max-width: 480px) { .actu-queue { white-space: normal; } }
+/* Et la coupure d’une phrase à plusieurs rattachements tombe après le
+   guillemet fermant du SECOND cité : chaque nom cité forme un bloc insécable
+   avec ses guillemets, et le dernier part avec sa conjonction, pour qu’aucune
+   coupure ne sépare un nom de ses guillemets ni ne laisse « et » seul en bout
+   de ligne (cf. tcI18nListeCitee, qui explique pourquoi la tête de phrase
+   n’est pas, elle, rendue insécable). Sous 480 px l’écran est trop étroit
+   pour tenir cette promesse : le navigateur reprend sa liberté, comme pour la
+   queue de phrase ci-dessus. */
+.actu-cite, .actu-cite-groupe { white-space: nowrap; }
+@media (max-width: 480px) { .actu-cite, .actu-cite-groupe { white-space: normal; } }
 .actu-avatar {
   display: inline-flex; vertical-align: middle; margin-right: 6px;
   flex: 0 0 auto; align-self: center;

@@ -215,6 +215,17 @@
 #mt-panel-courant .mt-courant-slot { margin-bottom: 0.55rem; }
 #mt-panel-courant .mt-courant-slot:last-of-type { margin-bottom: 0; }
 #mt-panel-courant .mt-courant-multi-hint { margin-bottom: 1.6rem; }
+/* Ce à quoi le cinéaste choisi est déjà rattaché : un encart discret sous le
+   champ du nom, pour ne pas reproposer ce qui existe déjà. */
+#mt-panel-courant .mt-courant-deja { margin-top: 0.7rem; font-size: 14px; line-height: 1.45; color: var(--text,#111008); }
+#mt-panel-courant .mt-courant-deja-titre { font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; font-size: 12px; opacity: 0.75; }
+#mt-panel-courant .mt-courant-deja-titre + .mt-courant-deja-liste { margin-top: 3px; }
+#mt-panel-courant .mt-courant-deja-liste { margin: 0 0 0.2rem; padding: 0; list-style: none; }
+#mt-panel-courant .mt-courant-deja-liste li { margin: 2px 0; }
+#mt-panel-courant .mt-courant-deja-nom { font-family: 'TWCenCondEB', 'Arial Narrow', sans-serif; font-size: 16px; letter-spacing: 0.01em; }
+#mt-panel-courant .mt-courant-deja-famille { opacity: 0.7; font-style: italic; }
+#mt-panel-courant .mt-courant-deja-attente { margin-top: 0.5rem; }
+#mt-panel-courant .mt-courant-deja-note { font-size: 13px; font-style: italic; opacity: 0.65; margin-top: 4px; }
 /* Duos : la case qui ouvre le second volet, et l'intertitre de chaque membre */
 .prop-duo-row { margin: 0 0 1.2rem; }
 .prop-membre-titre { font-size: 13px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--rouge,#A33025); margin: 0 0 0.8rem; }
@@ -763,6 +774,13 @@
                 <div class="autocomplete-dropdown" id="mt-courant-cineaste-dropdown"></div>
               </div>
             </div>
+            <!-- CE À QUOI LE CINÉASTE EST DÉJÀ RATTACHÉ : rempli par index.js dès
+                 que le nom saisi correspond à une fiche de l'index, vide le reste
+                 du temps. On y lit les rattachements en vigueur et les
+                 propositions encore en attente, dans l'ordre de la fiche —
+                 chronologique, et jamais réordonné. `aria-live` l'annonce aux
+                 lecteurs d'écran, puisqu'il apparaît sans action de leur part. -->
+            <div class="mt-courant-deja" id="mt-courant-deja" aria-live="polite" style="display:none"></div>
 
             <div class="mt-block-header" style="margin-top:1.2rem">
               <div class="mt-block-step">2</div>

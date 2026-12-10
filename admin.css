@@ -1803,7 +1803,9 @@ body {
 .prop-photo { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; flex-shrink: 0; box-shadow: 0 2px 8px rgba(0,0,0,0.2); }
 .prop-card-info { flex: 1; min-width: 0; }
 .prop-card-name { font-size: 22px; font-weight: 600; margin-bottom: 3px; }
-.prop-flag-wrap { margin: 4px 0; }
+/* Deux drapeaux (pays de carrière) ne se touchent pas : même règle que sur le
+   site public, où l'écart vient du `gap` (bloc <style> d'index.html). */
+.prop-flag-wrap { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
 .prop-flag { width: 22px; height: 22px; object-fit: cover; border-radius: 2px; box-shadow: 0 0 0 1px rgba(0,0,0,0.15); vertical-align: middle; }
 .prop-flag-historic { width: auto; height: 22px; }
 .prop-card-meta { font-size: 17px; color: var(--brun-pale); margin-bottom: 10px; }

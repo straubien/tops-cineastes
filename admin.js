@@ -1731,6 +1731,9 @@ async function updateProposal(p, status, approveBtn, rejectBtn, editFields){
   } else {
     showAdminNotice('✓ Proposition approuvée et cinéaste « ' + r.nom + ' » ajouté à l\'index.', true);
   }
+  // Un nom vient d'entrer dans l'index : l'onglet du site, s'il est ouvert à
+  // côté, le montre sans attendre (cf. admPrevenirLeSite).
+  admPrevenirLeSite();
   loadProposals();
 }
 
@@ -4506,6 +4509,24 @@ async function applyCourantFicheSlots(c, slots, btn){
 // catalogue), pour rester à jour sans attendre le prochain tick périodique.
 function refreshStatsIfActive(){
   if(isStatsTabActive) renderStats();
+  admPrevenirLeSite();
+}
+
+// ── PRÉVENIR LE SITE, OUVERT DANS UN AUTRE ONGLET ───────────
+// Le site relit les cinéastes de lui-même (cf. tcRevisiterDonnees dans
+// index.js), mais au retour sur l'onglet ou à la minute suivante. Quand on
+// valide ici, l'onglet du site est souvent ouvert à côté, dans le même
+// navigateur : un mot suffit alors à lui faire relire tout de suite, sans
+// rechargement et sans requête supplémentaire pour les autres visiteurs.
+// C'est un confort, jamais le mécanisme principal : un navigateur sans
+// BroadcastChannel, ou un onglet fermé, retombe simplement sur la relecture
+// périodique.
+var _admCanalSite = null;
+function admPrevenirLeSite(){
+  try{
+    if(!_admCanalSite) _admCanalSite = new window.BroadcastChannel('tc-donnees');
+    _admCanalSite.postMessage('cineastes-modifies');
+  }catch(e){}
 }
 
 // ═══════════════════════════════════════════════════════════════
