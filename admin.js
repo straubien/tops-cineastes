@@ -1465,8 +1465,11 @@ function buildProposalCard(p, container){
 
     if(p.status === 'pending'){
       // Zone d'édition : mêmes informations que la proposition, modifiables
-      // avant validation (comme pour les soumissions de tops).
-      var editBtn = document.createElement('button'); editBtn.className = 'btn-edit'; editBtn.textContent = 'Modifier avant validation';
+      // AVANT la validation ou SANS elle (comme pour les soumissions de tops).
+      // Deux boutons s'en servent désormais — « Enregistrer », qui écrit les
+      // corrections en laissant la proposition en attente, et « Approuver »,
+      // qui les écrit et crée la fiche dans la foulée.
+      var editBtn = document.createElement('button'); editBtn.className = 'btn-edit'; editBtn.textContent = 'Modifier la proposition';
       var editZone = document.createElement('div'); editZone.className = 'edit-zone';
 
       var prenomInput = document.createElement('input');
@@ -1540,57 +1543,94 @@ function buildProposalCard(p, container){
 
       editBtn.addEventListener('click', function(){
         editZone.classList.toggle('visible');
-        editBtn.textContent = editZone.classList.contains('visible') ? 'Fermer l\'éditeur' : 'Modifier avant validation';
+        editBtn.textContent = editZone.classList.contains('visible') ? 'Fermer l\'éditeur' : 'Modifier la proposition';
       });
 
-      var approveBtn = document.createElement('button'); approveBtn.className = 'prop-btn-approve'; approveBtn.textContent = 'Approuver';
-      var rejectBtn = document.createElement('button'); rejectBtn.className = 'prop-btn-reject'; rejectBtn.textContent = 'Rejeter';
-      // CORRECTIF BUG D : confirmation avant approbation/rejet d'une proposition
-      approveBtn.addEventListener('click', function(){
-        var editFields = null;
-        var confirmName = nomComplet;
-        if(editZone.classList.contains('visible')){
-          // Le nom est pris TEL QUEL, sans .toUpperCase() : voir le
-          // commentaire sur nomInput ci-dessus.
-          var editedNom = nomInput.value.trim();
-          if(!editedNom){ showAdminNotice('Le nom ne peut pas être vide.', false); return; }
-          // Deux fois le même code afficherait deux fois le même drapeau sur la
-          // fiche : on refuse plutôt que de créer la fiche et de la corriger
-          // ensuite.
-          if(pays2Select.value && pays2Select.value === paysSelect.value){
-            showAdminNotice('Les deux pays de carrière doivent être différents.', false);
-            return;
-          }
-          if(pays2Select.value && !paysSelect.value){
-            showAdminNotice('Indiquez d\'abord le premier pays de carrière.', false);
-            return;
-          }
-          editFields = {
-            prenom: prenomInput.value.trim(),
-            nom: editedNom,
-            pays: paysSelect.value || null,
-            pays2: pays2Select.value || null,
-            annee_naissance: naissanceInput.value ? parseInt(naissanceInput.value, 10) : null,
-            annee_deces: decesInput.value ? parseInt(decesInput.value, 10) : null,
-            photo_tmdb: photoInput.value.trim() || null
-          };
-          if(p.duo){
-            editFields.annee_naissance2 = naissance2Input && naissance2Input.value ? parseInt(naissance2Input.value, 10) : null;
-            editFields.annee_deces2 = deces2Input && deces2Input.value ? parseInt(deces2Input.value, 10) : null;
-            editFields.photo_tmdb2 = photo2Input ? (photo2Input.value.trim() || null) : null;
-          }
-          confirmName = (editFields.prenom ? editFields.prenom + ' ' : '') + editFields.nom;
+      // ── LA LECTURE DE L'ÉDITEUR, UNE FOIS POUR LES DEUX BOUTONS ──────────
+      // « Enregistrer » et « Approuver » écrivent exactement les mêmes colonnes :
+      // les contrôles doivent donc être les mêmes, et au même endroit. Deux
+      // copies de ces quinze lignes auraient divergé dès la première retouche.
+      //
+      // TROIS RÉPONSES, ET ELLES SE DISTINGUENT : un objet (les champs lus),
+      // `false` (l'éditeur est fermé, il n'y a rien à écrire) et `null` (un
+      // contrôle a refusé la saisie, le message est déjà à l'écran).
+      var lireEditeur = function(){
+        if(!editZone.classList.contains('visible')) return false;
+        // Le nom est pris TEL QUEL, sans .toUpperCase() : voir le
+        // commentaire sur nomInput ci-dessus.
+        var editedNom = nomInput.value.trim();
+        if(!editedNom){ showAdminNotice('Le nom ne peut pas être vide.', false); return null; }
+        // Deux fois le même code afficherait deux fois le même drapeau sur la
+        // fiche : on refuse plutôt que de créer la fiche et de la corriger
+        // ensuite.
+        if(pays2Select.value && pays2Select.value === paysSelect.value){
+          showAdminNotice('Les deux pays de carrière doivent être différents.', false);
+          return null;
         }
+        if(pays2Select.value && !paysSelect.value){
+          showAdminNotice('Indiquez d\'abord le premier pays de carrière.', false);
+          return null;
+        }
+        var champsLus = {
+          prenom: prenomInput.value.trim(),
+          nom: editedNom,
+          pays: paysSelect.value || null,
+          pays2: pays2Select.value || null,
+          annee_naissance: naissanceInput.value ? parseInt(naissanceInput.value, 10) : null,
+          annee_deces: decesInput.value ? parseInt(decesInput.value, 10) : null,
+          photo_tmdb: photoInput.value.trim() || null
+        };
+        if(p.duo){
+          champsLus.annee_naissance2 = naissance2Input && naissance2Input.value ? parseInt(naissance2Input.value, 10) : null;
+          champsLus.annee_deces2 = deces2Input && deces2Input.value ? parseInt(deces2Input.value, 10) : null;
+          champsLus.photo_tmdb2 = photo2Input ? (photo2Input.value.trim() || null) : null;
+        }
+        return champsLus;
+      };
+
+      var approveBtn = document.createElement('button'); approveBtn.className = 'prop-btn-approve'; approveBtn.textContent = 'Approuver';
+
+      // ── ENREGISTRER SANS VALIDER ───────────────────────────────
+      // Une correction et une validation étaient le même geste : vérifier une
+      // date de naissance, corriger un chemin de photo, puis laisser la
+      // proposition en attente le temps de contrôler un drapeau était
+      // impossible — fermer l'éditeur perdait la saisie. Ce bouton écrit les
+      // corrections dans cineaste_proposals et NE TOUCHE PAS au statut : la
+      // proposition reste en attente, et la fiche n'est pas créée.
+      var saveBtn = document.createElement('button'); saveBtn.className = 'prop-btn-save'; saveBtn.textContent = 'Enregistrer';
+
+      // PLUS DE BOUTON « REJETER », ET C'EST VOLONTAIRE. Aucune proposition n'a
+      // jamais été rejetée : ce qui ne va pas dans une proposition se corrige
+      // désormais dans l'éditeur ci-dessus, et une fiche créée par erreur se
+      // supprime depuis l'onglet « Fiche cinéaste ». Le filtre « Rejetés »
+      // reste en place : il donne accès aux refus déjà enregistrés.
+      // CORRECTIF BUG D : confirmation avant approbation d'une proposition
+      approveBtn.addEventListener('click', function(){
+        var lus = lireEditeur();
+        if(lus === null) return;
+        var editFields = lus || null;
+        var confirmName = editFields
+          ? ((editFields.prenom ? editFields.prenom + ' ' : '') + editFields.nom)
+          : nomComplet;
         showConfirmModal('Confirmer l\'approbation de la proposition « ' + confirmName + ' » ?', function(){
-          updateProposal(p, 'approved', approveBtn, rejectBtn, editFields);
+          updateProposal(p, 'approved', approveBtn, saveBtn, editFields);
         });
       });
-      rejectBtn.addEventListener('click', function(){
-        showConfirmModal('Confirmer le rejet de la proposition « ' + nomComplet + ' » ?', function(){
-          updateProposal(p, 'rejected', approveBtn, rejectBtn);
-        });
+
+      // Pas de confirmation ici, à la différence de l'approbation : un
+      // enregistrement ne crée rien, ne notifie personne et se refait autant de
+      // fois qu'on veut — c'est la correction d'un brouillon.
+      saveBtn.addEventListener('click', function(){
+        var lus = lireEditeur();
+        if(lus === null) return;
+        if(!lus){
+          showAdminNotice('Ouvrez « Modifier la proposition » pour corriger la proposition avant de l\'enregistrer.', false);
+          return;
+        }
+        enregistrerProposition(p, lus, saveBtn, approveBtn);
       });
-      actionsEl.appendChild(approveBtn); actionsEl.appendChild(rejectBtn);
+
+      actionsEl.appendChild(saveBtn); actionsEl.appendChild(approveBtn);
 
       footer.appendChild(byEl); footer.appendChild(actionsEl);
       card.appendChild(headerEl);
@@ -1679,9 +1719,55 @@ async function insertCineasteFromProposal(p){
   return { inserted: true, nom: nom };
 }
 
-async function updateProposal(p, status, approveBtn, rejectBtn, editFields){
+// ── ENREGISTRER UNE PROPOSITION SANS CHANGER SON STATUT ────────────────
+// Les mêmes colonnes que l'approbation, et RIEN D'AUTRE : ni `status`, ni
+// `reviewed_at` — la proposition reste exactement là où elle était, en attente,
+// et aucune fiche n'est créée, aucune notification n'est envoyée. C'est une
+// correction de brouillon, pas une décision.
+//
+// L'UPDATE est idempotent (les valeurs sont fixes) : le réessai automatique de
+// tcWithRetryTimeout est donc sans danger, contrairement à l'INSERT d'une fiche.
+async function enregistrerProposition(p, editFields, btn, autreBtn){
   var id = p.id;
-  approveBtn.disabled = true; rejectBtn.disabled = true;
+  if(btn){ btn.disabled = true; btn.textContent = 'Enregistrement…'; }
+  if(autreBtn) autreBtn.disabled = true;
+  var rendre = function(){
+    if(btn){ btn.disabled = false; btn.textContent = 'Enregistrer'; }
+    if(autreBtn) autreBtn.disabled = false;
+  };
+  var res;
+  try {
+    res = await tcWithRetryTimeout(function(){
+      return sb.from('cineaste_proposals').update(editFields).eq('id', id).select('id');
+    });
+  } catch(err){
+    showAdminNotice('Erreur inattendue : ' + friendlyError(err), false);
+    rendre(); return;
+  }
+  if(res.error){ showAdminNotice('Erreur : ' + friendlyError(res.error), false); rendre(); return; }
+  if(!res.data || !res.data.length){
+    showAdminNotice('L\'enregistrement n\'a pas abouti — vérifiez les droits de la table cineaste_proposals.', false);
+    rendre(); return;
+  }
+
+  // La proposition en mémoire suit la base, puis la liste est redessinée :
+  // l'entête de la carte (nom, drapeaux, dates) doit afficher ce qui vient
+  // d'être enregistré, et non la saisie d'origine.
+  Object.assign(p, editFields);
+  showAdminNotice('✓ Modifications enregistrées. La proposition reste en attente.', true);
+  loadProposals();
+}
+
+// `autreBtn` est le second bouton de la carte — « Enregistrer » depuis que le
+// rejet a été retiré : il est désactivé le temps de l'écriture, pour qu'un
+// double clic ne lance pas deux traitements sur la même proposition.
+//
+// Le statut 'rejected' n'est plus atteignable depuis l'interface (plus de
+// bouton « Rejeter ») ; le traitement reste ci-dessous pour que la fonction
+// demeure exacte, et parce qu'il garantit qu'un rejet ne créerait pas de fiche.
+async function updateProposal(p, status, approveBtn, autreBtn, editFields){
+  var id = p.id;
+  approveBtn.disabled = true; if(autreBtn) autreBtn.disabled = true;
   var updatePayload = { status: status, reviewed_at: new Date().toISOString() };
   if(editFields) Object.assign(updatePayload, editFields);
   var res;
@@ -1690,10 +1776,10 @@ async function updateProposal(p, status, approveBtn, rejectBtn, editFields){
     res = await tcWithRetryTimeout(function(){ return sb.from('cineaste_proposals').update(updatePayload).eq('id', id).select('id'); });
   } catch(err){
     showAdminNotice('Erreur inattendue : ' + friendlyError(err), false);
-    approveBtn.disabled = false; rejectBtn.disabled = false; return;
+    approveBtn.disabled = false; if(autreBtn) autreBtn.disabled = false; return;
   }
-  if(res.error){ showAdminNotice('Erreur : ' + friendlyError(res.error), false); approveBtn.disabled = false; rejectBtn.disabled = false; return; }
-  if(!res.data || !res.data.length){ showAdminNotice('La mise à jour n\'a pas abouti — vérifiez les droits de la table cineaste_proposals.', false); approveBtn.disabled = false; rejectBtn.disabled = false; return; }
+  if(res.error){ showAdminNotice('Erreur : ' + friendlyError(res.error), false); approveBtn.disabled = false; if(autreBtn) autreBtn.disabled = false; return; }
+  if(!res.data || !res.data.length){ showAdminNotice('La mise à jour n\'a pas abouti — vérifiez les droits de la table cineaste_proposals.', false); approveBtn.disabled = false; if(autreBtn) autreBtn.disabled = false; return; }
 
   // Les champs corrigés par l'admin remplacent ceux de la proposition d'origine
   // pour la suite du traitement (notification, création du cinéaste).
@@ -2124,12 +2210,32 @@ function renderFicheAdm(){
   tete.appendChild(idEl);
   bloc.appendChild(tete);
 
-  // — LE RENOMMAGE, DANS SA PROPRE LIGNE —
+  // — LE RENOMMAGE, DANS SA PROPRE LIGNE ET REPLIÉ —
   // Il n'est PAS dans la grille des autres colonnes, et son bouton n'est pas
   // « Enregistrer la fiche » : les dates, le statut ou le pays ne touchent que
   // la ligne affichée, alors que le nom est porté en clair par les tops, les
   // commentaires, les favoris des cinéphiles et les propositions. Deux portées
   // si différentes ne partagent pas un bouton.
+  //
+  // IL EST REPLIÉ À L'OUVERTURE DE LA FICHE, et c'est le point principal :
+  // deux champs de texte se suivaient à l'écran — celui qui CHERCHE une fiche,
+  // en haut de l'onglet, et celui qui la RENOMME, juste en dessous —, tous
+  // deux préremplis du même nom. Taper dans le second en croyant chercher y
+  // prépare un renommage. Or un renommage est rare, et lourd : il réécrit huit
+  // tables. Il s'ouvre donc par un geste exprès, et le reste du temps ne
+  // montre qu'une ligne.
+  var renZone = document.createElement('div');
+  renZone.className = 'fiche-adm-renommer-zone';
+  renZone.style.display = 'none';
+
+  var renOuvrir = document.createElement('button');
+  renOuvrir.type = 'button';
+  renOuvrir.className = 'fiche-adm-renommer-toggle';
+  renOuvrir.textContent = FICHE_ADM_RENOMMER_OUVRIR;
+  renOuvrir.setAttribute('aria-expanded', 'false');
+  bloc.appendChild(renOuvrir);
+  bloc.appendChild(renZone);
+
   var renWrap = document.createElement('div');
   renWrap.className = 'fiche-adm-renommer';
 
@@ -2137,12 +2243,15 @@ function renderFicheAdm(){
   renChamp.className = 'field-wrap';
   var renLab = document.createElement('div');
   renLab.className = 'field-label';
-  renLab.textContent = 'Nom du cinéaste';
+  // « Nouveau nom », et non « Nom du cinéaste » : l'étiquette dit ce que le
+  // champ va faire, là où l'ancienne nommait seulement ce qu'il contient —
+  // exactement comme le champ de recherche du haut.
+  renLab.textContent = 'Nouveau nom du cinéaste';
   var renInput = document.createElement('input');
   renInput.type = 'text';
   renInput.className = 'autocomplete-input';
   renInput.value = row.nom;
-  renInput.setAttribute('aria-label', 'Nom du cinéaste');
+  renInput.setAttribute('aria-label', 'Nouveau nom du cinéaste');
   renChamp.appendChild(renLab);
   renChamp.appendChild(renInput);
 
@@ -2152,7 +2261,7 @@ function renderFicheAdm(){
 
   renWrap.appendChild(renChamp);
   renWrap.appendChild(renBtn);
-  bloc.appendChild(renWrap);
+  renZone.appendChild(renWrap);
 
   var renNote = document.createElement('div');
   renNote.className = 'fiche-adm-note';
@@ -2160,7 +2269,22 @@ function renderFicheAdm(){
     + 'la fiche : il réécrit aussi les tops, les commentaires, les favoris des cinéphiles, les '
     + 'propositions et le mur d\'accueil, d\'un seul mouvement. Le décompte exact est affiché '
     + 'avant confirmation.';
-  bloc.appendChild(renNote);
+  renZone.appendChild(renNote);
+
+  // Le repli rend aussi le champ inerte tant qu'il est caché : la tabulation
+  // ne passe pas dedans, et rien ne peut y être tapé par mégarde.
+  renInput.disabled = true;
+  renOuvrir.addEventListener('click', function(){
+    var ouvert = renZone.style.display === 'none';
+    renZone.style.display = ouvert ? '' : 'none';
+    renInput.disabled = !ouvert;
+    renOuvrir.setAttribute('aria-expanded', ouvert ? 'true' : 'false');
+    renOuvrir.textContent = ouvert ? FICHE_ADM_RENOMMER_FERMER : FICHE_ADM_RENOMMER_OUVRIR;
+    // Refermé, le champ oublie ce qui y a été tapé : il repart du nom en base,
+    // pour qu'une réouverture ne propose jamais une saisie abandonnée.
+    if(ouvert) renInput.focus();
+    else renInput.value = row.nom;
+  });
 
   renBtn.addEventListener('click', function(){
     ficheAdmPreparerRenommage(renInput.value, renBtn);
@@ -2539,6 +2663,10 @@ async function ficheAdmEnregistrer(maj, btn){
 // Décision prise explicitement : sans incidence pour le site, donc aucun
 // contrôle ici — ni blocage, ni avertissement.
 var FICHE_ADM_RENOMMER_LABEL = 'Renommer';
+// Les deux états du dépliant qui ouvre le champ de renommage. Il est replié
+// à l'ouverture de chaque fiche (cf. renderFicheAdm).
+var FICHE_ADM_RENOMMER_OUVRIR = 'Modifier le nom du cinéaste…';
+var FICHE_ADM_RENOMMER_FERMER = 'Annuler la modification du nom';
 
 async function ficheAdmPreparerRenommage(saisie, btn){
   var ancien = _ficheAdmNom;
@@ -3738,15 +3866,90 @@ function courantDescEtiquette(row){
   return 'Présentation —';
 }
 
+// ── LE CATALOGUE SE PREND PAR LA LETTRE ───────────────────────────
+// Cent trente-neuf entrées listées d'un bloc, classées de A à Z : corriger une
+// année sur « Nouvel Hollywood » demandait de faire défiler les trois quarts
+// du catalogue, et d'y retrouver sa ligne parmi des dizaines d'autres,
+// identiques de forme. La barre de lettres ci-dessous réduit la liste à une
+// initiale : une à quinze lignes au lieu de cent trente-neuf.
+//
+// LA LETTRE EST CELLE DU NOM FRANÇAIS, accents mis à plat — c'est le nom par
+// lequel le catalogue est classé, et celui qu'on cherche des yeux. Les entrées
+// qui ne commencent pas par une lettre (un chiffre, une apostrophe) se rangent
+// sous « # » plutôt que de n'être nulle part. Seules les initiales
+// réellement présentes sont proposées : un « W » qui ne mène à rien n'apprend
+// rien et se clique pour rien.
+//
+// Le filtre vit dans cette variable, et non dans le DOM : le catalogue est
+// redessiné à chaque enregistrement de ligne et à chaque changement de type,
+// et la lettre choisie doit survivre à ces rendus-là.
+var _courantGestionLettre = '';
+
+function courantGestionInitiale(nom){
+  var net = String(nom || '').trim().toUpperCase()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  var c = net.charAt(0);
+  return /[A-Z]/.test(c) ? c : '#';
+}
+
+// La barre de lettres, refaite à chaque rendu : une entrée ajoutée ou renommée
+// peut ouvrir ou vider une initiale.
+function renderCourantGestionLettres(rows){
+  var host = document.getElementById('courant-gestion-lettres');
+  if(!host) return;
+  host.innerHTML = '';
+
+  var parLettre = {};
+  rows.forEach(function(r){
+    var l = courantGestionInitiale(r.nom_fr);
+    parLettre[l] = (parLettre[l] || 0) + 1;
+  });
+  // A → Z, puis « # » en fin de barre : il ne compte généralement qu'une ou
+  // deux entrées, et l'ordre alphabétique brut le mettrait en tête.
+  var lettres = Object.keys(parLettre).filter(function(l){ return l !== '#'; }).sort();
+  if(parLettre['#']) lettres.push('#');
+
+  // La lettre mémorisée a pu disparaître du catalogue (dernière entrée
+  // supprimée ou renommée) : la liste repasse alors au catalogue entier,
+  // plutôt que de rester vide sans qu'on sache pourquoi.
+  if(_courantGestionLettre && !parLettre[_courantGestionLettre]) _courantGestionLettre = '';
+
+  var bouton = function(valeur, texte, titre){
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'sub-filter courant-lettre' + (_courantGestionLettre === valeur ? ' active' : '');
+    b.textContent = texte;
+    if(titre) b.title = titre;
+    b.addEventListener('click', function(){
+      if(_courantGestionLettre === valeur) return;
+      _courantGestionLettre = valeur;
+      renderCourantCatalogue(_courantCatalogueRows);
+    });
+    return b;
+  };
+
+  host.appendChild(bouton('', 'Toutes (' + rows.length + ')', 'Afficher tout le catalogue'));
+  lettres.forEach(function(l){
+    host.appendChild(bouton(l, l, parLettre[l] + (parLettre[l] > 1 ? ' entrées' : ' entrée')));
+  });
+}
+
 function renderCourantCatalogue(rows){
   var listEl = document.getElementById('courant-gestion-list');
   listEl.innerHTML = '';
   if(!rows.length){
+    renderCourantGestionLettres(rows);
     listEl.innerHTML = '<div class="empty-state">Aucun courant dans le catalogue.</div>';
     return;
   }
+  // La barre d'abord : c'est elle qui corrige au besoin la lettre mémorisée,
+  // et le filtre ci-dessous la lit.
+  renderCourantGestionLettres(rows);
+  var visibles = _courantGestionLettre
+    ? rows.filter(function(r){ return courantGestionInitiale(r.nom_fr) === _courantGestionLettre; })
+    : rows;
   var paysGroups = typeof tcCountrySelectOptions === 'function' ? tcCountrySelectOptions() : { iso: [], historic: [] };
-  rows.forEach(function(row){
+  visibles.forEach(function(row){
     var rowEl = document.createElement('div');
     rowEl.className = 'courant-row';
 
@@ -4179,6 +4382,10 @@ async function addCourantToCatalogue(){
   if(debutInput) debutInput.value = '';
   if(finInput) finInput.value = '';
   showAdminNotice('Courant « ' + nomFr + ' » ajouté au catalogue.', true);
+  // La liste se place sur l'initiale de l'entrée qui vient d'être ajoutée :
+  // filtrée sur une autre lettre, elle ne l'aurait pas montrée, et l'ajout
+  // aurait paru sans effet (cf. renderCourantGestionLettres).
+  _courantGestionLettre = courantGestionInitiale(nomFr);
   loadCourantCatalogue();
   refreshStatsIfActive();
 }
@@ -4304,21 +4511,24 @@ function courantSlotOptionsHtml(selectedId){
       return String(a.nom_fr || '').localeCompare(String(b.nom_fr || ''), 'fr');
     })
     .slice(0, COURANT_SLOT_FREQUENTS_MAX);
-  // Le dernier emplacement renseigné dans ce navigateur, au-dessus même des
-  // plus utilisés. Même règle que pour « Les plus utilisés » : jamais de
-  // « selected », pour que la coche reste dans le groupe de famille.
+  // Les trois derniers emplacements renseignés dans ce navigateur, au-dessus
+  // même des plus utilisés et du plus récent au plus ancien. Même règle que
+  // pour « Les plus utilisés » : jamais de « selected », pour que la coche
+  // reste dans le groupe de famille.
   //
   // Une entrée retirée du catalogue entre-temps n'ouvre pas de groupe vide :
   // faute de ligne à son id, elle est simplement ignorée.
-  var dernierId = tcDernierChoix('courant');
-  var dernier = dernierId ? rows.find(function(r){ return String(r.id) === String(dernierId); }) : null;
+  var derniers = tcDerniersChoix('courant').map(function(id){
+    return rows.find(function(r){ return String(r.id) === String(id); }) || null;
+  }).filter(function(r){ return !!r; });
 
   // Groupés par FAMILLE : une « école » ou un « studio » se rangent avec les
   // courants, comme ils s'afficheront sur la fiche publique.
   var courants = rows.filter(function(r){ return tcCourantTypeFamille(r.type) !== 'categorie'; });
   var categories = rows.filter(function(r){ return tcCourantTypeFamille(r.type) === 'categorie'; });
   return '<option value=""' + (selectedId ? '' : ' selected') + '>— emplacement vide —</option>'
-    + (dernier ? '<optgroup label="Dernier sélectionné">' + optFrequent(dernier) + '</optgroup>' : '')
+    + (derniers.length ? '<optgroup label="' + (derniers.length > 1 ? 'Derniers sélectionnés' : 'Dernier sélectionné') + '">'
+        + derniers.map(optFrequent).join('') + '</optgroup>' : '')
     + (frequents.length ? '<optgroup label="Les plus utilisés">' + frequents.map(optFrequent).join('') + '</optgroup>' : '')
     + (categories.length ? '<optgroup label="Catégories">' + categories.map(opt).join('') + '</optgroup>' : '')
     + (courants.length ? '<optgroup label="Courants">' + courants.map(opt).join('') + '</optgroup>' : '');

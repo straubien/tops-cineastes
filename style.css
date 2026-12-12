@@ -2053,6 +2053,16 @@ html.tc-mur-perso .splash-mur > i { --a: none; --b: none; }
   background: var(--border);
 }
 .stat-hero-double .stat-hero-value { font-size: 40px; }
+/* Trois valeurs au lieu de deux : le pourcentage de cinéastes rattachés rejoint
+   les deux compteurs du catalogue. Les chiffres rapetissent d'un cran, et le
+   filet vertical disparaît : « 20 % » est plus large qu'un nombre à deux
+   chiffres alors que la colonne, elle, ne s'élargit pas — les trois volets
+   doivent pouvoir passer à la ligne, et un filet isolé en tête de ligne ne
+   sépare plus rien. L'espacement suffit à les tenir à distance. */
+.stat-hero-triple { gap: 0.6rem 1.1rem; flex-wrap: wrap; }
+.stat-hero-triple .stat-hero-double-sep { display: none; }
+.stat-hero-triple .stat-hero-value { font-size: 32px; }
+.stat-hero-triple .stat-hero-label { font-size: 13px; text-align: center; }
 
 /* Sélecteur de mode du classement « Films dans les tops » */
 .ranking-toggle {

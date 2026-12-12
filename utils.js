@@ -1180,12 +1180,22 @@ function tcBarreRoving(bar){
 // à « qu'est-ce que je viens de mettre ? » — et la saisie, elle, se fait par
 // séries : huit cinéastes japonais d'affilée, puis six néo-réalistes.
 //
-// D'où cette seconde ligne, posée AU-DESSUS de la première : le dernier choix
-// réellement enregistré pour ce genre de champ, dans ce navigateur.
+// D'où cette seconde ligne, posée AU-DESSUS de la première : les derniers
+// choix réellement enregistrés pour ce genre de champ, dans ce navigateur.
 //
-// UN SEUL ÉLÉMENT, ET C'EST VOULU. « Dernier sélectionné » est au singulier :
-// une pile des cinq derniers rendrait le haut du menu mouvant, alors que tout
-// son intérêt est d'être toujours à la même place, sous le pouce.
+// TROIS ÉLÉMENTS AU PLUS, DU PLUS RÉCENT AU PLUS ANCIEN. Il n'y en a eu qu'un
+// longtemps, pour que le haut du menu ne bouge jamais ; mais la saisie se fait
+// par séries ENTRELACÉES — on alterne deux ou trois courants sur une dizaine
+// de fiches — et un seul souvenir renvoyait sans cesse aux groupes du dessous.
+// Trois, c'est la série courante sans que le menu devienne mouvant : le choix
+// le plus récent reste toujours la première ligne, à la même place.
+//
+// UNE SEULE CLEF, COMPATIBLE AVEC L'ANCIENNE. La pile est enregistrée dans la
+// clef qui portait déjà le dernier choix, les identifiants séparés par des
+// virgules : un navigateur qui n'a mémorisé qu'une valeur la relit donc telle
+// quelle, et personne ne perd son souvenir au passage. Ni les identifiants de
+// courants (des nombres) ni les codes pays (deux lettres) ne contiennent de
+// virgule.
 //
 // DEUX GENRES, PAS PLUS : 'pays' et 'courant'. Les quatre emplacements d'une
 // fiche partagent donc la même mémoire, comme les deux pays de carrière — ce
@@ -1197,17 +1207,40 @@ function tcBarreRoving(bar){
 // tient à ses groupes habituels. Aucun champ ne dépend de cette mémoire pour
 // fonctionner, et rien n'en sort jamais vers la base.
 var TC_DERNIER_PREFIXE = 'tc-dernier-';
+var TC_DERNIERS_MAX = 3;
+
+// Les derniers choix, du plus récent au plus ancien, sans doublon et sans
+// trou. `max` permet d'en demander moins (un sélecteur de pays n'en affiche
+// toujours qu'un seul).
+function tcDerniersChoix(genre, max){
+  var brut;
+  try { brut = localStorage.getItem(TC_DERNIER_PREFIXE + genre) || ''; }
+  catch(e){ return []; }
+  var vus = {};
+  var liste = [];
+  brut.split(',').forEach(function(v){
+    var val = String(v).trim();
+    if(!val || vus[val]) return;
+    vus[val] = true;
+    liste.push(val);
+  });
+  return liste.slice(0, max || TC_DERNIERS_MAX);
+}
 
 function tcDernierChoix(genre){
-  try { return localStorage.getItem(TC_DERNIER_PREFIXE + genre) || ''; }
-  catch(e){ return ''; }
+  return tcDerniersChoix(genre, 1)[0] || '';
 }
 
 // « — emplacement vide — » et « — » ne sont pas des choix : les mémoriser
 // mettrait une ligne vide en tête du menu suivant.
+//
+// Un choix déjà dans la pile n'en crée pas un second : il remonte en tête.
 function tcMemoriserChoix(genre, valeur){
   if(!valeur) return;
-  try { localStorage.setItem(TC_DERNIER_PREFIXE + genre, String(valeur)); }
+  var val = String(valeur);
+  var liste = tcDerniersChoix(genre, TC_DERNIERS_MAX).filter(function(v){ return v !== val; });
+  liste.unshift(val);
+  try { localStorage.setItem(TC_DERNIER_PREFIXE + genre, liste.slice(0, TC_DERNIERS_MAX).join(',')); }
   catch(e){}
 }
 

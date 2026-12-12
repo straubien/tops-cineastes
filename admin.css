@@ -316,6 +316,24 @@ body {
 .fiche-adm-renommer .field-wrap { flex: 1 1 320px; min-width: 0; }
 .fiche-adm-renommer .autocomplete-input { width: 100%; }
 .fiche-adm-renommer .btn-secondary { flex: 0 0 auto; }
+/* Le dépliant qui ouvre le champ de renommage. Un lien, et non un bouton
+   plein : tant qu'il est fermé, il ne propose rien — il signale seulement que
+   le nom est modifiable, et par où. La fiche s'ouvre sur lui seul, pour qu'un
+   champ prérempli du même nom que la recherche ne tende plus le piège. */
+.fiche-adm-renommer-toggle {
+  display: inline-block;
+  margin: 2px 0 12px;
+  padding: 0;
+  background: none;
+  border: none;
+  border-bottom: 1px dotted var(--brun-pale);
+  color: var(--brun-pale);
+  font-family: system-ui, sans-serif;
+  font-size: 13px;
+  cursor: pointer;
+}
+.fiche-adm-renommer-toggle:hover { color: var(--brun); border-bottom-color: var(--brun); }
+.fiche-adm-renommer-zone .fiche-adm-renommer { margin-top: 0; }
 
 .fiche-adm-duo-ligne { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; font-size: 14px; }
 .fiche-adm-duo-ligne label { cursor: pointer; }
@@ -502,6 +520,11 @@ body {
   color: var(--brun-pale);
 }
 .courant-gestion-list-head span { overflow-wrap: break-word; }
+/* La barre de lettres du catalogue. Mêmes boutons que les filtres d'onglet
+   (.sub-filter), mais resserrés : une initiale n'a pas besoin des 14 px de
+   marge d'un mot, et la barre tient ainsi sur une ligne ou deux. */
+.courant-lettres { gap: 5px; margin-bottom: 0.9rem; }
+.courant-lettre { padding: 4px 9px; min-width: 30px; }
 .courant-row {
   display: grid;
   grid-template-columns: minmax(68px,0.7fr) minmax(62px,0.5fr) minmax(150px,1.6fr) minmax(148px,1.3fr) minmax(92px,1.5fr) 72px 72px 108px;
@@ -1814,6 +1837,23 @@ body {
 .prop-actions { display: flex; gap: 8px; margin-left: auto; }
 .prop-btn-approve { font-family: var(--font); font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; padding: 5px 14px; border: none; background: var(--vert,#1a6b3a); color: #fff; cursor: pointer; }
 .prop-btn-reject { font-family: var(--font); font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; padding: 5px 14px; border: none; background: var(--rouge); color: #fff; cursor: pointer; }
+/* « Enregistrer » : il a pris la place du bouton « Rejeter », mais pas son
+   poids. Un cadre et pas d'aplat — il corrige un brouillon, là où
+   « Approuver » crée une fiche et notifie le cinéphile. */
+.prop-btn-save {
+  font-family: var(--font);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 4px 13px;
+  border: 1px solid var(--border);
+  background: none;
+  color: var(--brun-pale);
+  cursor: pointer;
+}
+.prop-btn-save:hover:not(:disabled) { border-color: var(--brun); color: var(--brun); }
+.prop-btn-save:disabled { opacity: 0.55; cursor: default; }
 .prop-status-badge { font-family: system-ui, sans-serif; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; padding: 3px 10px; }
 .prop-status-badge.approved { background: #d4edda; color: #1a6b3a; }
 .prop-status-badge.rejected { background: #f8d7da; color: #721c24; }

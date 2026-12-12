@@ -186,7 +186,16 @@
       <div id="submissions-list"></div>
     </div>
 
-    <!-- ── TAB 4 : PROPOSITIONS CINÉASTES ── -->
+    <!-- ── TAB 4 : PROPOSITIONS CINÉASTES ──────────────────────────
+         DEUX ACTIONS, ET PLUS DE REJET. « Enregistrer » écrit les corrections de
+         l'éditeur en laissant la proposition en attente ; « Approuver » les
+         écrit et crée la fiche dans l'index. Le bouton « Rejeter » a été retiré :
+         aucune proposition n'a jamais été refusée, ce qui clochait dans l'une
+         d'elles se corrige dans l'éditeur, et une fiche créée par erreur se
+         supprime depuis l'onglet « Fiche cinéaste ».
+         Le filtre « Rejetés », lui, reste en place : il donne accès aux refus
+         déjà enregistrés en base, qu'on ne peut plus produire mais qu'on doit
+         toujours pouvoir relire. -->
     <div class="tab-panel" id="panel-propositions">
       <div class="section-title">Propositions d'ajout de cinéastes</div>
       <div class="sub-filters">
@@ -221,7 +230,9 @@
          tc_admin_renommer_cineaste, qui propage le nouveau nom aux huit
          endroits qui le portent, dans une seule transaction — et il a son
          propre bouton, séparé d'« Enregistrer la fiche », parce qu'il touche
-         bien plus que la ligne affichée. -->
+         bien plus que la ligne affichée. Son champ est de surcroît REPLIÉ À
+         L'OUVERTURE de la fiche : prérempli du même nom que le champ de
+         recherche placé juste au-dessus, il se confondait avec lui. -->
     <div class="tab-panel" id="panel-fiche">
       <div class="section-title">Fiche cinéaste — toutes les données</div>
       <div style="font-size:13px;color:var(--brun-pale);margin-bottom:1rem;max-width:720px;">
@@ -230,16 +241,21 @@
         catégories et de courants. Le <strong>nom</strong> se modifie par son propre bouton, et non
         avec le reste de la fiche&nbsp;: c'est la clef qui relie la fiche à ses tops, ses
         commentaires, les favoris des cinéphiles et les propositions, et le renommage doit les
-        suivre tous d'un seul mouvement.<br>
+        suivre tous d'un seul mouvement. Son champ est <strong>replié par défaut</strong> — le lien
+        «&nbsp;Modifier le nom du cinéaste…&nbsp;» l'ouvre&nbsp;: un renommage est rare, et un champ
+        prérempli du même nom que la recherche ci-dessus se confondait avec elle.<br>
         Les deux drapeaux indiquent le <strong>pays de carrière</strong> — le cinéma dans lequel
         l'œuvre s'est faite — et non la nationalité&nbsp;: le second sert aux carrières en deux
         temps (Sirk, Tarkovski…), pas aux doubles nationalités.
       </div>
 
+      <!-- « Rechercher un cinéaste », et non plus « Cinéaste » : ce champ-ci
+           OUVRE une fiche, celui du renommage la RENOMME, et les deux
+           portaient une étiquette interchangeable. -->
       <div class="field-wrap" style="max-width:420px;">
-        <div class="field-label">Cinéaste</div>
+        <div class="field-label">Rechercher un cinéaste</div>
         <div class="autocomplete-wrap">
-          <input type="text" class="autocomplete-input" id="courant-fiche-cineaste-input" aria-label="Cinéaste" placeholder="Tapez un nom…" autocomplete="off">
+          <input type="text" class="autocomplete-input" id="courant-fiche-cineaste-input" aria-label="Rechercher un cinéaste" placeholder="Tapez un nom…" autocomplete="off">
           <div class="autocomplete-dropdown" id="courant-fiche-cineaste-dropdown"></div>
         </div>
       </div>
@@ -392,6 +408,11 @@
 
       <div id="courant-gestion-error" style="display:none;color:#fff;background:var(--rouge);padding:10px 16px;margin:1rem 0;font-size:15px;"></div>
       <div class="section-title" style="margin-top:1.5rem;">Courants existants</div>
+      <!-- La barre de lettres : elle réduit la liste à une initiale du nom
+           français. Remplie par admin.js à chaque rendu du catalogue
+           (renderCourantGestionLettres) ; seules les initiales réellement
+           présentes y figurent. -->
+      <div class="sub-filters courant-lettres" id="courant-gestion-lettres" role="group" aria-label="Filtrer le catalogue par initiale"></div>
       <div class="courant-gestion-list-head">
         <span>Type</span><span>Drapeau</span><span>Nom (français)</span><span>Nom (anglais)</span><span>Pays</span><span>Début</span><span>Fin</span><span></span>
       </div>

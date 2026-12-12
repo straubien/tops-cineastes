@@ -5098,6 +5098,11 @@ function renderStatistiques(){
   var courantCount={};
   var cinTopCount={};
   var avecTops=[];
+  // Combien de FICHES portent au moins un rattachement, catégories et courants
+  // confondus. C'est un compte de cinéastes, et non d'affectations : une fiche
+  // qui remplit ses quatre emplacements compte pour une, comme celle qui n'en
+  // remplit qu'un.
+  var cinRattaches=0;
   DATA.cineastes.forEach(function(c){
     var nb=(c.tops_contributeurs||[]).length;
     tt+=nb;
@@ -5105,7 +5110,9 @@ function renderStatistiques(){
     if(c.vivant===false)dec++;
     if(nb===0)st++; else avecTops.push(c);
     cinTopCount[c.nom]=nb;
-    tcCourantIds(c).forEach(function(id){
+    var ids=tcCourantIds(c);
+    if(ids.length)cinRattaches++;
+    ids.forEach(function(id){
       courantCount[id]=(courantCount[id]||0)+1;
     });
   });
@@ -5132,6 +5139,11 @@ function renderStatistiques(){
   });
   var totalCourants=courKeys.length;
   var totalCategories=catKeys.length;
+  // La part de l'index effectivement rattachée. Elle a sa place ICI, à côté du
+  // nombre de catégories et de courants : ces deux compteurs disent ce que le
+  // catalogue contient, le pourcentage dit jusqu'où il a été appliqué. Arrondi
+  // à l'unité — c'est un ordre de grandeur, pas une mesure.
+  var pctRattaches=totalC?Math.round(cinRattaches/totalC*100):0;
 
   document.getElementById('stats-hero').innerHTML=
     mkHero(totalC,t('stat_cin'),t('stat_en_activite',enA))
@@ -5139,7 +5151,8 @@ function renderStatistiques(){
     +mkHero(totalContribs,t('stat_contrib'),t('stat_deces',dec))
     +mkHero(st,t('stat_cin_sans_tops'),t('stat_sans_tops',st))
     +mkHero(totalFilms,t('stat_films'),t('stat_films_sub'))
-    +mkHeroDouble(totalCategories,t('stat_categories'),totalCourants,t('stat_courants'));
+    +mkHeroDouble(totalCategories,t('stat_categories'),totalCourants,t('stat_courants'),
+      pctRattaches+'\u00a0%',t('stat_rattaches'));
 
   var topsParCinephile=Object.keys(IMPORTED_COUNTS).map(function(k){return IMPORTED_COUNTS[k].tops;}).filter(function(n){return n>0;});
   var moyTops=0,medTops=0;
@@ -5276,11 +5289,20 @@ function renderFilmsRanking(){
 function mkHero(v,l,sub){
   return '<div class="stat-hero-item"><span class="stat-hero-value">'+v+'</span><span class="stat-hero-label">'+l+'</span>'+(sub?'<span class="stat-hero-sublabel">'+sub+'</span>':'')+'</div>';
 }
-function mkHeroDouble(v1,l1,v2,l2){
-  return '<div class="stat-hero-item stat-hero-double">'
+// Un bloc, deux compteurs — et un TROISIÈME, facultatif, pour le pourcentage
+// de cinéastes rattachés : il se lit avec les deux autres, pas ailleurs. Les
+// appels à deux valeurs restent inchangés.
+//
+// Le troisième volet n'ajoute PAS de filet vertical : à trois, les volets
+// passent à la ligne sur un écran étroit, et un filet en tête de ligne ne
+// sépare plus rien. La classe stat-hero-triple efface donc les deux filets et
+// laisse l'espacement faire le partage (cf. style.css).
+function mkHeroDouble(v1,l1,v2,l2,v3,l3){
+  return '<div class="stat-hero-item stat-hero-double'+(v3?' stat-hero-triple':'')+'">'
     +'<div class="stat-hero-double-part"><span class="stat-hero-value">'+v1+'</span><span class="stat-hero-label">'+l1+'</span></div>'
     +'<div class="stat-hero-double-sep"></div>'
     +'<div class="stat-hero-double-part"><span class="stat-hero-value">'+v2+'</span><span class="stat-hero-label">'+l2+'</span></div>'
+    +(v3?'<div class="stat-hero-double-part"><span class="stat-hero-value">'+v3+'</span><span class="stat-hero-label">'+l3+'</span></div>':'')
     +'</div>';
 }
 function mkSecondary(v,l){
@@ -7573,6 +7595,55 @@ function openFicheThematique(themeNom){
     });
   })();
 
+  // ── LE NOM S'ÉCRIT EN CAPITALES, SAUF QUAND ON LE DIT ────────────────────
+  // L'index écrit les noms de famille en capitales : il fallait donc les
+  // taper ainsi, verrou des majuscules compris, et une saisie en bas de casse
+  // arrivait telle quelle en modération.
+  //
+  // Les capitales sont donc posées À LA FRAPPE, sur les deux champs « Nom »
+  // (le cinéaste, et le second membre d'un duo). Mais elles ne peuvent pas
+  // être forcées sans retour possible : trente-sept fiches de l'index portent
+  // une minuscule dans leur nom de famille — McCAREY, DeMILLE, LaBRUCE,
+  // MacDOUGALL, St. CLAIR, DAVIES Jr. —, et un « McPERSHON » est impossible à
+  // taper dans un champ qui remonte tout en capitales.
+  //
+  // D'où la case « Tout en capitales », cochée par défaut et qu'on décoche
+  // pour ces noms-là : la casse saisie est alors respectée au caractère près.
+  // La recocher remet le champ en capitales, pour qui l'a décochée par erreur.
+  //
+  // AUCUNE DEVINETTE SUR LES PRÉFIXES, et c'est voulu : un automatisme qui
+  // reconnaîtrait « Mc » ou « De » se tromperait sur DECAE, MCBRIDE ou DEMY,
+  // tous en capitales dans l'index.
+  (function initPropNomCapitales(){
+    var caseCaps = document.getElementById('prop-nom-caps');
+    var champs = ['prop-nom', 'prop-nom2'].map(function(id){ return document.getElementById(id); })
+      .filter(function(el){ return !!el; });
+    if(!champs.length) return;
+
+    // La position du curseur est relue puis reposée : sans cela, une
+    // correction au milieu du nom renverrait le curseur à la fin à chaque
+    // caractère. La longueur ne change pas — une capitale occupe une place
+    // comme une minuscule —, la position reste donc valable telle quelle.
+    function enCapitales(el){
+      if(caseCaps && !caseCaps.checked) return;
+      var haut = el.value.toUpperCase();
+      if(haut === el.value) return;
+      var debut = null, fin = null;
+      try { debut = el.selectionStart; fin = el.selectionEnd; } catch(e){ /* champ sans sélection */ }
+      el.value = haut;
+      if(debut !== null){ try { el.setSelectionRange(debut, fin); } catch(e){ /* idem */ } }
+    }
+
+    champs.forEach(function(el){
+      el.addEventListener('input', function(){ enCapitales(el); });
+    });
+    if(caseCaps){
+      caseCaps.addEventListener('change', function(){
+        if(caseCaps.checked) champs.forEach(enCapitales);
+      });
+    }
+  })();
+
   // Les dates d'un membre : « 1944–2024 », « 1944 », « ?–1983 », ou '' si
   // rien n'est renseigné. Sert à lire un duo membre par membre.
   function propAnnees(naissance, deces){
@@ -7588,7 +7659,10 @@ function openFicheThematique(themeNom){
     // PLUS DE .toUpperCase() ICI, ni de text-transform sur le champ : l'index
     // écrit McCAREY, DeMILLE, LaBRUCE, MacDOUGALL, St. CLAIR, DAVIES Jr. —
     // trente-sept fiches portent une minuscule dans leur nom de famille, et
-    // les capitales forcées les rendaient impossibles à proposer.
+    // les capitales forcées les rendaient impossibles à proposer. Les
+    // capitales sont posées À LA FRAPPE, et seulement tant que la case « Tout
+    // en capitales » est cochée (cf. initPropNomCapitales) : le nom arrive
+    // donc ici tel qu'il s'affiche, et il part tel quel.
     var nomSaisi = document.getElementById('prop-nom').value.trim();
     var paysVal = document.getElementById('prop-pays').value || null;
     var _pays2El = document.getElementById('prop-pays2');
@@ -7732,6 +7806,10 @@ function openFicheThematique(themeNom){
       if(el){ el.value = ''; el.disabled = false; }
     });
     document.getElementById('prop-no-photo').checked = false;
+    // Les capitales automatiques reviennent à leur état par défaut : la case
+    // décochée pour un « McPERSHON » ne vaut que pour la proposition en cours.
+    var _propCaps = document.getElementById('prop-nom-caps');
+    if(_propCaps) _propCaps.checked = true;
     // Le volet du duo se referme avec le formulaire.
     document.getElementById('prop-duo').checked = false;
     document.getElementById('prop-duo-bloc').style.display = 'none';
@@ -8124,9 +8202,10 @@ function openFicheThematique(themeNom){
       .map(function(id){ return parId[id]; })
       .filter(function(c){ return !!c; });
 
-    // Le dernier courant choisi dans ce navigateur, tout en haut. Une entrée
-    // retirée du catalogue entre-temps n'ouvre pas de groupe vide : faute de
-    // libellé, elle est simplement ignorée.
+    // Les trois derniers courants choisis dans ce navigateur, tout en haut, du
+    // plus récent au plus ancien. Une entrée retirée du catalogue entre-temps
+    // n'ouvre pas de groupe vide : faute de libellé, elle est simplement
+    // ignorée.
     //
     // C'EST L'IDENTIFIANT QUI EST MÉMORISÉ, PAS LA VALEUR DU MENU. Ici le
     // <option> porte le nom français (c'est lui que la proposition écrit en
@@ -8134,9 +8213,13 @@ function openFicheThematique(themeNom){
     // Mémoriser la valeur telle quelle ferait deux mémoires incompatibles
     // sous une seule clef : le nom d'un côté, le nombre de l'autre, et un
     // groupe vide dès qu'on passe d'un écran à l'autre.
-    var dernier = parId[tcDernierChoix('courant')] || null;
+    var derniers = tcDerniersChoix('courant').map(function(id){ return parId[id] || null; })
+      .filter(function(c){ return !!c; });
+    // L'intitulé suit le nombre : « Dernier sélectionné » tant qu'il n'y en a
+    // qu'un, au pluriel dès qu'il y en a deux.
+    var derniersLabel = t(derniers.length > 1 ? 'mt_derniers_selectionnes' : 'mt_dernier_selectionne');
 
-    var groupes = (dernier ? '<optgroup label="' + escapeHtml(t('mt_dernier_selectionne')) + '">' + optionHtml(dernier) + '</optgroup>' : '')
+    var groupes = (derniers.length ? '<optgroup label="' + escapeHtml(derniersLabel) + '">' + derniers.map(optionHtml).join('') + '</optgroup>' : '')
       + (frequents.length ? '<optgroup label="' + escapeHtml(t('mt_courant_optgroup_frequents')) + '">' + frequents.map(optionHtml).join('') + '</optgroup>' : '')
       + (categoriesList.length ? '<optgroup label="' + escapeHtml(t('mt_courant_optgroup_categories')) + '">' + categoriesList.map(optionHtml).join('') + '</optgroup>' : '')
       + (courantsList.length ? '<optgroup label="' + escapeHtml(t('mt_courant_optgroup_courants')) + '">' + courantsList.map(optionHtml).join('') + '</optgroup>' : '');

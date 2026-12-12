@@ -71,9 +71,11 @@ const globauxDuProjet = {
   IntersectionObserver: 'readonly', DocumentFragment: 'readonly',
   tcBarreRoving: 'readonly', tcBarreRovingMaj: 'readonly',
   tcJournalConnexion: 'readonly',
-  // Memoire du dernier choix d'un menu deroulant, partagee par le site public
-  // et le back-office (cf. utils.js).
-  tcDernierChoix: 'readonly', tcMemoriserChoix: 'readonly', tcSuivreChoix: 'readonly',
+  // Memoire des derniers choix d'un menu deroulant, partagee par le site public
+  // et le back-office (cf. utils.js). tcDerniersChoix rend la pile (trois
+  // entrees au plus), tcDernierChoix seulement la premiere.
+  tcDernierChoix: 'readonly', tcDerniersChoix: 'readonly',
+  tcMemoriserChoix: 'readonly', tcSuivreChoix: 'readonly',
   // Reconnait une session d'invite du Jeu du photogramme (cf. utils.js).
   tcEstInvite: 'readonly',
   // tops-export.js — telechargement de ses tops en Word (.docx) ou en PDF.

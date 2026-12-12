@@ -197,6 +197,7 @@ var TC_TRANSLATIONS = {
     mt_courant_alert_doublon: function(a){ return "Déjà rattaché ou déjà proposé pour ce cinéaste : " + a + ". Retirez ce choix avant de soumettre."; },
     mt_courant_optgroup_frequents: "Les plus utilisés",
     mt_dernier_selectionne: "Dernier sélectionné",
+    mt_derniers_selectionnes: "Derniers sélectionnés",
     mt_courant_optgroup_courants: "Courants cinématographiques",
     mt_courant_optgroup_categories: "Catégories",
     mt_courant_btn_submit: "Soumettre pour validation",
@@ -312,6 +313,7 @@ var TC_TRANSLATIONS = {
     stat_films_sub: "cumulés dans tous les tops importés",
     stat_courants: "Courants",
     stat_categories: "Catégories",
+    stat_rattaches: "Cinéastes rattachés",
     stat_tops_moyenne: "Nombre de tops moyen/cinéphile",
     stat_tops_mediane: "Nombre de tops médian/cinéphile",
     // Mes tops JS dynamique
@@ -358,7 +360,8 @@ var TC_TRANSLATIONS = {
     prop_err_pays2_indispo: "Le second pays de carrière n’est pas encore activé sur le site. Prévenez Mathieu — en attendant, un seul pays peut être proposé.",
     // Titre du groupe ouvert en tête des longues listes déroulantes.
     prop_pays_frequents: "Les plus utilisés",
-    prop_nom_hint: "En capitales, mais les minuscules sont acceptées : l’index écrit McCAREY, DeMILLE, LaBRUCE, St. CLAIR.",
+    prop_nom_caps: "Tout en capitales",
+    prop_nom_hint: "Le nom passe en capitales tout seul. Décochez la case pour les noms qui portent une minuscule : l’index écrit McCAREY, DeMILLE, LaBRUCE, St. CLAIR.",
     // Duos : le second volet du formulaire, et la pastille des fiches en attente.
     prop_duo_label: "C’est un duo de cinéastes (frères Coen, Straub & Huillet, Dardenne…)",
     prop_membre1_titre: "Premier cinéaste",
@@ -1009,6 +1012,7 @@ var TC_TRANSLATIONS = {
     mt_courant_alert_doublon: function(a){ return "Already attached or already suggested for this filmmaker: " + a + ". Please remove it before submitting."; },
     mt_courant_optgroup_frequents: "Most used",
     mt_dernier_selectionne: "Last selected",
+    mt_derniers_selectionnes: "Last selected",
     mt_courant_optgroup_courants: "Film movements",
     mt_courant_optgroup_categories: "Categories",
     mt_courant_btn_submit: "Submit for review",
@@ -1120,6 +1124,7 @@ var TC_TRANSLATIONS = {
     stat_films_sub: "cumulated across all imported tops",
     stat_courants: "Movements",
     stat_categories: "Categories",
+    stat_rattaches: "Filmmakers attached",
     stat_tops_moyenne: "Average number of tops/cinephile",
     stat_tops_mediane: "Median number of tops/cinephile",
     // Mes tops JS dynamique
@@ -1160,7 +1165,8 @@ var TC_TRANSLATIONS = {
     prop_alert_pays2_identique: "The two countries of career must be different.",
     prop_err_pays2_indispo: "The second country of career is not switched on yet. Let Mathieu know — in the meantime, one country can be submitted.",
     prop_pays_frequents: "Most used",
-    prop_nom_hint: "In capitals, but lower case is accepted: the index writes McCAREY, DeMILLE, LaBRUCE, St. CLAIR.",
+    prop_nom_caps: "All caps",
+    prop_nom_hint: "The name is capitalised automatically. Untick the box for names carrying a lower-case letter: the index writes McCAREY, DeMILLE, LaBRUCE, St. CLAIR.",
     // Duos: the second half of the form, and the badge on pending entries.
     prop_duo_label: "This is a filmmaking duo (the Coen brothers, Straub & Huillet, the Dardennes…)",
     prop_membre1_titre: "First filmmaker",

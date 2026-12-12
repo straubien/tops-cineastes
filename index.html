@@ -206,6 +206,11 @@
 /* Conseil sous un champ : la convention d'écriture du nom, le sens exact du
    drapeau. Discret, mais toujours là — pas une infobulle à découvrir. */
 .prop-field-hint { font-size: 13px; font-style: italic; line-height: 1.35; color: var(--text,#111008); opacity: 0.65; margin-top: 6px; }
+/* La case « Tout en capitales », sous le champ « Nom ». Plus discrète que les
+   cases du formulaire (duo, aucune photo) : c'est un réglage de saisie, pas
+   une information sur le cinéaste. */
+.prop-caps-row { display: flex; align-items: center; gap: 7px; margin-top: 8px; font-size: 13px; font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--text,#111008); opacity: 0.8; cursor: pointer; }
+.prop-caps-row input[type="checkbox"] { width: 15px; height: 15px; flex-shrink: 0; accent-color: var(--rouge,#A33025); cursor: pointer; }
 /* .contrib-select porte 1,6 rem de marge basse, prévus pour un formulaire
    sans conseil dessous : ici le conseil appartient au champ, il se colle. */
 #prop-pays { margin-bottom: 0; }
@@ -676,7 +681,15 @@
             <div class="prop-form-field">
               <label data-i18n="prop_nom_label">Nom *</label>
               <input type="text" id="prop-nom" aria-label="Nom" data-i18n-aria="prop_nom_label" placeholder="NOM" data-i18n-ph="prop_nom_ph" autocomplete="off">
-              <div class="prop-field-hint" data-i18n="prop_nom_hint">En capitales, mais les minuscules sont acceptées : l'index écrit McCAREY, DeMILLE, LaBRUCE, St. CLAIR.</div>
+              <!-- Les capitales sont posées à la frappe (cf. initPropNomCapitales
+                   dans index.js) ; la case se décoche pour les noms de l'index
+                   qui portent une minuscule — McCAREY, DeMILLE, St. CLAIR —, et
+                   vaut aussi pour le nom du second membre d'un duo. -->
+              <label class="prop-caps-row" for="prop-nom-caps">
+                <input type="checkbox" id="prop-nom-caps" checked>
+                <span data-i18n="prop_nom_caps">Tout en capitales</span>
+              </label>
+              <div class="prop-field-hint" data-i18n="prop_nom_hint">Le nom passe en capitales tout seul. Décochez la case pour les noms qui portent une minuscule : l'index écrit McCAREY, DeMILLE, LaBRUCE, St. CLAIR.</div>
             </div>
           </div>
           <!-- Deux pays de carrière, et non deux nationalités : une carrière
