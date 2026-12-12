@@ -5139,11 +5139,6 @@ function renderStatistiques(){
   });
   var totalCourants=courKeys.length;
   var totalCategories=catKeys.length;
-  // La part de l'index effectivement rattachée. Elle a sa place ICI, à côté du
-  // nombre de catégories et de courants : ces deux compteurs disent ce que le
-  // catalogue contient, le pourcentage dit jusqu'où il a été appliqué. Arrondi
-  // à l'unité — c'est un ordre de grandeur, pas une mesure.
-  var pctRattaches=totalC?Math.round(cinRattaches/totalC*100):0;
 
   document.getElementById('stats-hero').innerHTML=
     mkHero(totalC,t('stat_cin'),t('stat_en_activite',enA))
@@ -5152,7 +5147,7 @@ function renderStatistiques(){
     +mkHero(st,t('stat_cin_sans_tops'),t('stat_sans_tops',st))
     +mkHero(totalFilms,t('stat_films'),t('stat_films_sub'))
     +mkHeroDouble(totalCategories,t('stat_categories'),totalCourants,t('stat_courants'),
-      pctRattaches+'\u00a0%',t('stat_rattaches'));
+      statPctRattaches(cinRattaches,totalC),t('stat_rattaches'));
 
   var topsParCinephile=Object.keys(IMPORTED_COUNTS).map(function(k){return IMPORTED_COUNTS[k].tops;}).filter(function(n){return n>0;});
   var moyTops=0,medTops=0;
@@ -5285,6 +5280,30 @@ function renderFilmsRanking(){
     row.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();navigateProfil(nomContrib);}});
     filmsRankEl.appendChild(row);
   });
+}
+// La part de l'index effectivement rattachée à une catégorie ou à un courant.
+// Elle a sa place dans le bloc des compteurs : ces deux-là disent ce que le
+// catalogue contient, le pourcentage dit jusqu'où il a été appliqué.
+//
+// UNE DÉCIMALE, comme au back-office. Le chiffre sert à suivre l'avancement du
+// rattachement, et il avance par fiches : arrondi à l'unité, il resterait
+// affiché à « 20 % » pendant une trentaine de fiches d'affilée, c'est-à-dire
+// pendant des semaines de travail.
+//
+// maximumFractionDigits SANS minimumFractionDigits, là encore comme l'admin :
+// un compte rond s'écrit « 20 % », et non « 20,0 % ».
+//
+// La virgule décimale et l'espace insécable avant le signe sont français ;
+// l'anglais écrit « 19.8% », point et signe collé. toLocaleString s'occupe du
+// séparateur, la langue de la page du reste — et le bandeau est refait à chaque
+// changement de langue (cf. tcAfterLangChange), donc les deux écritures
+// paraissent chacune à leur tour.
+function statPctRattaches(part,total){
+  var anglais=(document.documentElement.getAttribute('lang')||'fr')==='en';
+  // Un index vide n'arrive qu'avant l'arrivée des données : le bandeau affiche
+  // alors zéro, dans l'écriture de la langue courante comme le reste.
+  var n=total?(part/total*100).toLocaleString(anglais?'en-US':'fr-FR',{maximumFractionDigits:1}):'0';
+  return anglais?(n+'%'):(n+'\u00a0%');
 }
 function mkHero(v,l,sub){
   return '<div class="stat-hero-item"><span class="stat-hero-value">'+v+'</span><span class="stat-hero-label">'+l+'</span>'+(sub?'<span class="stat-hero-sublabel">'+sub+'</span>':'')+'</div>';
