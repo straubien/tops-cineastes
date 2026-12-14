@@ -379,7 +379,7 @@ function tcLoadAllCineastes(sbClient, offset, pageSize){
 var _TC_COURANTS_CACHE = null;
 
 function tcLoadCourants(sbClient){
-  return sbClient.from('courants').select('id, nom_fr, nom_en, pays, annee_debut, annee_fin, type').then(function(res){
+  return sbClient.from('courants').select('id, nom_fr, nom_en, pays, annee_debut, annee_fin, type, adulte').then(function(res){
     // Le garde-fou de loadData (« results[3] vaut null si le fetch a échoué »)
     // ne pouvait pas fonctionner : sur res.error on retournait [], qui est
     // truthy. Le repli sur l'ancien catalogue n'était jamais atteint.
@@ -418,6 +418,26 @@ function tcCourantLabel(id){
   var lang = 'fr';
   try{ lang = localStorage.getItem('tc-lang') || 'fr'; }catch(e){}
   return (lang === 'en' && row.nom_en) ? row.nom_en : row.nom_fr;
+}
+
+// ── LES ENTRÉES CLASSÉES « POUR ADULTES » ────────────────────────────────
+// Une colonne booléenne de la table « courants », posée par le back-office.
+// Elle ne retire RIEN du site : l'étiquette continue de paraître sur les
+// fiches de cinéastes et sur les profils des cinéphiles, la fiche de l'entrée
+// reste ouvrable, et les rattachements comptent comme les autres. Elle écarte
+// la seule chose que le visiteur n'a pas demandé à voir : le catalogue déplié
+// en frise sur la page des Statistiques, où l'entrée s'offre à la lecture sans
+// que rien ne l'ait appelée.
+//
+// REPLI SUR « TOUT PUBLIC ». Une colonne absente (script d'évolution de la
+// base pas encore passé) ou un catalogue venu du cache local d'une visite
+// antérieure rendent `undefined` : l'entrée paraît alors comme avant. C'est
+// le bon sens du défaut — une panne de lecture ne doit pas vider la frise —
+// et le chargement réseau qui suit rétablit la valeur réelle.
+function tcCourantAdulte(id){
+  if(!id || !_TC_COURANTS_CACHE) return false;
+  var row = _TC_COURANTS_CACHE[id];
+  return !!(row && row.adulte);
 }
 
 // ── LE TEXTE DE PRÉSENTATION D'UNE ENTRÉE DU CATALOGUE ──────────────────

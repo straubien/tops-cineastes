@@ -47,6 +47,7 @@ const globauxDuProjet = {
   TC_CINEASTES_COLONNES: 'readonly', tcLoadCourants: 'readonly', tcCourantLabel: 'readonly',
   tcCourantLabelFromName: 'readonly', tcCourantFlagHtml: 'readonly', tcCourantYears: 'readonly',
   tcCourantIds: 'readonly', tcCourantType: 'readonly', tcCourantTypeFromName: 'readonly',
+  tcCourantAdulte: 'readonly',
   _TC_COURANTS_CACHE: 'writable',
   // Texte de présentation d'une entrée du catalogue (colonnes
   // courants.description_fr / description_en), lu fiche par fiche.

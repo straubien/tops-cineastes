@@ -2170,7 +2170,7 @@ function tcPortraitAgreger(name,cin){
   var anneesFiables=(filmsBalayes>0)&&((anneesDatees/filmsBalayes)>=0.7);
 
   // Nationalités et courants (depuis les fiches cinéastes réellement indexées)
-  var paysCount={},courantCount={},enActivite=0,disparus=0;
+  var paysCount={},courantCount={},courantFilmCount={},enActivite=0,disparus=0;
   cin.forEach(function(c){
     // Un duo stocke « vivant » sous forme de tableau [statutA, statutB]. Un duo
     // ne doit compter que pour UN seul cinéaste (et non un par membre) : on
@@ -2183,8 +2183,19 @@ function tcPortraitAgreger(name,cin){
     [c.pays,c.pays2].forEach(function(code){
       if(code){paysCount[code]=(paysCount[code]||0)+1;}
     });
+    // DEUX COMPTES POUR UNE MÊME ÉTIQUETTE. Le premier dit combien de
+    // cinéastes rattachés à cette entrée le cinéphile a topés ; le second,
+    // combien de films ces tops contiennent. Un cinéphile peut citer dix
+    // cinéastes d'un courant à trois films chacun, et trois d'un autre à
+    // cinquante : les deux lectures ne classent pas dans le même ordre, et
+    // c'est justement ce que la bascule de la carte donne à voir.
+    // tcNbFilmsDuTop connaît le nombre de films même quand la liste n'est pas
+    // encore chargée (vue tops_couverture) : rien de plus n'est demandé à la
+    // base pour ce second compte.
+    var nbFilmsDuTop=tcNbFilmsDuTop(name,c.nom);
     tcCourantIds(c).forEach(function(id){
       courantCount[id]=(courantCount[id]||0)+1;
+      courantFilmCount[id]=(courantFilmCount[id]||0)+nbFilmsDuTop;
     });
   });
 
@@ -2193,7 +2204,7 @@ function tcPortraitAgreger(name,cin){
     nbCin:nbCin, nbFilms:nbFilms, moyFilms:moyFilms,
     decennies:decennies, anneesDatees:anneesDatees, anneesFiables:anneesFiables,
     minY:minY, maxY:maxY,
-    paysCount:paysCount, courantCount:courantCount,
+    paysCount:paysCount, courantCount:courantCount, courantFilmCount:courantFilmCount,
     enActivite:enActivite, disparus:disparus, statutConnu:enActivite+disparus
   };
 }
@@ -2204,19 +2215,53 @@ function tcPortraitAgreger(name,cin){
 // du cinéphile.
 var PP_MENTIONS_SEUIL=10;
 
+// ── CE QUE COMPTE LA CARTE : DES CINÉASTES, OU DES FILMS ─────────────────
+// Le nombre porté par chaque étiquette disait jusqu'ici une seule chose : le
+// nombre de cinéastes topés qui sont rattachés à cette catégorie ou à ce
+// courant. C'est une mesure d'étendue, et elle est aveugle à l'épaisseur des
+// tops : dix cinéastes vus à trois films pèsent plus lourd que trois cinéastes
+// vus à cinquante, alors que le cinéphile a passé bien plus de temps sur les
+// seconds. La bascule donne la seconde lecture — le nombre de films inscrits
+// dans ces tops — et reclasse les étiquettes en conséquence.
+//
+// LE JEU D'ÉTIQUETTES NE CHANGE PAS D'UN MODE À L'AUTRE, et c'est voulu : le
+// seuil PP_MENTIONS_SEUIL reste évalué sur les cinéastes, en « films » comme
+// en « cinéastes ». Les deux lectures portent ainsi sur les mêmes entrées,
+// ce qui est la condition pour qu'on puisse les comparer d'un coup d'œil ;
+// un seuil recalculé ferait entrer et sortir des étiquettes à chaque clic, et
+// la bascule ne montrerait plus un reclassement mais deux listes différentes.
+//
+// Le choix tient pour la session (comme le fil d'actualités) et vaut pour
+// tous les profils visités : on compare alors deux cinéphiles sur la même
+// mesure, sans avoir à rebasculer sur chaque fiche.
+var PP_MENTIONS_MODE='cineastes';   // 'cineastes' | 'films'
+
+function tcPpMentionsMode(mode){
+  PP_MENTIONS_MODE=(mode==='films')?'films':'cineastes';
+  var nom=_tcPortraitNom;
+  if(nom)renderProfilPortrait(nom,_tcPortraitCin);
+}
+
+// Le profil en cours d'affichage : la bascule doit pouvoir refaire la carte
+// sans que la page ait à relire quoi que ce soit.
+var _tcPortraitNom=null,_tcPortraitCin=null;
+
 function renderProfilPortrait(name,cin){
   var block=document.getElementById('profil-portrait-block');
   var host=document.getElementById('profil-portrait-content');
   if(!block||!host)return;
   cin=cin||[];
   var _p=tcPortraitAgreger(name,cin);
+  // Mémorisé pour la bascule « cinéastes / films » de la carte des courants :
+  // elle refait la carte à partir de ces deux-là, sans relire la base.
+  _tcPortraitNom=name;_tcPortraitCin=cin;
   var items=_p.items;
   var nbCin=_p.nbCin,nbFilms=_p.nbFilms;
   if(!nbCin&&!items.length){block.style.display='none';host.innerHTML='';return;}
   var moyFilms=_p.moyFilms;
   var decennies=_p.decennies,anneesDatees=_p.anneesDatees,anneesFiables=_p.anneesFiables;
   var minY=_p.minY,maxY=_p.maxY;
-  var paysCount=_p.paysCount,courantCount=_p.courantCount;
+  var paysCount=_p.paysCount,courantCount=_p.courantCount,courantFilmCount=_p.courantFilmCount||{};
   var enActivite=_p.enActivite,disparus=_p.disparus,statutConnu=_p.statutConnu;
 
   var html='';
@@ -2280,19 +2325,38 @@ function renderProfilPortrait(name,cin){
   var courKeys=Object.keys(courantCount).filter(function(k){return tcCourantType(Number(k))!=='categorie';}).sort(function(a,b){return courantCount[b]-courantCount[a];});
   var catKeys=Object.keys(courantCount).filter(function(k){return tcCourantType(Number(k))==='categorie';}).sort(function(a,b){return courantCount[b]-courantCount[a];});
   if(courKeys.length||catKeys.length){
+    // Le SEUIL porte sur les cinéastes dans les deux modes (cf. le
+    // commentaire de PP_MENTIONS_MODE) : seul le nombre affiché et l'ordre
+    // des étiquettes changent d'un mode à l'autre.
+    var ppFilms=(PP_MENTIONS_MODE==='films');
+    var ppValeur=function(k){ return ppFilms?(courantFilmCount[k]||0):courantCount[k]; };
     var allKeys=catKeys.concat(courKeys)
       .filter(function(k){return courantCount[k]>=PP_MENTIONS_SEUIL;})
-      .sort(function(a,b){return courantCount[b]-courantCount[a];});
+      .sort(function(a,b){
+        var d=ppValeur(b)-ppValeur(a);
+        // À égalité de films, le nombre de cinéastes départage : deux entrées
+        // au même total de films ne sont pas au même rang si l'une le doit à
+        // deux cinéastes et l'autre à quinze.
+        return d!==0?d:(courantCount[b]-courantCount[a]);
+      });
     var allHtml=allKeys.map(function(k){
       var isCat=tcCourantType(Number(k))==='categorie';
       // Même puce, mêmes classes, même compteur : elle mène désormais à la
       // fiche du courant (cf. tcActiverEtiquettesCourant).
-      return '<span class="pp-mention'+(isCat?' pp-mention-categorie':'')+'" data-courant-id="'+escapeHtml(String(k))+'" style="cursor:pointer"><span class="pp-mention-lab">'+escapeHtml(tcCourantLabel(Number(k)))+'</span><b>'+courantCount[k]+'</b></span>';
+      return '<span class="pp-mention'+(isCat?' pp-mention-categorie':'')+'" data-courant-id="'+escapeHtml(String(k))+'" style="cursor:pointer"><span class="pp-mention-lab">'+escapeHtml(tcCourantLabel(Number(k)))+'</span><b>'+ppValeur(k)+'</b></span>';
     }).join('');
     if(allKeys.length){
+      // La bascule reprend l'habillage des onglets de classement des
+      // Statistiques (.ranking-toggle) : même geste, même aspect, aucune
+      // règle de style à inventer.
+      var bascule='<div class="ranking-toggle pp-mentions-toggle">'
+        +'<button type="button" class="ranking-toggle-btn'+(ppFilms?'':' active')+'" data-action="pp-mentions-mode" data-mode="cineastes">'+escapeHtml(t('pp_mentions_mode_cineastes'))+'</button>'
+        +'<button type="button" class="ranking-toggle-btn'+(ppFilms?' active':'')+'" data-action="pp-mentions-mode" data-mode="films">'+escapeHtml(t('pp_mentions_mode_films'))+'</button>'
+        +'</div>';
       html+='<div class="pp-card"><div class="pp-card-head">'+t('pp_courants_categories')+'</div>'
+        +bascule
         +'<div class="pp-mentions">'+allHtml+'</div>'
-        +'<div class="pp-note">'+t('pp_courants_categories_note')+'</div></div>';
+        +'<div class="pp-note">'+t(ppFilms?'pp_courants_categories_note_films':'pp_courants_categories_note')+'</div></div>';
     }
   }
 
@@ -4012,6 +4076,68 @@ function tcActuLire(construire){
   }).catch(function(){return[];});
 }
 
+// ── LES RATTACHEMENTS VALIDÉS, ET LE LOT QUI LES SÉPARAIT ────────────────
+// « Un cinéaste, une ligne » (cf. le regroupement dans renderActualites) ne
+// peut rassembler que ce qu'il a sous la main. Or le fil ne lit que les
+// ACTU_LOT dernières lignes de chaque source : un cinéaste rattaché une
+// première fois il y a longtemps, puis une seconde fois aujourd'hui, n'avait
+// dans le lot que sa ligne récente. Le groupeur n'y voyait donc qu'un seul
+// rattachement et fabriquait une actualité NEUVE, datée du jour, à côté de
+// l'ancienne — exactement ce que le regroupement existe pour éviter.
+// (Cas observé : COHL, Emile — « Cinéma d'animation » validé le 10 décembre,
+// puis « Cinéma muet français » le 14 ; 1 159 validations séparaient les deux,
+// pour un lot de 200.)
+//
+// LE LOT EST CONSERVÉ, et c'est lui qui décide QUELS cinéastes paraissent au
+// fil : on ne va pas chercher plus de monde. Une seconde lecture, ciblée par
+// nom, ramène ensuite TOUS les rattachements validés de ces cinéastes-là, et
+// d'eux seuls — ce qu'il faut pour que la ligne soit complète, et pas une
+// ligne de plus. Le fil retrouve ainsi la date du premier rattachement, donc
+// sa place d'origine, comme le veut la règle « elle reste où elle est ».
+//
+// Par paquets de noms : une seule requête citant deux cents noms de cinéastes
+// ferait une adresse de plusieurs kilo-octets, que la base peut refuser.
+// Chaque paquet qui échoue est simplement ignoré — le fil retombe alors sur le
+// comportement d'avant pour les cinéastes concernés, et rien ne casse.
+var ACTU_NOMS_PAR_REQUETE=60;
+
+function tcActuLireCourants(){
+  var construire=function(){
+    return TC_SB.from('courant_proposals').select('*, contributors(display_name)')
+      .eq('status','approved').order('reviewed_at',{ascending:false});
+  };
+  return tcActuLire(construire).then(function(rows){
+    // Fil entier demandé : tout est déjà là, le complément ferait double emploi.
+    if(ACTU_COMPLET||!rows.length)return rows;
+    var noms=[],vus={};
+    rows.forEach(function(r){
+      var n=r&&r.cineaste_nom;
+      if(!n||vus[n])return;
+      vus[n]=true;noms.push(n);
+    });
+    if(!noms.length)return rows;
+    var paquets=[];
+    for(var i=0;i<noms.length;i+=ACTU_NOMS_PAR_REQUETE)paquets.push(noms.slice(i,i+ACTU_NOMS_PAR_REQUETE));
+    return Promise.all(paquets.map(function(lot){
+      return tcWithRetryTimeout(function(){
+        return TC_SB.from('courant_proposals').select('*, contributors(display_name)')
+          .eq('status','approved').in('cineaste_nom',lot);
+      }).then(function(res){ return (res&&!res.error&&res.data)||[]; }).catch(function(){return[];});
+    })).then(function(listes){
+      var connus={};
+      rows.forEach(function(r){ connus[String(r.id)]=true; });
+      listes.forEach(function(liste){
+        liste.forEach(function(r){
+          if(!r||connus[String(r.id)])return;
+          connus[String(r.id)]=true;
+          rows.push(r);
+        });
+      });
+      return rows;
+    });
+  });
+}
+
 // Le bouton ne s'affiche que là où il sert : sur l'onglet Fil, tant que
 // l'intégralité n'a pas été demandée, et seulement si une source a bel et
 // bien été coupée. Sur un fil déjà entier, il ne ferait rien.
@@ -4039,7 +4165,7 @@ function renderActualites(){
     tcLoadAllApprovedSubmissions('id,contributor_id,status,submitted_at,reviewed_at,parsed_json,contributors(display_name)').then(function(r){return r.data||[];}).catch(function(){return[];}),
     tcActuLire(function(){ return TC_SB.from('comments').select('*').is('parent_comment_id',null).order('created_at',{ascending:false}); }),
     tcActuLoadLegacyTopsKeys(0,1000).catch(function(){return[];}),
-    tcActuLire(function(){ return TC_SB.from('courant_proposals').select('*, contributors(display_name)').eq('status','approved').order('reviewed_at',{ascending:false}); }),
+    tcActuLireCourants(),
     tcActuLire(function(){ return TC_SB.from('json_updates').select('*').eq('announce',true).order('created_at',{ascending:false}); }),
     // Les empreintes connues, de la plus récente à la plus ancienne. On ne
     // lit ici que (source, version) : le condensé lui-même, bien plus lourd,
@@ -4105,11 +4231,9 @@ function renderActualites(){
     // « ce cinéaste a reçu ses rattachements à cette date-là », et les
     // actualités déjà lues ne se bousculent plus à chaque validation.
     //
-    // Réserve : tant que le visiteur n'a pas demandé l'intégralité du fil,
-    // seules les ACTU_LOT dernières lignes de la table sont ici ; un très
-    // vieux rattachement du même cinéaste peut donc manquer à l'appel, et la
-    // ligne porte alors la date du plus ancien rattachement connu. Le bouton
-    // « tout afficher » rétablit la date exacte.
+    // Le lot de lecture ne tronque plus ce regroupement : les cinéastes
+    // présents dans le lot arrivent ici avec TOUS leurs rattachements
+    // validés, les plus anciens compris (cf. tcActuLireCourants).
     var courantGroupes=[],courantParCle={};
     courantProps.forEach(function(p){
       var cle=tcCleNomCineaste(p.cineaste_nom||'')||('#'+String(p.id));
@@ -5198,7 +5322,16 @@ function renderStatistiques(){
   // dans un bloc en « display: none », que la plupart des visiteurs
   // n'ouvrent jamais. On garde la liste sous le coude, et c'est
   // applyRankingSelection() qui la fabrique le jour où l'onglet s'ouvre.
-  _tcFriseKeys=courCatKeys;
+  //
+  // LA FRISE SEULE ÉCARTE LES ENTRÉES « POUR ADULTES ». Le back-office peut
+  // classer une catégorie ou un courant comme tel : elle ne paraît alors plus
+  // dans l'onglet « Catégories & Courants », qui est le seul endroit du site
+  // où le catalogue se déplie de lui-même, sous les yeux d'un visiteur qui
+  // n'a rien demandé. Partout ailleurs, rien ne change : l'étiquette reste
+  // sur les fiches de cinéastes et sur les profils, la fiche de l'entrée
+  // s'ouvre toujours, et les compteurs du bandeau continuent de la compter —
+  // ils donnent un nombre, jamais un nom, et n'exposent donc rien.
+  _tcFriseKeys=courCatKeys.filter(function(k){return !tcCourantAdulte(Number(k));});
 
   renderFilmsRanking();
   applyRankingSelection();
@@ -6158,6 +6291,9 @@ document.addEventListener('click',function(e){
     case 'films-rank-mode':
       FILMS_RANK_MODE=el.getAttribute('data-mode')||'films';
       renderFilmsRanking();
+      break;
+    case 'pp-mentions-mode':
+      tcPpMentionsMode(el.getAttribute('data-mode'));
       break;
     case 'courant-detail-sort':
       COURANT_DETAIL_SORT=el.getAttribute('data-mode')||'age';

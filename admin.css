@@ -316,24 +316,46 @@ body {
 .fiche-adm-renommer .field-wrap { flex: 1 1 320px; min-width: 0; }
 .fiche-adm-renommer .autocomplete-input { width: 100%; }
 .fiche-adm-renommer .btn-secondary { flex: 0 0 auto; }
-/* Le dépliant qui ouvre le champ de renommage. Un lien, et non un bouton
-   plein : tant qu'il est fermé, il ne propose rien — il signale seulement que
-   le nom est modifiable, et par où. La fiche s'ouvre sur lui seul, pour qu'un
-   champ prérempli du même nom que la recherche ne tende plus le piège. */
+/* Le dépliant qui ouvre le champ de renommage. C'EST UN BOUTON, ET IL EN A
+   L'AIR : il était composé en lien souligné de pointillés, sans cadre ni
+   fond, au milieu d'un back-office qui n'en compte aucun autre — on le
+   prenait pour une note de bas de page plutôt que pour la commande qu'il
+   est. Il reprend donc l'habillage des filtres de section (.sub-filter) :
+   même police, même corps, même cadre, même état actif une fois déplié. Il
+   reste discret — cadre fin et texte pâle, pas un bouton plein — parce que
+   « Enregistrer la fiche » demeure l'action principale de l'onglet. */
 .fiche-adm-renommer-toggle {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   margin: 2px 0 12px;
-  padding: 0;
+  padding: 5px 14px;
   background: none;
-  border: none;
-  border-bottom: 1px dotted var(--brun-pale);
+  border: 1px solid var(--border);
   color: var(--brun-pale);
-  font-family: system-ui, sans-serif;
+  font-family: var(--font);
   font-size: 13px;
+  letter-spacing: 0.08em;
   cursor: pointer;
+  transition: all 0.15s;
 }
-.fiche-adm-renommer-toggle:hover { color: var(--brun); border-bottom-color: var(--brun); }
+/* Le crayon dit le geste avant le texte, comme la pastille des filtres. */
+.fiche-adm-renommer-toggle::before { content: '✎'; font-size: 14px; line-height: 1; }
+.fiche-adm-renommer-toggle:hover { border-color: var(--brun); color: var(--brun); }
+.fiche-adm-renommer-toggle.is-ouvert { background: var(--noir); border-color: var(--noir); color: #f0ece3; }
+.dark .fiche-adm-renommer-toggle.is-ouvert { color: #1a1714; }
+/* La zone dépliée : un encadré, et non deux éléments posés dans le vide au
+   milieu de la fiche. Le filet à gauche la rattache visiblement au bouton qui
+   vient de l'ouvrir, et la sépare de la grille des autres colonnes — dont
+   elle ne partage ni le bouton d'enregistrement ni la portée. */
+.fiche-adm-renommer-zone {
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--brun-pale);
+  padding: 12px 14px 10px;
+  margin: 0 0 14px;
+}
 .fiche-adm-renommer-zone .fiche-adm-renommer { margin-top: 0; }
+.fiche-adm-renommer-zone .fiche-adm-note { margin-bottom: 0; }
 
 .fiche-adm-duo-ligne { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; font-size: 14px; }
 .fiche-adm-duo-ligne label { cursor: pointer; }
@@ -509,7 +531,7 @@ body {
 .courant-gestion-fields .field-wrap { margin-bottom: 0; }
 .courant-gestion-list-head {
   display: grid;
-  grid-template-columns: minmax(68px,0.7fr) minmax(62px,0.5fr) minmax(150px,1.6fr) minmax(148px,1.3fr) minmax(92px,1.5fr) 72px 72px 108px;
+  grid-template-columns: minmax(68px,0.7fr) minmax(62px,0.5fr) minmax(150px,1.6fr) minmax(148px,1.3fr) minmax(92px,1.5fr) 72px 72px 80px 108px;
   gap: 8px;
   align-items: end;
   padding: 0 16px 8px;
@@ -527,7 +549,7 @@ body {
 .courant-lettre { padding: 4px 9px; min-width: 30px; }
 .courant-row {
   display: grid;
-  grid-template-columns: minmax(68px,0.7fr) minmax(62px,0.5fr) minmax(150px,1.6fr) minmax(148px,1.3fr) minmax(92px,1.5fr) 72px 72px 108px;
+  grid-template-columns: minmax(68px,0.7fr) minmax(62px,0.5fr) minmax(150px,1.6fr) minmax(148px,1.3fr) minmax(92px,1.5fr) 72px 72px 80px 108px;
   gap: 8px;
   align-items: center;
   background: var(--bg-card);
@@ -571,6 +593,22 @@ body {
 .courant-row-flag-historic { width: auto; height: 28px; }
 .courant-row-nom-fr { font-family: var(--font-names); font-size: 17px; color: var(--text); overflow-wrap: break-word; }
 .courant-row .autocomplete-input, .courant-row .contrib-select { font-size: 15px; padding: 8px 10px; min-width: 0; width: 100%; box-sizing: border-box; }
+/* La case « pour adultes » : sa propre colonne, entre les années et les
+   actions. Le libellé est cliquable avec la case (c'est un <label>), et
+   composé dans la police système des en-têtes de colonnes — il annonce un
+   réglage, pas un nom d'entrée. */
+.courant-row-adulte {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: system-ui, sans-serif;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: var(--brun-pale);
+  cursor: pointer;
+  min-width: 0;
+}
+.courant-row-adulte input { cursor: pointer; flex-shrink: 0; }
 .courant-row-actions { display: flex; flex-direction: column; gap: 6px; justify-self: end; width: 100%; }
 .courant-row-actions .btn-primary, .courant-row-actions .btn-reject { padding: 7px 10px; font-size: 11px; letter-spacing: 0.08em; width: 100%; box-sizing: border-box; }
 /* ── LE TEXTE DE PRÉSENTATION DE LA FICHE PUBLIQUE ────────────────────── */
@@ -658,6 +696,9 @@ body {
   .courant-row > *:not(.courant-row-mobile-header):last-child { padding-bottom: 16px; }
   .courant-row.expanded > *:not(.courant-row-mobile-header) { display: block; margin-top: 8px; }
   .courant-row.expanded .courant-row-actions { display: flex; }
+  /* Même raison que pour les actions : la règle générique ci-dessus repasse
+     tous les enfants en « block », et la case se décollerait de son libellé. */
+  .courant-row.expanded .courant-row-adulte { display: flex; }
   /* Le repli des présentations reste commandé par son propre bouton, même
      à l'intérieur d'une ligne dépliée : sans cette règle, déplier une ligne
      sur téléphone ouvrirait aussi les deux pavés de texte. */

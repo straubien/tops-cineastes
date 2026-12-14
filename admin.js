@@ -2280,6 +2280,10 @@ function renderFicheAdm(){
     renInput.disabled = !ouvert;
     renOuvrir.setAttribute('aria-expanded', ouvert ? 'true' : 'false');
     renOuvrir.textContent = ouvert ? FICHE_ADM_RENOMMER_FERMER : FICHE_ADM_RENOMMER_OUVRIR;
+    // Déplié, le bouton prend l'état « actif » des filtres du back-office :
+    // il dit alors qu'une zone est ouverte en dessous, et pas seulement
+    // qu'elle peut l'être.
+    renOuvrir.classList.toggle('is-ouvert', ouvert);
     // Refermé, le champ oublie ce qui y a été tapé : il repart du nom en base,
     // pour qu'une réouverture ne propose jamais une saisie abandonnée.
     if(ouvert) renInput.focus();
@@ -2665,7 +2669,7 @@ async function ficheAdmEnregistrer(maj, btn){
 var FICHE_ADM_RENOMMER_LABEL = 'Renommer';
 // Les deux états du dépliant qui ouvre le champ de renommage. Il est replié
 // à l'ouverture de chaque fiche (cf. renderFicheAdm).
-var FICHE_ADM_RENOMMER_OUVRIR = 'Modifier le nom du cinéaste…';
+var FICHE_ADM_RENOMMER_OUVRIR = 'Modifier le nom du cinéaste';
 var FICHE_ADM_RENOMMER_FERMER = 'Annuler la modification du nom';
 
 async function ficheAdmPreparerRenommage(saisie, btn){
@@ -3805,7 +3809,7 @@ async function loadCourantCatalogue(){
       // back-office : le site public les demande fiche par fiche, à
       // l'ouverture (cf. tcPresentationCourant, utils.js).
       return sb.from('courants')
-        .select('id, nom_fr, nom_en, pays, annee_debut, annee_fin, type, description_fr, description_en')
+        .select('id, nom_fr, nom_en, pays, annee_debut, annee_fin, type, adulte, description_fr, description_en')
         .order('nom_fr', { ascending: true });
     });
   } catch(err){
@@ -4019,6 +4023,25 @@ function renderCourantCatalogue(rows){
     descCell.appendChild(descFr.wrap);
     descCell.appendChild(descEn.wrap);
 
+    // ── LE CLASSEMENT « POUR ADULTES » ───────────────────────────────
+    // Une case, et non un bouton : elle se règle avec le reste de la ligne et
+    // s'écrit avec « Enregistrer », comme le pays ou les années. Ce qu'elle
+    // fait est volontairement étroit — elle retire l'entrée de la frise
+    // « Catégories & Courants » des Statistiques publiques, et rien d'autre.
+    // Les étiquettes des fiches de cinéastes et des profils de cinéphiles
+    // continuent de l'afficher : classer n'est pas masquer.
+    var adulteWrap = document.createElement('label');
+    adulteWrap.className = 'courant-row-adulte';
+    adulteWrap.title = 'Retire cette entrée de la frise « Catégories & Courants » des Statistiques publiques. '
+      + 'Les étiquettes des fiches cinéaste et des profils de cinéphiles continuent de l\'afficher.';
+    var adulteChk = document.createElement('input');
+    adulteChk.type = 'checkbox';
+    adulteChk.checked = !!row.adulte;
+    var adulteTxt = document.createElement('span');
+    adulteTxt.textContent = 'Adultes';
+    adulteWrap.appendChild(adulteChk);
+    adulteWrap.appendChild(adulteTxt);
+
     var actionsCell = document.createElement('div');
     actionsCell.className = 'courant-row-actions';
     var saveBtn = document.createElement('button');
@@ -4035,6 +4058,7 @@ function renderCourantCatalogue(rows){
         pays: paysSel.value || null,
         anneeDebut: debutInput.value ? parseInt(debutInput.value, 10) : null,
         anneeFin: finInput.value ? parseInt(finInput.value, 10) : null,
+        adulte: adulteChk.checked,
         // Une zone vidée doit pouvoir EFFACER le texte : on envoie null, pas
         // la chaîne vide, pour que la colonne redevienne réellement vide.
         descriptionFr: descriptionFr,
@@ -4046,6 +4070,9 @@ function renderCourantCatalogue(rows){
         if(!ok) return;
         row.description_fr = descriptionFr;
         row.description_en = descriptionEn;
+        // La ligne gardée en mémoire suit la base : sans cela, un second
+        // « Enregistrer » sans rien retoucher renverrait l'ancienne valeur.
+        row.adulte = adulteChk.checked;
         descBtn.textContent = courantDescEtiquette(row);
       });
     });
@@ -4124,6 +4151,7 @@ function renderCourantCatalogue(rows){
     rowEl.appendChild(paysSel);
     rowEl.appendChild(debutInput);
     rowEl.appendChild(finInput);
+    rowEl.appendChild(adulteWrap);
     rowEl.appendChild(actionsCell);
     rowEl.appendChild(descCell);
 
@@ -4155,7 +4183,8 @@ async function saveCourantEdits(id, edits, btn){
         description_en: edits.descriptionEn,
         pays: edits.pays,
         annee_debut: edits.anneeDebut,
-        annee_fin: edits.anneeFin
+        annee_fin: edits.anneeFin,
+        adulte: !!edits.adulte
       }).eq('id', id).select('id');
     });
   } catch(err){ admErreur(null, err); if(btn) btn.disabled = false; return false; }

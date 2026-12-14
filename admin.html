@@ -193,15 +193,16 @@
          aucune proposition n'a jamais été refusée, ce qui clochait dans l'une
          d'elles se corrige dans l'éditeur, et une fiche créée par erreur se
          supprime depuis l'onglet « Fiche cinéaste ».
-         Le filtre « Rejetés », lui, reste en place : il donne accès aux refus
-         déjà enregistrés en base, qu'on ne peut plus produire mais qu'on doit
-         toujours pouvoir relire. -->
+         LE FILTRE « REJETÉS » A SUIVI LE BOUTON. Il avait été gardé pour
+         relire les refus déjà enregistrés en base : il n'y en a aucun, et il
+         ne peut plus s'en créer. Un filtre qui n'ouvre sur rien, et que rien
+         ne viendra jamais remplir, laisse croire à une liste cachée. Les deux
+         filtres restants couvrent donc tout ce que la table contient. -->
     <div class="tab-panel" id="panel-propositions">
       <div class="section-title">Propositions d'ajout de cinéastes</div>
       <div class="sub-filters">
         <button class="sub-filter" data-prop-filter="approved">Validés</button>
         <button class="sub-filter active" data-prop-filter="pending">En attente</button>
-        <button class="sub-filter" data-prop-filter="rejected">Rejetés</button>
       </div>
       <div id="propositions-list"></div>
     </div>
@@ -241,8 +242,8 @@
         catégories et de courants. Le <strong>nom</strong> se modifie par son propre bouton, et non
         avec le reste de la fiche&nbsp;: c'est la clef qui relie la fiche à ses tops, ses
         commentaires, les favoris des cinéphiles et les propositions, et le renommage doit les
-        suivre tous d'un seul mouvement. Son champ est <strong>replié par défaut</strong> — le lien
-        «&nbsp;Modifier le nom du cinéaste…&nbsp;» l'ouvre&nbsp;: un renommage est rare, et un champ
+        suivre tous d'un seul mouvement. Son champ est <strong>replié par défaut</strong> — le bouton
+        «&nbsp;Modifier le nom du cinéaste&nbsp;» l'ouvre&nbsp;: un renommage est rare, et un champ
         prérempli du même nom que la recherche ci-dessus se confondait avec elle.<br>
         Les deux drapeaux indiquent le <strong>pays de carrière</strong> — le cinéma dans lequel
         l'œuvre s'est faite — et non la nationalité&nbsp;: le second sert aux carrières en deux
@@ -372,7 +373,12 @@
         et les notifications envoyées aux cinéphiles. Les propositions <em>rejetées</em> sont conservées&nbsp;: elles
         ne sont pas des rattachements, et elles gardent la trace d'un refus. L'entrée reste au catalogue, simplement
         libre de tout rattachement&nbsp;: son bouton <strong>Supprimer</strong>, qui refuse tant qu'une seule fiche
-        la porte, n'est alors plus bloqué.
+        la porte, n'est alors plus bloqué.<br>
+        La case <strong>Adultes</strong> classe une entrée comme réservée à un public adulte. Elle ne la masque
+        pas&nbsp;: elle la retire de la seule frise «&nbsp;Catégories &amp; Courants&nbsp;» de la page
+        <em>Statistiques</em> publique — le seul endroit du site où le catalogue se déplie tout seul devant un
+        visiteur qui n'a rien demandé. Les étiquettes des fiches cinéaste et des profils de cinéphiles continuent
+        de l'afficher, sa fiche reste ouvrable, et ses rattachements comptent comme les autres.
       </div>
 
       <div class="import-form">
@@ -414,7 +420,7 @@
            présentes y figurent. -->
       <div class="sub-filters courant-lettres" id="courant-gestion-lettres" role="group" aria-label="Filtrer le catalogue par initiale"></div>
       <div class="courant-gestion-list-head">
-        <span>Type</span><span>Drapeau</span><span>Nom (français)</span><span>Nom (anglais)</span><span>Pays</span><span>Début</span><span>Fin</span><span></span>
+        <span>Type</span><span>Drapeau</span><span>Nom (français)</span><span>Nom (anglais)</span><span>Pays</span><span>Début</span><span>Fin</span><span>Adultes</span><span></span>
       </div>
       <div id="courant-gestion-list"></div>
     </div>
