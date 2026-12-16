@@ -307,27 +307,148 @@ function tcSbError(err, source){
 }
 
 // Charge la table "cineastes" en totalité (paginé, db.max_rows plafonne à 1000 lignes/requête)
-// Les colonnes courant/courant2/courant3/courant4 contiennent des id
-// référençant la table "courants" (catalogue bilingue) — voir
-// tcLoadCourants/tcCourantLabel.
+// Les rattachements à un courant viennent de la table de liaison
+// "cineaste_courant" (un lien par ligne : cineaste_id, courant_id, rang) et
+// sont remis en forme ici, à l'arrivée, dans la propriété `courants` de
+// chaque fiche — un tableau d'id rangés par rang croissant. Ils référencent
+// la table "courants" (catalogue bilingue), voir tcLoadCourants/tcCourantLabel.
 // `fbid` a ete retire : telecharge a chaque visite, il n'est lu NULLE PART
 // dans le code. `url_facebook` aussi : il ne sert qu'a la fiche d'un
 // cineaste, et est desormais charge a son ouverture (tcChargerLienFacebook).
 // A eux deux ils representaient un tiers du catalogue transfere a chaque
 // chargement de page, soit environ 1,3 Go par mois d'egress Supabase.
-var TC_CINEASTES_COLONNES = 'nom,duo,naissance,deces,vivant,pays,pays2,photo_tmdb,courant,courant2,courant3,courant4';
+//
+// DEUX LISTES DE COLONNES, ET C'EST VOULU.
+//   — TC_CINEASTES_COLONNES nomme les propriétés d'une fiche TELLE QU'ELLE
+//     ARRIVE DANS LE SITE, une fois remise en forme. C'est elle que lit
+//     l'empreinte de relecture (tcEmpreinteCineastes, index.js) pour savoir si
+//     quelque chose a changé depuis la dernière visite. `courants` y figure
+//     comme une colonne ordinaire : le tableau [12, 7] se résume en « 12,7 »,
+//     de sorte qu'un rattachement ajouté, retiré ou déplacé se voie — y
+//     compris un cinquième, qu'aucune colonne ne saurait plus porter.
+//   — TC_CINEASTES_SELECT est ce qu'on demande à PostgREST. Les deux
+//     différaient déjà par `id`, jamais transféré ; elles diffèrent désormais
+//     aussi par la forme des rattachements.
+var TC_CINEASTES_COLONNES = 'nom,duo,naissance,deces,vivant,pays,pays2,pays3,photo_tmdb,courants';
+
+// `cineaste_courant(courant_id,rang)` est une ressource IMBRIQUÉE : PostgREST
+// suit la clé étrangère et renvoie les liens de chaque fiche dans la fiche
+// elle-même, en un seul aller-retour et sans transporter d'identifiant de
+// cinéaste. Le rang n'est pas trié ici par la base — une ressource imbriquée
+// n'a pas d'ordre garanti — mais à l'arrivée, par tcLiensEnIds : l'ordre des
+// rattachements est CHRONOLOGIQUE et ne souffre aucun aléa.
+var TC_CINEASTES_SELECT = 'nom,duo,naissance,deces,vivant,pays,pays2,pays3,photo_tmdb,cineaste_courant(courant_id,rang)';
+
+// ── LE REPLI DE BASCULE ──────────────────────────────────────────────────
+// Tant que les quatre anciennes colonnes existent en base, ce fichier sait
+// encore les lire. Il ne s'en sert QUE si la table de liaison manque à
+// l'appel — script de création pas encore passé, ou relation pas encore vue
+// par le cache de schéma de PostgREST. Sans ce repli, déployer les fichiers
+// avant le script SQL viderait l'index entier ; avec lui, l'ordre des deux
+// opérations n'a plus d'importance.
+//
+// IL NE SE DÉCLENCHE QUE SUR CETTE PANNE-LÀ. Une erreur de droits, une
+// coupure réseau ou un plantage de la base continuent de remonter tels quels :
+// un index vide doit se dire, et non se rattraper en douce avec des données
+// d'une autre forme.
+var TC_CINEASTES_SELECT_HERITE = 'nom,duo,naissance,deces,vivant,pays,pays2,pays3,photo_tmdb,courant,courant2,courant3,courant4';
+
+// 42703 : la colonne n'existe pas. PGRST204 : PostgREST ne la connaît pas
+// encore (cache de schéma). Même esprit que ci-dessus, pour le troisième pays
+// de carrière, qui arrive par le même script que la table de liaison mais peut
+// très bien être passé séparément.
+function tcColonneAbsente(err, nom){
+  var code = (err && (err.tcCode || err.code)) || '';
+  var m = (err && err.message) || '';
+  if(code === '42703' || code === 'PGRST204') return new RegExp('\\b' + nom + '\\b').test(m) || !m;
+  return new RegExp('\\b' + nom + '\\b').test(m) && /(does not exist|schema cache|n'existe pas)/i.test(m);
+}
+
+// ── CE QUE LE SCHÉMA SAIT FAIRE, APPRIS À L'USAGE ────────────────────────
+// Deux drapeaux, posés une seule fois chacun, à la première panne de schéma
+// qui les concerne. Ils évitent de refaire un aller-retour perdu à chaque page
+// de l'index : une fois su que la table de liaison ou la colonne manque, le
+// select suivant ne les demande plus.
+var _TC_SANS_LIAISON = false;
+var _TC_SANS_PAYS3 = false;
+
+function tcCineastesSelect(){
+  var sel = _TC_SANS_LIAISON ? TC_CINEASTES_SELECT_HERITE : TC_CINEASTES_SELECT;
+  return _TC_SANS_PAYS3 ? sel.replace('pays3,', '') : sel;
+}
+
+// 42P01 : la table n'existe pas. PGRST200 : la table existe mais PostgREST ne
+// connaît pas encore la relation (cache de schéma). Le libellé est testé en
+// dernier recours, pour les versions qui ne renvoient pas de code.
+function tcLiaisonCourantsAbsente(err){
+  var code = (err && (err.tcCode || err.code)) || '';
+  if(code === '42P01' || code === 'PGRST200' || code === 'PGRST204') return true;
+  var m = (err && err.message) || '';
+  return /cineaste_courant/.test(m) && /(relationship|does not exist|schema cache|n'existe pas)/i.test(m);
+}
+
+// Les id d'une fiche, rangés par rang croissant, vides écartés.
+// Le tri est STABLE sur le rang : deux liens ne peuvent pas partager un rang
+// (contrainte d'unicité), mais une base à moitié migrée le pourrait, et deux
+// rattachements ne doivent jamais changer de place d'un chargement à l'autre.
+function tcLiensEnIds(liens){
+  if(!Array.isArray(liens)) return [];
+  return liens.map(function(l, i){ return { id: l && l.courant_id, rang: Number(l && l.rang) || 0, i: i }; })
+    .sort(function(a, b){ return (a.rang - b.rang) || (a.i - b.i); })
+    .map(function(l){ return l.id; })
+    .filter(function(v){ return !!v; });
+}
+
+// Remet les liens en forme, fiche par fiche, et RETIRE la ressource imbriquée.
+// Ce retrait n'est pas cosmétique : le cache local enregistre toutes les
+// propriétés d'une fiche (tcCacheEncoder, index.js), et garder les objets
+// bruts à côté du tableau d'id doublerait leur poids dans localStorage.
+function tcMettreEnFormeLiens(rows){
+  for(var i = 0; i < rows.length; i++){
+    var r = rows[i];
+    if(!r || r.cineaste_courant === undefined) continue;
+    r.courants = tcLiensEnIds(r.cineaste_courant);
+    delete r.cineaste_courant;
+  }
+  return rows;
+}
 
 // Une page de la table `cineastes`. Utilisee par les deux strategies ci-dessous.
-function tcChargerPageCineastes(sbClient, debut, pageSize){
-  return sbClient.from('cineastes').select(TC_CINEASTES_COLONNES)
-    .order('id', { ascending: true })
-    .range(debut, debut + pageSize - 1)
-    .then(function(res){
-      // Sans ce test, une panne renvoyait [] : l'index s'affichait vide, sans
-      // bannière, sans retry, et le cache local valide était écrasé.
-      if(res && res.error) throw tcSbError(res.error, 'cineastes');
-      return res.data || [];
+function tcChargerPageCineastes(sbClient, debut, pageSize, essais){
+  essais = essais || 0;
+  return tcPageCineastesBrute(sbClient, tcCineastesSelect(), debut, pageSize)
+    .then(tcMettreEnFormeLiens)
+    .catch(function(err){
+      // DEUX PANNES DE SCHÉMA, ET DEUX SEULEMENT, FONT UN NOUVEL ESSAI. Tout
+      // le reste — droits, réseau, base en panne — remonte tel quel : un index
+      // vide doit se dire, et non se rattraper en douce.
+      var liaison = tcLiaisonCourantsAbsente(err);
+      var colonne = !liaison && tcColonneAbsente(err, 'pays3');
+      // Le compteur d'essais, et non l'état des drapeaux, est ce qui BORNE la
+      // récursion. La nuance a son importance : les pages de l'index partent
+      // toutes EN MÊME TEMPS (tcLoadAllCineastes), si bien qu'une page peut
+      // très bien échouer sur une panne qu'une page voisine vient de signaler.
+      // Son drapeau est alors déjà posé, et la refuser au motif qu'il l'est
+      // reviendrait à punir la plus lente des quatre — ce qui vidait l'index
+      // entier, sans que rien ne distingue cette panne-là d'une vraie.
+      if((!liaison && !colonne) || essais >= 2) throw err;
+      if(liaison) _TC_SANS_LIAISON = true;
+      else _TC_SANS_PAYS3 = true;
+      return tcChargerPageCineastes(sbClient, debut, pageSize, essais + 1);
     });
+}
+
+function tcPageCineastesBrute(sbClient, colonnes, debut, pageSize){
+  return Promise.resolve(
+    sbClient.from('cineastes').select(colonnes)
+      .order('id', { ascending: true })
+      .range(debut, debut + pageSize - 1)
+  ).then(function(res){
+    // Sans ce test, une panne renvoyait [] : l'index s'affichait vide, sans
+    // bannière, sans retry, et le cache local valide était écrasé.
+    if(res && res.error) throw tcSbError(res.error, 'cineastes');
+    return res.data || [];
+  });
 }
 
 // Repli : l'ancienne pagination, une page apres l'autre. N'est utilisee que si
@@ -420,24 +541,103 @@ function tcCourantLabel(id){
   return (lang === 'en' && row.nom_en) ? row.nom_en : row.nom_fr;
 }
 
-// ── LES ENTRÉES CLASSÉES « POUR ADULTES » ────────────────────────────────
-// Une colonne booléenne de la table « courants », posée par le back-office.
-// Elle ne retire RIEN du site : l'étiquette continue de paraître sur les
-// fiches de cinéastes et sur les profils des cinéphiles, la fiche de l'entrée
-// reste ouvrable, et les rattachements comptent comme les autres. Elle écarte
-// la seule chose que le visiteur n'a pas demandé à voir : le catalogue déplié
-// en frise sur la page des Statistiques, où l'entrée s'offre à la lecture sans
-// que rien ne l'ait appelée.
+// ── LES CONTENUS SENSIBLES ───────────────────────────────────────────────
+// Deux choses, sur ce site, ne paraissent que si le cinéphile l'a demandé :
+// les entrées du catalogue cochées « Contenu sensible » en back-office
+// (colonne `courants.adulte` — aujourd'hui la seule catégorie « CINEMA
+// PORNOGRAPHIQUE ») et le drapeau du Troisième Reich (code pays « dr », voir
+// tcFlagHtml dans flagsdata.js). Les deux sont MASQUÉS PAR DÉFAUT.
 //
-// REPLI SUR « TOUT PUBLIC ». Une colonne absente (script d'évolution de la
-// base pas encore passé) ou un catalogue venu du cache local d'une visite
-// antérieure rendent `undefined` : l'entrée paraît alors comme avant. C'est
-// le bon sens du défaut — une panne de lecture ne doit pas vider la frise —
-// et le chargement réseau qui suit rétablit la valeur réelle.
+// CE QUI EST MASQUÉ, ET CE QUI NE L'EST PAS. L'entrée sensible disparaît de
+// tout ce qui l'affiche de lui-même : étiquettes d'une fiche de cinéaste,
+// frise du catalogue, sélecteurs, décomptes, liste des cinéastes rattachés.
+// Elle n'est pas EFFACÉE pour autant — le rattachement reste en base, la fiche
+// du cinéaste s'ouvre normalement, et le back-office continue de tout voir,
+// puisque admin.js autorise les contenus sensibles dès son chargement. Le
+// drapeau, lui, n'est pas retiré mais REMPLACÉ par une pastille neutre qui
+// garde le pays en infobulle : l'information de carrière demeure, l'emblème
+// non. Les alignements de drapeaux d'une fiche à l'autre restent donc les
+// mêmes, là où un drapeau absent aurait eu l'air d'une donnée manquante.
+//
+// LE RÉGLAGE EST PERSONNEL ET VAUT PAR COMPTE : « Mon profil >
+// Confidentialité », table `contributor_preferences`, colonne
+// `contenus_sensibles`, décochée par défaut. Une table à part et non une
+// colonne de `contributors`, dont la lecture est publique : ce que quelqu'un
+// accepte de voir ne regarde que lui. Un visiteur non connecté n'a donc rien à
+// décocher, et ne voit pas ces contenus.
+//
+// LE DÉFAUT EST « MASQUÉ », Y COMPRIS EN CAS DE PANNE. Tant que le profil
+// n'est pas lu — page en cours de chargement, lecture échouée, colonne pas
+// encore créée —, l'autorisation reste à false. C'est l'inverse du repli
+// habituel de ce fichier : ailleurs, une panne de lecture ne doit rien faire
+// disparaître ; ici, elle ne doit rien faire apparaître.
+var _TC_SENSIBLE_OK = false;
+
+function tcSensibleAutoriser(valeur){ _TC_SENSIBLE_OK = (valeur === true); }
+function tcSensibleAutorise(){ return _TC_SENSIBLE_OK === true; }
+
+// Lit le réglage du cinéphile connecté et le pose. Rend une promesse qui ne
+// rejette jamais : l'appelant n'a rien à rattraper, puisque l'échec donne le
+// même résultat que l'absence de réglage — masqué.
+//
+// AUCUN IDENTIFIANT À PASSER, et ce n'est pas un oubli : la politique de
+// lecture de `contributor_preferences` ne laisse voir que sa propre ligne
+// (contributor_id = tc_current_contributor_id()). Un `select` sans filtre
+// rend donc au plus une ligne, celle de la personne connectée, et zéro pour un
+// visiteur. Le site n'a ainsi pas besoin d'attendre d'avoir lu la fiche de
+// cinéphile — qui arrive plus tard — pour savoir quoi masquer.
+//
+// LE RÉGLAGE EST LU AVANT LE PREMIER RENDU, et c'est tout l'enjeu : lu après,
+// un contenu sensible paraîtrait le temps d'un battement chez quelqu'un qui a
+// demandé à ne pas le voir. Dans l'autre sens l'erreur est bénigne — un
+// contenu autorisé qui arrive avec un peu de retard.
+function tcLirePreferenceSensible(sbClient){
+  if(!sbClient || !sbClient.from) return Promise.resolve(false);
+  return Promise.resolve(
+    sbClient.from('contributor_preferences').select('contenus_sensibles').limit(1)
+  ).then(function(res){
+    var ligne = res && !res.error && res.data && res.data[0];
+    var ok = !!(ligne && ligne.contenus_sensibles === true);
+    tcSensibleAutoriser(ok);
+    return ok;
+  }).catch(function(){ tcSensibleAutoriser(false); return false; });
+}
+
+// Les codes pays dont le drapeau ne paraît pas sans autorisation. Une table
+// plutôt qu'une comparaison écrite en dur : le jour où un second code s'y
+// ajoute, il s'ajoute ici et nulle part ailleurs.
+var TC_PAYS_SENSIBLES = { dr: true };
+function tcPaysSensible(code){
+  return !!(code && Object.prototype.hasOwnProperty.call(TC_PAYS_SENSIBLES, code));
+}
+
+// L'entrée du catalogue est-elle classée « contenu sensible » ? C'est la
+// colonne booléenne `adulte` de la table « courants », posée par le
+// back-office (Admin > Gestion des courants).
+//
+// REPLI SUR « TOUT PUBLIC ». Une colonne absente ou un catalogue venu du cache
+// local d'une visite antérieure rendent `undefined` : l'entrée paraît alors
+// comme une autre. Ce repli-là ne peut rien révéler d'une base plus ancienne —
+// la colonne est chargée avec le catalogue depuis bien avant ce réglage — et
+// il évite qu'une panne de lecture ne vide la frise.
 function tcCourantAdulte(id){
   if(!id || !_TC_COURANTS_CACHE) return false;
   var row = _TC_COURANTS_CACHE[id];
   return !!(row && row.adulte);
+}
+
+// L'INFOBULLE D'UN DRAPEAU MASQUÉ. Le pays d'abord, la raison ensuite : sans
+// elle, la pastille neutre passerait pour une image qui n'a pas chargé, et le
+// visiteur n'aurait aucun moyen de savoir que le réglage existe.
+function tcTitreDrapeauMasque(titre){
+  return String(titre || '') + ' — ' + tcTexte('flag_masque', 'contenu sensible, masqué par défaut (Mon profil > Confidentialité)');
+}
+
+// Une entrée du catalogue paraît-elle ? SEUL POINT DE DÉCISION DU SITE : la
+// frise, les sélecteurs, les décomptes et les étiquettes passent tous par lui,
+// directement ou par tcCourantIds.
+function tcCourantVisible(id){
+  return tcSensibleAutorise() || !tcCourantAdulte(id);
 }
 
 // ── LE TEXTE DE PRÉSENTATION D'UNE ENTRÉE DU CATALOGUE ──────────────────
@@ -482,9 +682,29 @@ function tcPresentationCourant(sbClient, id){
   }).catch(function(){ return ''; });
 }
 
-// Retourne les id de courants renseignés pour un cinéaste (0 à 4), sans les vides.
+// Retourne les id de courants d'un cinéaste, dans l'ordre CHRONOLOGIQUE de la
+// table de liaison, sans les vides et sans ce que le réglage « contenus
+// sensibles » masque.
+//
+// AUCUN PLAFOND : la fiche en porte autant que la base en compte. Le
+// cinquième rattachement d'une fiche sort d'ici comme les quatre premiers,
+// sans que rien n'ait à changer chez les appelants.
+//
+// DEUX FORMES ACCEPTÉES, ET C'EST CE QUI REND LA BASCULE INDOLORE :
+//   — `courants`, le tableau rangé par rang que pose tcMettreEnFormeLiens ;
+//   — à défaut, les quatre anciennes colonnes, telles que les a gardées le
+//     cache local d'une visite antérieure, ou telles que les rend le repli de
+//     bascule quand la table de liaison manque à l'appel.
+// Les vides sont écartés dans les deux cas — null, undefined ET 0, parce
+// qu'un emplacement à zéro a existé en base — et les trous tolérés : une
+// fiche dont seul le deuxième emplacement est rempli rend un rattachement, et
+// non un vide suivi d'un rattachement.
 function tcCourantIds(c){
-  return [c.courant, c.courant2, c.courant3, c.courant4].filter(function(v){ return v; });
+  if(!c) return [];
+  var ids = Array.isArray(c.courants)
+    ? c.courants
+    : [c.courant, c.courant2, c.courant3, c.courant4];
+  return ids.filter(function(v){ return !!v && tcCourantVisible(v); });
 }
 
 // ── LES TYPES D'ENTRÉE DU CATALOGUE (table "courant_types") ──────────────

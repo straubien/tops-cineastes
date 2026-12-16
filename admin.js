@@ -138,6 +138,16 @@ var _loadingSafety = setTimeout(function(){
   });
 })();
 
+// ── LE BACK-OFFICE VOIT TOUT ──────────────────────────────────────────────
+// Les contenus sensibles — la catégorie « cinéma pornographique », le drapeau
+// du Troisième Reich — sont masqués PAR DÉFAUT sur le site public, et rendus
+// visibles compte par compte (« Mon profil > Confidentialité »). Ici, jamais :
+// modérer suppose de voir ce que l'on modère, et un éditeur de rattachements qui
+// masquerait un rattachement le SUPPRIMERAIT au prochain enregistrement, en
+// réécrivant la liste sans lui. L'autorisation est donc posée une fois pour
+// toutes, avant la moindre lecture.
+tcSensibleAutoriser(true);
+
 function loadAllCineastesAdmin(offset, pageSize){
   return tcLoadAllCineastes(sb, offset, pageSize);
 }
@@ -154,7 +164,7 @@ tcWithRetryTimeout(function(){ return loadAllCineastesAdmin(0, 1000); }).then(fu
 tcWithRetryTimeout(function(){ return tcLoadCourants(sb); }).catch(function(){ return []; });
 
 // Catalogue des TYPES d'entrée (clé -> libellés + famille). Huit lignes,
-// lues au démarrage : les statistiques et les sélecteurs d'emplacement s'en
+// lues au démarrage : les statistiques et les sélecteurs de rattachement s'en
 // servent sans attendre l'ouverture de l'onglet « Gestion des courants ».
 // Un échec est sans conséquence : utils.js retombe sur les deux types d'origine.
 tcWithRetryTimeout(function(){ return tcLoadCourantTypes(sb); }).catch(function(){ return []; });
@@ -1413,9 +1423,9 @@ function buildProposalCard(p, container){
       if(p.annee_naissance) annees.push('né(e) en ' + p.annee_naissance);
       if(p.annee_deces) annees.push('décédé en ' + p.annee_deces);
     }
-    // Les deux pays de carrière, quand il y en a deux.
+    // Les pays de carrière — jusqu'à trois —, dans l'ordre chronologique.
     if(typeof tcCountryLabel === 'function'){
-      [p.pays, p.pays2].forEach(function(_code){
+      [p.pays, p.pays2, p.pays3].forEach(function(_code){
         if(!_code) return;
         var _pl = tcCountryLabel(_code);
         if(_pl) annees.push(_pl);
@@ -1442,7 +1452,7 @@ function buildProposalCard(p, container){
     infoEl.appendChild(nameEl);
 
     if(typeof tcFlagHtml === 'function'){
-      var flagHtml = [p.pays, p.pays2].map(function(_code){
+      var flagHtml = [p.pays, p.pays2, p.pays3].map(function(_code){
         return _code ? tcFlagHtml(_code, 'prop-flag', 'Pays de carrière') : '';
       }).join('');
       if(flagHtml){
@@ -1490,6 +1500,7 @@ function buildProposalCard(p, container){
       // de l'effacer en silence (voir flagsCountrySelect).
       var paysSelect = flagsCountrySelect(p.pays || '');
       var pays2Select = flagsCountrySelect(p.pays2 || '', 'flags-select-2');
+      var pays3Select = flagsCountrySelect(p.pays3 || '', 'flags-select-3');
 
       var naissanceInput = document.createElement('input');
       naissanceInput.type = 'number'; naissanceInput.className = 'autocomplete-input';
@@ -1506,7 +1517,7 @@ function buildProposalCard(p, container){
       var editRow1 = document.createElement('div'); editRow1.className = 'prop-edit-row';
       editRow1.appendChild(prenomInput); editRow1.appendChild(nomInput);
       var editRow2 = document.createElement('div'); editRow2.className = 'prop-edit-row';
-      editRow2.appendChild(paysSelect); editRow2.appendChild(pays2Select);
+      editRow2.appendChild(paysSelect); editRow2.appendChild(pays2Select); editRow2.appendChild(pays3Select);
       var editRow2b = document.createElement('div'); editRow2b.className = 'prop-edit-row';
       editRow2b.appendChild(naissanceInput); editRow2b.appendChild(decesInput);
       var editRow3 = document.createElement('div'); editRow3.className = 'prop-edit-row';
@@ -1571,11 +1582,22 @@ function buildProposalCard(p, container){
           showAdminNotice('Indiquez d\'abord le premier pays de carrière.', false);
           return null;
         }
+        // PAS DE TROU DANS LA SUITE : l'ordre des trois est chronologique, et
+        // un troisième pays sans deuxième serait en réalité le deuxième.
+        if(pays3Select.value && !pays2Select.value){
+          showAdminNotice('Indiquez d\'abord le second pays de carrière : l\'ordre des trois est chronologique.', false);
+          return null;
+        }
+        if(pays3Select.value && (pays3Select.value === paysSelect.value || pays3Select.value === pays2Select.value)){
+          showAdminNotice('Les trois pays de carrière doivent être différents.', false);
+          return null;
+        }
         var champsLus = {
           prenom: prenomInput.value.trim(),
           nom: editedNom,
           pays: paysSelect.value || null,
           pays2: pays2Select.value || null,
+          pays3: pays3Select.value || null,
           annee_naissance: naissanceInput.value ? parseInt(naissanceInput.value, 10) : null,
           annee_deces: decesInput.value ? parseInt(decesInput.value, 10) : null,
           photo_tmdb: photoInput.value.trim() || null
@@ -1644,6 +1666,27 @@ function buildProposalCard(p, container){
       badge.className = 'prop-status-badge ' + p.status;
       badge.textContent = p.status === 'approved' ? 'Approuvé' : 'Rejeté';
       actionsEl.appendChild(badge);
+
+      // ── DÉVALIDER UNE PROPOSITION DE CINÉASTE ──────────────────────────
+      // Une validation créait la fiche de l'index, envoyait la notification et
+      // ouvrait une actualité, et rien ne permettait de revenir dessus : il
+      // fallait supprimer la fiche d'un côté (onglet « Fiche cinéaste ») et
+      // laisser la proposition marquée validée de l'autre, avec sa
+      // notification. Ce bouton défait l'ensemble, et remet la proposition en
+      // attente.
+      //
+      // IL REFUSE DE DÉTRUIRE UN CLASSEMENT. Si des tops ou des soumissions
+      // validées désignent encore la fiche, la fonction SQL s'arrête et le dit :
+      // le choix d'un cinéphile ne disparaît pas parce que la modération
+      // revient sur une validation.
+      if(p.status === 'approved'){
+        var devCinBtn = document.createElement('button');
+        devCinBtn.className = 'prop-btn-devalider';
+        devCinBtn.textContent = 'Dévalider';
+        devCinBtn.title = 'Supprimer la fiche créée, retirer la notification, et remettre la proposition en attente';
+        devCinBtn.addEventListener('click', function(){ devaliderCineaste(p, devCinBtn); });
+        actionsEl.appendChild(devCinBtn);
+      }
     }
 
     footer.appendChild(byEl); footer.appendChild(actionsEl);
@@ -1662,6 +1705,106 @@ function cineasteNomFromProposal(p){
   var nom = (p.nom || '').trim();
   var prenom = (p.prenom || '').trim();
   return prenom ? (nom + ', ' + prenom) : nom;
+}
+
+// ── DÉVALIDER UNE PROPOSITION DE CINÉASTE ─────────────────────────────────
+// Deux appels, et le premier ne supprime rien : tc_admin_devalider_cineaste
+// avec p_confirmer = false compte ce qui va partir — la fiche, ses
+// commentaires, ses rattachements, les propositions de courant qui la nomment,
+// sa notification — et c'est ce compte-là qui s'écrit dans la fenêtre de
+// confirmation.
+//
+// LES FAVORIS SONT COMPTÉS, JAMAIS TOUCHÉS. Un cinéaste mis en favori par
+// quelqu'un est le choix de cette personne, pas une dépendance technique :
+// la fenêtre le signale, la fonction n'y touche pas. C'est déjà la règle de
+// tc_admin_supprimer_cineaste.
+async function devaliderCineaste(p, btn){
+  if(btn) btn.disabled = true;
+  var res;
+  try {
+    res = await tcWithRetryTimeout(function(){
+      return sb.rpc('tc_admin_devalider_cineaste', { p_proposal_id: p.id, p_confirmer: false });
+    });
+  } catch(err){
+    showAdminNotice(messageRpcAbsent(err, 'tc_admin_devalider_cineaste',
+      'A-FAIRE-DANS-SUPABASE-18-devalidation.sql'), false);
+    if(btn) btn.disabled = false;
+    return;
+  }
+  if(btn) btn.disabled = false;
+  if(res.error){
+    console.error('[admin] décompte de la dévalidation : ' + (res.error.message || ''), res.error);
+    showAdminNotice(messageRpcAbsent(res.error, 'tc_admin_devalider_cineaste',
+      'A-FAIRE-DANS-SUPABASE-18-devalidation.sql'), false);
+    return;
+  }
+
+  var r = res.data || {};
+  var nb = function(v){ return typeof v === 'number' ? v : 0; };
+
+  // Le refus est connu D'AVANCE : inutile d'ouvrir une fenêtre de confirmation
+  // pour une action que la base refusera.
+  if(nb(r.tops) || nb(r.soumissions)){
+    showAdminNotice('Impossible : ' + nb(r.tops) + ' top(s) et ' + nb(r.soumissions)
+      + ' soumission(s) validée(s) désignent encore « ' + r.cineaste + ' ». '
+      + 'La fiche ne peut pas être supprimée tant qu\'un classement la cite.', false);
+    return;
+  }
+
+  if(!r.fiche_presente){
+    showConfirmModal('La fiche de « ' + r.cineaste + ' » n\'existe déjà plus.\n\n'
+      + 'Remettre quand même la proposition en attente, et supprimer '
+      + nb(r.notifications) + ' notification(s) ?',
+      function(){ appliquerDevalidationCineaste(p, btn); });
+    return;
+  }
+
+  var recap = [
+    admLigneCompte(1, 'fiche supprimée de l\'index', 'fiches supprimées de l\'index'),
+    admLigneCompte(nb(r.rattachements), 'rattachement à un courant perdu', 'rattachements à un courant perdus'),
+    admLigneCompte(nb(r.commentaires), 'commentaire supprimé', 'commentaires supprimés'),
+    admLigneCompte(nb(r.propositions_courants), 'proposition de courant supprimée', 'propositions de courant supprimées'),
+    admLigneCompte(nb(r.notifications), 'notification supprimée', 'notifications supprimées')
+  ].join('\n');
+
+  showConfirmModal(
+    'Dévalider la proposition « ' + r.cineaste + ' » ?\n\n' + recap
+      + (nb(r.favoris) ? '\n\n' + nb(r.favoris) + ' cinéphile(s) l\'ont en favori : ces listes ne sont PAS modifiées.' : '')
+      + '\n\nLa proposition repart en attente, avec ses champs tels qu\'ils sont aujourd\'hui : '
+      + 'la revalider recréera la fiche. Cette action est irréversible.',
+    function(){ appliquerDevalidationCineaste(p, btn); }
+  );
+}
+
+async function appliquerDevalidationCineaste(p, btn){
+  if(btn) btn.disabled = true;
+  var res;
+  try {
+    res = await tcWithRetryTimeout(function(){
+      return sb.rpc('tc_admin_devalider_cineaste', { p_proposal_id: p.id, p_confirmer: true });
+    }, { retries: 0 });
+  } catch(err){ admErreur(null, err, 'dévalidation d\'un cinéaste'); if(btn) btn.disabled = false; return; }
+  if(btn) btn.disabled = false;
+  if(res.error){
+    console.error('[admin] dévalidation d\'un cinéaste : ' + (res.error.message || ''), res.error);
+    showAdminNotice(friendlyError(res.error), false);
+    return;
+  }
+
+  var r = res.data || {};
+  // La fiche quitte l'index gardé en mémoire, et le champ de recherche de
+  // l'onglet « Fiche cinéaste » avec lui : sans cela elle resterait
+  // sélectionnable, et son éditeur écrirait dans le vide.
+  if(DATA && DATA.cineastes){
+    DATA.cineastes = DATA.cineastes.filter(function(c){ return c.nom !== r.cineaste; });
+    cineastesIndex = DATA.cineastes.map(function(c){ return c && c.nom; })
+      .filter(function(n){ return typeof n === 'string'; });
+  }
+  showAdminNotice('Proposition « ' + r.cineaste + ' » dévalidée — la fiche est retirée de l\'index '
+    + 'et la proposition est de nouveau en attente.', true);
+  loadProposals();
+  refreshStatsIfActive();
+  admPrevenirLeSite();
 }
 
 // Insère le cinéaste validé dans la table "cineastes".
@@ -1695,6 +1838,7 @@ async function insertCineasteFromProposal(p){
       duo: true,
       pays: p.pays || null,
       pays2: p.pays2 || null,
+      pays3: p.pays3 || null,
       // Deux chemins, ou rien du tout : un tableau [null, null] n'apporte
       // rien de plus qu'une cellule vide.
       photo_tmdb: (ph1 || ph2) ? [ph1, ph2] : null
@@ -1708,6 +1852,7 @@ async function insertCineasteFromProposal(p){
       duo: false,
       pays: p.pays || null,
       pays2: p.pays2 || null,
+      pays3: p.pays3 || null,
       photo_tmdb: p.photo_tmdb || null
     };
   }
@@ -1928,7 +2073,7 @@ function deleteCommentAdmin(id, delBtn){
 //   • les colonnes propres à la fiche (dates, statut, pays, photo, Facebook)
 //     par un simple UPDATE, idempotent, donc rejouable sans dommage si la
 //     réponse se perd ;
-//   • les quatre emplacements de courants par la fonction SQL
+//   • les rattachements à un courant par la fonction SQL
 //     tc_admin_set_courants, la seule qui sache propager un changement aux
 //     propositions validées et aux notifications dans la même transaction.
 //     Cet éditeur-là n'a pas été réécrit : il est repris tel quel, plus bas
@@ -1966,13 +2111,13 @@ function deleteCommentAdmin(id, delBtn){
 // intérêt puisque c'est lui qui porte les cent quatre-vingts options.
 var _flagsSelectModele = null;
 
-// Combien de fiches portent chaque code pays. Les DEUX colonnes comptent : un
-// second pays de carrière est un pays de carrière. Même règle que le site
-// public (mtComptePays dans index.js).
+// Combien de fiches portent chaque code pays. Les TROIS colonnes comptent : un
+// deuxième ou un troisième pays de carrière est un pays de carrière. Même règle
+// que le site public (mtComptePays dans index.js).
 function flagsComptePays(){
   var n = {};
   ((DATA && DATA.cineastes) || []).forEach(function(c){
-    [c.pays, c.pays2].forEach(function(code){
+    [c.pays, c.pays2, c.pays3].forEach(function(code){
       if(code) n[code] = (n[code] || 0) + 1;
     });
   });
@@ -2397,12 +2542,17 @@ function renderFicheAdm(){
   bloc.appendChild(volet(0, estDuo ? 'Premier cinéaste' : null));
   if(estDuo) bloc.appendChild(volet(1, 'Second cinéaste'));
 
-  // — Les deux pays de carrière —
+  // — Les pays de carrière, jusqu'à trois, DANS L'ORDRE CHRONOLOGIQUE —
+  // Le premier est celui où la carrière a commencé, et non le plus important.
+  // Cet ordre ne se réordonne jamais pour remonter un pays jugé plus
+  // significatif : sa position ne dit rien d'autre que l'antériorité.
   var paysWrap = document.createElement('div');
   paysWrap.className = 'fiche-adm-grille';
   var paysSel = flagsCountrySelect(row.pays || '');
   var pays2Sel = flagsCountrySelect(row.pays2 || '', 'flags-select-2');
-  [['Pays de carrière', paysSel], ['Second pays de carrière', pays2Sel]].forEach(function(paire){
+  var pays3Sel = flagsCountrySelect(row.pays3 || '', 'flags-select-3');
+  [['Pays de carrière', paysSel], ['Second pays de carrière', pays2Sel],
+   ['Troisième pays de carrière', pays3Sel]].forEach(function(paire){
     var f = document.createElement('div');
     f.className = 'field-wrap';
     var lab = document.createElement('div');
@@ -2470,7 +2620,7 @@ function renderFicheAdm(){
   });
 
   saveBtn.addEventListener('click', function(){
-    ficheAdmPreparerEnregistrement(estDuo, champs, paysSel, pays2Sel, urlFb, fbid, saveBtn);
+    ficheAdmPreparerEnregistrement(estDuo, champs, paysSel, pays2Sel, pays3Sel, urlFb, fbid, saveBtn);
   });
 
   // La fiche est là, relue en base : l'encadré de suppression peut paraître.
@@ -2487,7 +2637,7 @@ function renderFicheAdm(){
 // là pour une autre raison — elle écrit noir sur blanc ce qui va changer,
 // colonne par colonne. Un back-office qui modifie une fiche en silence est un
 // back-office dans lequel on ne peut rien vérifier.
-function ficheAdmPreparerEnregistrement(estDuo, champs, paysSel, pays2Sel, urlFb, fbid, btn){
+function ficheAdmPreparerEnregistrement(estDuo, champs, paysSel, pays2Sel, pays3Sel, urlFb, fbid, btn){
   ficheAdmErreur(null);
   var row = _ficheAdmRow;
   if(!row) return;
@@ -2521,12 +2671,23 @@ function ficheAdmPreparerEnregistrement(estDuo, champs, paysSel, pays2Sel, urlFb
 
   var pays = paysSel.value || null;
   var pays2 = pays2Sel.value || null;
+  var pays3 = pays3Sel ? (pays3Sel.value || null) : null;
   if(pays2 && !pays){
     showAdminNotice('Indiquez d\'abord le premier pays de carrière.', false);
     return;
   }
   if(pays2 && pays2 === pays){
     showAdminNotice('Les deux pays de carrière doivent être différents.', false);
+    return;
+  }
+  // PAS DE TROU DANS LA SUITE : l'ordre des trois est chronologique, et un
+  // troisième pays sans deuxième serait en réalité le deuxième.
+  if(pays3 && !pays2){
+    showAdminNotice('Indiquez d\'abord le second pays de carrière : l\'ordre des trois est chronologique.', false);
+    return;
+  }
+  if(pays3 && (pays3 === pays || pays3 === pays2)){
+    showAdminNotice('Les trois pays de carrière doivent être différents.', false);
     return;
   }
 
@@ -2567,6 +2728,7 @@ function ficheAdmPreparerEnregistrement(estDuo, champs, paysSel, pays2Sel, urlFb
   }
   maj.pays = pays;
   maj.pays2 = pays2;
+  maj.pays3 = pays3;
   maj.url_facebook = lien || null;
   maj.fbid = idFb || null;
 
@@ -2773,7 +2935,7 @@ async function ficheAdmRenommer(ancien, nouveau, btn){
   if(j !== -1) cineastesIndex[j] = nouveau;
 
   // L'onglet entier désigne maintenant le nouveau nom : la fiche relue, le
-  // champ de recherche, et l'éditeur des quatre emplacements — qui est repéré
+  // champ de recherche, et l'éditeur des rattachements — qui est repéré
   // par le nom, et non par l'identifiant de la ligne.
   _ficheAdmNom = nouveau;
   _ficheAdmRow.nom = nouveau;
@@ -3006,7 +3168,7 @@ if(_ficheAdmDeleteBtn) _ficheAdmDeleteBtn.addEventListener('click', function(){
 
 // ── LE POINT D'ENTRÉE DE L'ONGLET ─────────────────────────────────────────
 // Un cinéaste choisi ouvre les DEUX blocs : les colonnes de la fiche, et les
-// quatre emplacements de courants (ce second éditeur vit plus bas dans ce
+// rattachements à un courant (ce second éditeur vit plus bas dans ce
 // fichier et n'a pas été touché).
 function ficheAdmSelectionner(nom){
   _ficheAdmDuoEdite = null;
@@ -3340,7 +3502,8 @@ function buildCourantCard(row){
   var actionsHtml = '';
   if(row.status === 'pending'){
     if(canValidateCourants){
-      actionsHtml = '<div class="submission-actions">'
+      actionsHtml = courantRangChoixHtml(row)
+        + '<div class="submission-actions">'
         + '<button class="btn-approve" data-id="' + row.id + '">Valider</button>'
         + '<button class="btn-reject" data-id="' + row.id + '">Rejeter</button>'
         + '</div>';
@@ -3355,19 +3518,46 @@ function buildCourantCard(row){
     }
   }
 
+  // ── DÉVALIDER UNE PROPOSITION DÉJÀ VALIDÉE ─────────────────────────────
+  // Jusqu'ici une validation ne se défaisait pas : le rattachement restait sur
+  // la fiche, l'actualité dans le fil, la notification dans la boîte du
+  // cinéphile. Ce bouton défait les trois d'un seul mouvement et remet la
+  // proposition dans la file — où elle pourra être revalidée, ou refusée.
+  if(row.status === 'approved' && canValidateCourants){
+    actionsHtml += '<div class="submission-actions">'
+      + '<button class="btn-devalider" data-id="' + row.id + '">Dévalider</button>'
+      + '</div>'
+      + '<div class="courant-rang-note">Retire le rattachement de la fiche, supprime l\'actualité et la '
+      + 'notification, et remet la proposition en attente. Le décompte exact est affiché avant d\'appliquer.</div>';
+  }
+
   body.innerHTML = actionsHtml;
 
   header.addEventListener('click', function(){
     body.classList.toggle('visible');
   });
 
+  if(row.status === 'approved' && canValidateCourants){
+    var devBtn = body.querySelector('.btn-devalider');
+    if(devBtn) devBtn.addEventListener('click', function(e){
+      e.stopPropagation();
+      devaliderCourant(row, devBtn);
+    });
+  }
+
   if(row.status === 'pending' && canValidateCourants){
     var apprBtn = body.querySelector('.btn-approve');
     var rejBtn = body.querySelector('.btn-reject');
+    var rangSel = body.querySelector('.courant-rang-select');
     apprBtn.addEventListener('click', function(e){
       e.stopPropagation();
-      showConfirmModal('Valider le courant « ' + row.courant + ' » pour ' + row.cineaste_nom + ' ?', function(){
-        approveCourant(row, apprBtn, rejBtn);
+      // La place est relue AU MOMENT DU CLIC, et non à la construction de la
+      // carte : l'admin a pu la corriger entre les deux, et c'est bien le but.
+      var rang = (rangSel && rangSel.value) ? parseInt(rangSel.value, 10) : null;
+      showConfirmModal('Valider le courant « ' + row.courant + ' » pour ' + row.cineaste_nom + ' ?'
+        + '\n\nPlace dans la chronologie : ' + courantRangLibelle(row.cineaste_nom, rang)
+        + '\nCet ordre suit la carrière : il ne classe pas par importance.', function(){
+        approveCourant(row, apprBtn, rejBtn, rang);
       });
     });
     rejBtn.addEventListener('click', function(e){
@@ -3383,69 +3573,57 @@ function buildCourantCard(row){
   return card;
 }
 
-// Résout le courant proposé (nom français) vers son id dans la table de
-// référence "courants", puis l'affecte à la première des 4 colonnes
-// courant/courant2/courant3/courant4 du cinéaste qui soit libre, sans doublon,
-// avant de marquer la proposition comme validée.
-async function approveCourant(row, apprBtn, rejBtn){
+// ── VALIDER UNE PROPOSITION DE COURANT ────────────────────────────────────
+// Tout tient maintenant dans UN appel : tc_admin_valider_courant résout le
+// courant proposé vers son id, pose le rattachement au rang demandé en
+// décalant les suivants, et marque la proposition comme validée — le tout dans
+// une seule transaction.
+//
+// CE QUI A DISPARU AVEC LES QUATRE COLONNES. La fonction lisait le courant,
+// puis la fiche, puis cherchait « le premier emplacement libre », puis
+// écrivait la fiche, puis marquait la proposition : cinq allers-retours, dont
+// n'importe lequel pouvait échouer en laissant le travail à moitié fait. Et le
+// message « Ce cinéaste a déjà 4 courants renseignés — supprimez-en un avant
+// de valider celui-ci » n'a plus d'objet, puisqu'il n'y a plus de plafond.
+//
+// LE RANG VIENT DE L'ADMIN, qui l'a vu prérempli avec le souhait du cinéphile
+// (colonne rang_souhaite). null vaut « à la suite ».
+async function approveCourant(row, apprBtn, rejBtn, rang){
   if(apprBtn) apprBtn.disabled = true;
   if(rejBtn) rejBtn.disabled = true;
   function reenable(){ if(apprBtn) apprBtn.disabled = false; if(rejBtn) rejBtn.disabled = false; }
 
-  var courantRes;
+  var res;
   try {
-    courantRes = await tcWithRetryTimeout(function(){
-      return sb.from('courants').select('id').ilike('nom_fr', row.courant).limit(1);
-    });
-  } catch(err){ admErreur(null, err); reenable(); return; }
-  if(courantRes.error || !courantRes.data || !courantRes.data.length){
-    showAdminNotice('Ce courant n\'existe pas dans le catalogue « Gestion des courants » — ajoutez-le d\'abord.', false);
+    // AUCUNE RELANCE : la fonction n'est pas rejouable à l'identique — une
+    // seconde exécution trouverait la proposition déjà validée et lèverait une
+    // erreur, ce qui ferait passer une validation réussie pour un échec.
+    res = await tcWithRetryTimeout(function(){
+      return sb.rpc('tc_admin_valider_courant', {
+        p_proposal_id: row.id,
+        p_rang: (rang === null || rang === undefined) ? null : rang
+      });
+    }, { retries: 0 });
+  } catch(err){
+    showAdminNotice(messageRpcAbsent(err, 'tc_admin_valider_courant',
+      'A-FAIRE-DANS-SUPABASE-16-rpc-rattachement-courants.sql'), false);
     reenable();
     return;
   }
-  var courantId = courantRes.data[0].id;
-
-  var cineasteRes;
-  try {
-    cineasteRes = await tcWithRetryTimeout(function(){
-      return sb.from('cineastes').select('nom, courant, courant2, courant3, courant4').eq('nom', row.cineaste_nom).single();
-    });
-  } catch(err){ admErreur(null, err); reenable(); return; }
-  if(cineasteRes.error || !cineasteRes.data){ showAdminNotice('Cinéaste introuvable — validation annulée.', false); reenable(); return; }
-
-  var slots = ['courant', 'courant2', 'courant3', 'courant4'];
-  var valeurs = slots.map(function(k){ return cineasteRes.data[k] || null; });
-  var dejaPresent = valeurs.indexOf(courantId) !== -1;
-
-  if(dejaPresent){
-    // Rien à modifier côté cinéaste, on passe directement à la validation de la proposition.
-  } else {
-    var slotLibre = valeurs.indexOf(null);
-    if(slotLibre === -1){
-      showAdminNotice('Ce cinéaste a déjà 4 courants renseignés — supprimez-en un avant de valider celui-ci.', false);
-      reenable();
-      return;
-    }
-    var maj = {};
-    maj[slots[slotLibre]] = courantId;
-    var updRes;
-    try {
-      updRes = await tcWithRetryTimeout(function(){
-        return sb.from('cineastes').update(maj).eq('nom', row.cineaste_nom).select('nom');
-      });
-    } catch(err){ admErreur(null, err); reenable(); return; }
-    if(updRes.error){ admErreur(null, updRes.error); reenable(); return; }
-    if(!updRes.data || !updRes.data.length){ showAdminNotice('La mise à jour du cinéaste n\'a pas abouti — vérifiez les droits de la table cineastes.', false); reenable(); return; }
+  if(res.error){
+    console.error('[admin] validation d\'un courant : ' + (res.error.message || ''), res.error);
+    showAdminNotice(messageRpcAbsent(res.error, 'tc_admin_valider_courant',
+      'A-FAIRE-DANS-SUPABASE-16-rpc-rattachement-courants.sql'), false);
+    reenable();
+    return;
   }
 
-  var res;
-  try {
-    res = await tcWithRetryTimeout(function(){
-      return sb.from('courant_proposals').update({ status: 'approved', reviewed_at: new Date().toISOString() }).eq('id', row.id).select('id');
-    });
-  } catch(err){ admErreur(null, err); reenable(); return; }
-  if(res.error){ admErreur(null, res.error); reenable(); return; }
-  if(!res.data || !res.data.length){ showAdminNotice('La validation n\'a pas abouti — vérifiez les droits de la table courant_proposals.', false); reenable(); return; }
+  var r = res.data || {};
+
+  // Le catalogue gardé en mémoire suit la base sans attendre un rechargement :
+  // l'éditeur de rattachements, les statistiques et le décompte « Les plus
+  // utilisés » se lisent dessus.
+  admRattacherEnMemoire(row.cineaste_nom, r.courant, r.rang);
 
   // Notifier le cinéphile que sa proposition de courant a été validée.
   if(row.contributor_id){
@@ -3457,9 +3635,161 @@ async function approveCourant(row, apprBtn, rejBtn){
     });
   }
 
-  showAdminNotice('Courant « ' + row.courant + ' » validé pour ' + row.cineaste_nom + '.', true);
+  showAdminNotice('Courant « ' + row.courant + ' » validé pour ' + row.cineaste_nom
+    + (r.deja_present ? ' (il y était déjà rattaché — seule la proposition a été validée).'
+                      : ' au rang ' + r.rang + '.'), true);
   loadCourantProposals();
   refreshStatsIfActive();
+  admPrevenirLeSite();
+}
+
+// ── DÉVALIDER UNE PROPOSITION DE COURANT ──────────────────────────────────
+// Deux appels, et le premier ne supprime rien : tc_admin_devalider_courant
+// appelée avec p_confirmer = false se contente de compter, et c'est ce
+// compte-là qui s'écrit dans la fenêtre de confirmation. Annoncer « la
+// notification » avant d'en supprimer une qui n'existait pas, ou taire un
+// rattachement déjà retiré ailleurs, ce serait demander d'approuver à
+// l'aveugle.
+async function devaliderCourant(row, btn){
+  if(btn) btn.disabled = true;
+  var res;
+  try {
+    // Lecture seule : rejouable sans dommage, donc les relances par défaut.
+    res = await tcWithRetryTimeout(function(){
+      return sb.rpc('tc_admin_devalider_courant', { p_proposal_id: row.id, p_confirmer: false });
+    });
+  } catch(err){
+    showAdminNotice(messageRpcAbsent(err, 'tc_admin_devalider_courant',
+      'A-FAIRE-DANS-SUPABASE-18-devalidation.sql'), false);
+    if(btn) btn.disabled = false;
+    return;
+  }
+  if(btn) btn.disabled = false;
+  if(res.error){
+    console.error('[admin] décompte de la dévalidation : ' + (res.error.message || ''), res.error);
+    showAdminNotice(messageRpcAbsent(res.error, 'tc_admin_devalider_courant',
+      'A-FAIRE-DANS-SUPABASE-18-devalidation.sql'), false);
+    return;
+  }
+
+  var r = res.data || {};
+  var nb = function(v){ return typeof v === 'number' ? v : 0; };
+  var recap = [
+    admLigneCompte(nb(r.rattachements), 'rattachement retiré de la fiche', 'rattachements retirés de la fiche'),
+    admLigneCompte(nb(r.notifications), 'notification supprimée', 'notifications supprimées')
+  ].join('\n');
+
+  showConfirmModal(
+    'Dévalider « ' + row.courant + ' » pour ' + row.cineaste_nom + ' ?\n\n' + recap
+      + '\n\nLa proposition repart en attente : elle réapparaîtra dans la file, et pourra être '
+      + 'revalidée ou refusée.'
+      + (nb(r.rattachements) === 0 ? '\nAucun rattachement à retirer : il a déjà été défait ailleurs.' : '')
+      + '\nL\'actualité du rattachement disparaît du fil, puisqu\'elle se lit sur le statut.',
+    function(){ appliquerDevalidationCourant(row, btn); }
+  );
+}
+
+async function appliquerDevalidationCourant(row, btn){
+  if(btn) btn.disabled = true;
+  var res;
+  try {
+    res = await tcWithRetryTimeout(function(){
+      return sb.rpc('tc_admin_devalider_courant', { p_proposal_id: row.id, p_confirmer: true });
+    }, { retries: 0 });
+  } catch(err){ admErreur(null, err, 'dévalidation d\'un courant'); if(btn) btn.disabled = false; return; }
+  if(btn) btn.disabled = false;
+  if(res.error){
+    console.error('[admin] dévalidation d\'un courant : ' + (res.error.message || ''), res.error);
+    showAdminNotice(friendlyError(res.error), false);
+    return;
+  }
+
+  var r = res.data || {};
+  admDetacherEnMemoire(row.cineaste_nom, r.courant);
+  showAdminNotice('« ' + row.courant + ' » dévalidé pour ' + row.cineaste_nom
+    + ' — la proposition est de nouveau en attente.', true);
+  loadCourantProposals();
+  refreshStatsIfActive();
+  admPrevenirLeSite();
+}
+
+// ── LE CATALOGUE EN MÉMOIRE, APRÈS UNE VALIDATION OU UNE DÉVALIDATION ─────
+// DATA.cineastes est relu par l'éditeur de rattachements, par les statistiques
+// et par le décompte « Les plus utilisés ». Sans ces deux fonctions, il
+// faudrait recharger les quatre mille fiches pour voir changer un seul
+// rattachement. Elles ne devinent rien : elles appliquent ce que la fonction
+// SQL vient de rapporter.
+function admRattacherEnMemoire(cineasteNom, courantNomFr, rang){
+  var c = ((DATA && DATA.cineastes) || []).find(function(x){ return x.nom === cineasteNom; });
+  var id = admCourantIdParNom(courantNomFr);
+  if(!c || !id) return;
+  var ids = tcCourantIds(c).map(Number);
+  if(ids.indexOf(Number(id)) !== -1) return;
+  var pos = (typeof rang === 'number' && rang >= 1) ? Math.min(rang - 1, ids.length) : ids.length;
+  ids.splice(pos, 0, Number(id));
+  c.courants = ids;
+}
+
+function admDetacherEnMemoire(cineasteNom, courantNomFr){
+  var c = ((DATA && DATA.cineastes) || []).find(function(x){ return x.nom === cineasteNom; });
+  var id = admCourantIdParNom(courantNomFr);
+  if(!c || !id) return;
+  c.courants = tcCourantIds(c).map(Number).filter(function(v){ return v !== Number(id); });
+}
+
+// Le nom français est la clef entre courant_proposals et le catalogue : c'est
+// la même règle que celle de la fonction SQL, insensible à la casse et aux
+// espaces de bord.
+function admCourantIdParNom(nomFr){
+  if(!nomFr) return null;
+  var cible = String(nomFr).trim().toLowerCase();
+  var row = courantCatalogueRows().find(function(r){
+    return String(r.nom_fr || '').trim().toLowerCase() === cible;
+  });
+  return row ? Number(row.id) : null;
+}
+
+// ── LA PLACE DEMANDÉE, PUIS CELLE QUE L'ADMIN RETIENT ─────────────────────
+// Le cinéphile dit où, dans la carrière, il situe le rattachement qu'il
+// propose (colonne rang_souhaite). Ce n'est qu'un souhait : la carte le montre
+// prérempli, et l'admin le corrige d'un menu avant de valider.
+//
+// LES OPTIONS SE LISENT SUR LA FICHE ELLE-MÊME, à l'instant où la carte est
+// construite : « avant X », « entre X et Y », « à la suite ». Une place ne se
+// choisit pas dans le vide.
+function courantRangChoixHtml(row){
+  var ids = admRattachementsDe(row.cineaste_nom);
+  var souhaite = (typeof row.rang_souhaite === 'number') ? row.rang_souhaite : null;
+  var opts = '';
+  for(var r = 1; r <= ids.length + 1; r++){
+    var sel = (souhaite === r || (souhaite === null && r === ids.length + 1)) ? ' selected' : '';
+    opts += '<option value="' + r + '"' + sel + '>' + escapeHtml(courantRangLibelle(row.cineaste_nom, r)) + '</option>';
+  }
+  var dit = (souhaite === null)
+    ? 'Le cinéphile n\'a pas précisé de place : à la suite.'
+    : 'Place demandée par le cinéphile : ' + courantRangLibelle(row.cineaste_nom, souhaite) + '.';
+  return '<div class="courant-rang-bloc">'
+    + '<div class="courant-rang-dit">' + escapeHtml(dit) + '</div>'
+    + '<label class="courant-rang-label">Place retenue'
+    + ' <select class="courant-rang-select contrib-select">' + opts + '</select></label>'
+    + '<div class="courant-rang-note">L\'ordre est chronologique — il suit la carrière et ne classe pas '
+    + 'par importance. Les rattachements suivants sont décalés d\'un rang.</div>'
+    + '</div>';
+}
+
+// Les rattachements d'une fiche, lus dans le catalogue en mémoire. Une fiche
+// absente (index pas encore chargé) rend une liste vide : le menu propose
+// alors la seule place possible, « en premier ».
+function admRattachementsDe(cineasteNom){
+  var c = ((DATA && DATA.cineastes) || []).find(function(x){ return x.nom === cineasteNom; });
+  return c ? tcCourantIds(c) : [];
+}
+
+function courantRangLibelle(cineasteNom, rang){
+  var ids = admRattachementsDe(cineasteNom);
+  if(!rang || rang > ids.length) return ids.length ? ('à la suite (rang ' + (ids.length + 1) + ')') : 'rang 1';
+  var apres = courantNomFr(ids[rang - 1]);
+  return 'rang ' + rang + ' — avant ' + apres;
 }
 
 async function rejectCourant(id, apprBtn, rejBtn){
@@ -3497,7 +3827,7 @@ async function rejectCourant(id, apprBtn, rejBtn){
 })();
 
 // Dernières lignes lues du catalogue : elles alimentent aussi les sélecteurs
-// d'emplacement de la section « Catégories et courants d'un cinéaste ».
+// de rattachement de la section « Catégories et courants d'un cinéaste ».
 var _courantCatalogueRows = [];
 
 
@@ -3823,7 +4153,7 @@ async function loadCourantCatalogue(){
     return;
   }
   // Le catalogue fraîchement lu sert aussi de source aux sélecteurs
-  // d'emplacement et au cache partagé des libellés (_TC_COURANTS_CACHE), pour
+  // de rattachement et au cache partagé des libellés (_TC_COURANTS_CACHE), pour
   // qu'un renommage soit immédiatement visible partout dans la page.
   _courantCatalogueRows = res.data || [];
   var cacheMap = {};
@@ -4023,22 +4353,28 @@ function renderCourantCatalogue(rows){
     descCell.appendChild(descFr.wrap);
     descCell.appendChild(descEn.wrap);
 
-    // ── LE CLASSEMENT « POUR ADULTES » ───────────────────────────────
+    // ── LE CLASSEMENT « CONTENU SENSIBLE » ───────────────────────────
     // Une case, et non un bouton : elle se règle avec le reste de la ligne et
-    // s'écrit avec « Enregistrer », comme le pays ou les années. Ce qu'elle
-    // fait est volontairement étroit — elle retire l'entrée de la frise
-    // « Catégories & Courants » des Statistiques publiques, et rien d'autre.
-    // Les étiquettes des fiches de cinéastes et des profils de cinéphiles
-    // continuent de l'afficher : classer n'est pas masquer.
+    // s'écrit avec « Enregistrer », comme le pays ou les années.
+    //
+    // CE QU'ELLE FAIT A CHANGÉ. Elle ne retirait l'entrée que de la frise des
+    // Statistiques ; elle la retire maintenant de TOUT le site public —
+    // étiquettes des fiches de cinéastes, profils de cinéphiles, frise,
+    // sélecteurs, décomptes, liste des cinéastes rattachés. Les cinéphiles qui
+    // veulent la voir cochent « Contenus sensibles » dans leur profil ; les
+    // autres, et les visiteurs non connectés, ne la voient pas. Le
+    // rattachement, lui, n'est pas défait, et ce back-office continue de tout
+    // montrer.
     var adulteWrap = document.createElement('label');
     adulteWrap.className = 'courant-row-adulte';
-    adulteWrap.title = 'Retire cette entrée de la frise « Catégories & Courants » des Statistiques publiques. '
-      + 'Les étiquettes des fiches cinéaste et des profils de cinéphiles continuent de l\'afficher.';
+    adulteWrap.title = 'Masque cette entrée sur tout le site public : étiquettes des fiches, profils, '
+      + 'frise des Statistiques, sélecteurs et décomptes. Les cinéphiles qui ont coché « Contenus sensibles » '
+      + 'dans leur profil continuent de la voir. Le rattachement lui-même n\'est pas supprimé.';
     var adulteChk = document.createElement('input');
     adulteChk.type = 'checkbox';
     adulteChk.checked = !!row.adulte;
     var adulteTxt = document.createElement('span');
-    adulteTxt.textContent = 'Adultes';
+    adulteTxt.textContent = 'Sensible';
     adulteWrap.appendChild(adulteChk);
     adulteWrap.appendChild(adulteTxt);
 
@@ -4208,16 +4544,21 @@ async function saveCourantEdits(id, edits, btn){
   return true;
 }
 
-// Suppression bloquée si le courant est encore affecté à au moins une fiche
-// cinéaste (courant/courant2/courant3/courant4) — il faut d'abord l'en retirer.
+// Suppression bloquée si le courant est encore rattaché à au moins une fiche
+// cinéaste — il faut d'abord l'en retirer.
+//
+// UNE SEULE LIGNE À COMPTER, DÉSORMAIS. Le décompte interrogeait les quatre
+// colonnes par un « ou » à quatre branches, qu'aucun index ne pouvait servir :
+// il lisait les quatre mille fiches. La table de liaison répond par son index
+// sur courant_id, et la question s'écrit comme elle se pose.
 async function deleteCourantFromCatalogue(id, nomFr, btn){
   if(btn) btn.disabled = true;
 
   var usageRes;
   try {
     usageRes = await tcWithRetryTimeout(function(){
-      return sb.from('cineastes').select('nom', { count: 'exact', head: true })
-        .or('courant.eq.' + id + ',courant2.eq.' + id + ',courant3.eq.' + id + ',courant4.eq.' + id);
+      return sb.from('cineaste_courant').select('cineaste_id', { count: 'exact', head: true })
+        .eq('courant_id', id);
     });
   } catch(err){ admErreur(null, err); if(btn) btn.disabled = false; return; }
   if(usageRes.error){ admErreur(null, usageRes.error); if(btn) btn.disabled = false; return; }
@@ -4243,9 +4584,9 @@ async function deleteCourantFromCatalogue(id, nomFr, btn){
 
 // ── RETIRER UN COURANT DE TOUTES LES FICHES À LA FOIS ─────────────────────
 // Le bouton « Supprimer » juste au-dessus refuse — à juste titre — tant que
-// l'entrée occupe un emplacement sur une seule fiche. Mais il n'existait aucun
+// l'entrée est rattachée à une seule fiche. Mais il n'existait aucun
 // moyen de les libérer autrement qu'en ouvrant les fiches une par une, et
-// vider un emplacement ne suffit pas : la proposition validée qui a produit
+// retirer un rattachement ne suffit pas : la proposition validée qui a produit
 // l'actualité « X a rattaché Y à Z » et la notification envoyée au cinéphile
 // survivent au rattachement qu'elles racontent.
 //
@@ -4337,14 +4678,13 @@ async function appliquerPurgeCourant(row, btn){
   }
 
   // Le catalogue gardé en mémoire par la page suit la base : sans cela
-  // l'onglet « Statistiques », les quatre emplacements d'une fiche ouverte et
+  // l'onglet « Statistiques », les rattachements d'une fiche ouverte et
   // le contrôle d'usage du bouton « Supprimer » continueraient de compter des
   // rattachements qui n'existent plus.
   var id = Number(row.id);
   (DATA && DATA.cineastes ? DATA.cineastes : []).forEach(function(c){
-    ['courant', 'courant2', 'courant3', 'courant4'].forEach(function(col){
-      if(Number(c[col]) === id) c[col] = null;
-    });
+    if(!Array.isArray(c.courants)) return;
+    c.courants = c.courants.filter(function(v){ return Number(v) !== id; });
   });
 
   var r = res.data || {};
@@ -4354,7 +4694,7 @@ async function appliquerPurgeCourant(row, btn){
     + 'L\'entrée reste au catalogue.', true);
 
   // Une fiche ouverte dans l'onglet « Fiche cinéaste » affichait peut-être
-  // l'entrée que l'on vient de détacher : ses quatre emplacements sont
+  // l'entrée que l'on vient de détacher : ses rattachements sont
   // relus depuis le catalogue remis à jour juste au-dessus.
   if(_courantFicheSelected) renderCourantFicheResult(_courantFicheSelected);
   refreshStatsIfActive();
@@ -4423,23 +4763,35 @@ var _courantGestionBtnAdd = document.getElementById('courant-gestion-btn-add');
 if(_courantGestionBtnAdd) _courantGestionBtnAdd.addEventListener('click', addCourantToCatalogue);
 
 // ── Catégories et courants d'une fiche cinéaste ───────────────────────────
-// Quatre emplacements (colonnes courant / courant2 / courant3 / courant4).
-// L'admin peut y changer le courant affecté, le vider, ou échanger deux
-// emplacements pour modifier la « place » d'un courant sans toucher à son
-// contenu. Tout est appliqué en une fois par la fonction SQL
-// tc_admin_set_courants, qui écrit la fiche ET propage le changement à
-// courant_proposals et notifications dans la même transaction
-// (voir tc-courants-cascade.sql, puis tc-courant4.sql).
+// Une ligne par rattachement, AUTANT QU'IL EN FAUT. Les quatre emplacements
+// fixes (colonnes courant / courant2 / courant3 / courant4) ont laissé la
+// place à la table de liaison « cineaste_courant », où chaque rattachement est
+// une ligne portant son rang. Il n'y a donc plus de plafond : un cinquième
+// rattachement s'ajoute comme le deuxième, sans toucher au schéma.
 //
-// CET ÉDITEUR S'AFFICHE MAINTENANT DANS L'ONGLET « FICHE CINÉASTE », avec les
-// autres colonnes de la même ligne, et non plus en tête de « Gestion des
-// courants », qui ne s'occupe plus que du catalogue. Son code n'a pas changé
-// pour autant : seul le champ qui le déclenche a déménagé, et c'est
-// ficheAdmSelectionner() qui l'appelle.
+// L'ADMIN PEUT y changer le courant d'un rang, retirer un rang, en ajouter un,
+// ou échanger deux rangs pour déplacer un courant dans la chronologie sans
+// toucher à son contenu. Tout est appliqué en une fois par la fonction SQL
+// tc_admin_set_courants, qui écrit les rattachements ET propage le changement
+// à courant_proposals et notifications dans la même transaction
+// (voir _sql/A-FAIRE-DANS-SUPABASE-16-rpc-rattachement-courants.sql).
+//
+// LE RANG EST CHRONOLOGIQUE, JAMAIS HIÉRARCHIQUE. Le rang 1 est le premier
+// courant auquel le cinéaste a appartenu, pas son courant principal ; les
+// flèches servent à corriger une chronologie, pas à « remonter » un courant
+// jugé plus significatif (cf. CLAUDE.md). L'intitulé au-dessus de la liste le
+// rappelle à chaque ouverture de fiche : c'est le genre de règle qu'on
+// n'applique que si on la relit.
+//
+// CET ÉDITEUR S'AFFICHE DANS L'ONGLET « FICHE CINÉASTE », avec les autres
+// colonnes de la même ligne, et non en tête de « Gestion des courants », qui
+// ne s'occupe que du catalogue. C'est ficheAdmSelectionner() qui l'appelle.
 var _courantFicheSearchInitDone = false;
 var _courantFicheSelected = null;
-// État d'édition local des quatre emplacements (id de courant, ou null si vide).
-var _courantFicheSlots = [null, null, null, null];
+// État d'édition local : les id de courant dans l'ordre des rangs. Une entrée
+// à null est une ligne ouverte mais pas encore remplie ; elle est écartée à
+// l'enregistrement.
+var _courantFicheSlots = [];
 
 function initCourantFicheSearch(){
   if(_courantFicheSearchInitDone) return;
@@ -4450,7 +4802,7 @@ function initCourantFicheSearch(){
     dropdownId: 'courant-fiche-cineaste-dropdown',
     getItems: function(){ return cineastesIndex; },
     // Un nom choisi ouvre les DEUX blocs de l'onglet : les colonnes de la
-    // fiche, et les quatre emplacements de courants ci-dessous.
+    // fiche, et ses rattachements à un courant ci-dessous.
     onSelect: function(nom){ _courantFicheSelected = nom; ficheAdmSelectionner(nom); }
   });
   document.getElementById('courant-fiche-cineaste-input').addEventListener('input', function(){
@@ -4496,20 +4848,21 @@ function courantNomFr(id){
 // la liste suit le catalogue quand il bouge.
 var COURANT_SLOT_FREQUENTS_MAX = 12;
 
-// Combien de fiches cinéaste portent chaque entrée du catalogue. Les QUATRE
-// colonnes comptent : un courant 4 est un rattachement comme un autre, et
-// c'est déjà ainsi que l'onglet « Cinéastes rattachés » les compte.
+// Combien de fiches cinéaste portent chaque entrée du catalogue. TOUS les
+// rattachements comptent, quel que soit leur rang : le cinquième est un
+// rattachement comme le premier, et c'est déjà ainsi que l'onglet « Cinéastes
+// rattachés » les compte.
 function compteCourantsParFiche(){
   var n = {};
   ((DATA && DATA.cineastes) || []).forEach(function(c){
-    [c.courant, c.courant2, c.courant3, c.courant4].forEach(function(id){
+    tcCourantIds(c).forEach(function(id){
       if(id) n[Number(id)] = (n[Number(id)] || 0) + 1;
     });
   });
   return n;
 }
 
-// Options d'un sélecteur d'emplacement : tout le catalogue, catégories et
+// Options d'un sélecteur de rang : tout le catalogue, catégories et
 // courants séparés, libellés en français (la référence stockée en base),
 // précédés des plus utilisés et, au-dessus d'eux, du dernier choix fait dans
 // ce navigateur.
@@ -4525,7 +4878,7 @@ function courantSlotOptionsHtml(selectedId){
   // groupes de famille le font : une entrée figurant dans les deux porterait
   // sinon deux fois l'attribut, et c'est la dernière option marquée que le
   // navigateur retient — le sélecteur afficherait le bon nom, mais pris dans
-  // l'autre groupe. L'emplacement coché reste donc celui de son groupe
+  // l'autre groupe. Le rang coché reste donc celui de son groupe
   // alphabétique, où on le cherche des yeux.
   var optFrequent = function(r){
     return '<option value="' + r.id + '">' + escapeHtml(r.nom_fr) + '</option>';
@@ -4540,7 +4893,7 @@ function courantSlotOptionsHtml(selectedId){
       return String(a.nom_fr || '').localeCompare(String(b.nom_fr || ''), 'fr');
     })
     .slice(0, COURANT_SLOT_FREQUENTS_MAX);
-  // Les trois derniers emplacements renseignés dans ce navigateur, au-dessus
+  // Les trois derniers rattachements renseignés dans ce navigateur, au-dessus
   // même des plus utilisés et du plus récent au plus ancien. Même règle que
   // pour « Les plus utilisés » : jamais de « selected », pour que la coche
   // reste dans le groupe de famille.
@@ -4555,7 +4908,7 @@ function courantSlotOptionsHtml(selectedId){
   // courants, comme ils s'afficheront sur la fiche publique.
   var courants = rows.filter(function(r){ return tcCourantTypeFamille(r.type) !== 'categorie'; });
   var categories = rows.filter(function(r){ return tcCourantTypeFamille(r.type) === 'categorie'; });
-  return '<option value=""' + (selectedId ? '' : ' selected') + '>— emplacement vide —</option>'
+  return '<option value=""' + (selectedId ? '' : ' selected') + '>— choisir un courant —</option>'
     + (derniers.length ? '<optgroup label="' + (derniers.length > 1 ? 'Derniers sélectionnés' : 'Dernier sélectionné') + '">'
         + derniers.map(optFrequent).join('') + '</optgroup>' : '')
     + (frequents.length ? '<optgroup label="Les plus utilisés">' + frequents.map(optFrequent).join('') + '</optgroup>' : '')
@@ -4565,22 +4918,40 @@ function courantSlotOptionsHtml(selectedId){
 
 // Repart de l'état enregistré en base : sert à l'ouverture d'une fiche comme au
 // bouton « Annuler les modifications ».
+//
+// tcCourantIds rend les rattachements DANS L'ORDRE DES RANGS, et le
+// back-office les voit tous — y compris ceux qu'un réglage « contenus
+// sensibles » masque sur le site public (cf. tcSensibleAutoriser en tête de
+// fichier).
 function renderCourantFicheResult(nom){
   var resEl = document.getElementById('courant-fiche-result');
   if(!resEl) return;
   var c = (DATA.cineastes || []).find(function(x){ return x.nom === nom; });
   if(!c){ resEl.innerHTML = ''; return; }
-  _courantFicheSlots = [courantSlotId(c.courant), courantSlotId(c.courant2), courantSlotId(c.courant3), courantSlotId(c.courant4)];
+  _courantFicheSlots = tcCourantIds(c).map(courantSlotId);
   renderCourantFicheSlots(c);
 }
 
-// Rendu des quatre emplacements depuis l'état local, rejoué après chaque
-// échange de position pour que l'ordre affiché soit toujours celui qui sera
-// enregistré.
+// Rendu des rangs depuis l'état local, rejoué après chaque échange, chaque
+// retrait et chaque ajout, pour que l'ordre affiché soit toujours celui qui
+// sera enregistré.
 function renderCourantFicheSlots(c){
   var resEl = document.getElementById('courant-fiche-result');
   if(!resEl) return;
   resEl.innerHTML = '';
+
+  var note = document.createElement('div');
+  note.className = 'courant-slot-note';
+  note.textContent = 'Ordre chronologique : le rang 1 est le premier courant de la carrière, '
+    + 'et non le plus important. Les flèches corrigent une chronologie, elles ne classent pas.';
+  resEl.appendChild(note);
+
+  if(!_courantFicheSlots.length){
+    var vide = document.createElement('div');
+    vide.className = 'courant-slot-vide';
+    vide.textContent = 'Aucun rattachement pour cette fiche.';
+    resEl.appendChild(vide);
+  }
 
   _courantFicheSlots.forEach(function(id, i){
     var rowEl = document.createElement('div');
@@ -4588,7 +4959,7 @@ function renderCourantFicheSlots(c){
 
     var label = document.createElement('div');
     label.className = 'courant-slot-label';
-    label.textContent = 'Emplacement ' + (i + 1);
+    label.textContent = 'Rang ' + (i + 1);
 
     var sel = document.createElement('select');
     sel.className = 'contrib-select';
@@ -4596,11 +4967,10 @@ function renderCourantFicheSlots(c){
     sel.addEventListener('change', function(){
       _courantFicheSlots[i] = sel.value ? Number(sel.value) : null;
       // Retenu pour le prochain menu ouvert, ici comme sur le site public :
-      // la saisie se fait par séries, et l'emplacement 2 veut presque
-      // toujours ce qu'on vient de poser dans l'emplacement 1. Le groupe
-      // n'apparaîtra qu'au rendu suivant, et c'est voulu : déplacer une
-      // option sous le curseur au moment où l'on vient de cliquer ferait
-      // sauter la liste.
+      // la saisie se fait par séries, et le rang 2 veut presque toujours ce
+      // qu'on vient de poser au rang 1. Le groupe n'apparaîtra qu'au rendu
+      // suivant, et c'est voulu : déplacer une option sous le curseur au
+      // moment où l'on vient de cliquer ferait sauter la liste.
       tcMemoriserChoix('courant', sel.value);
     });
 
@@ -4609,17 +4979,27 @@ function renderCourantFicheSlots(c){
     var upBtn = document.createElement('button');
     upBtn.type = 'button';
     upBtn.textContent = '↑';
-    upBtn.title = 'Échanger avec l\'emplacement précédent';
+    upBtn.title = 'Échanger avec le rang précédent';
     upBtn.disabled = i === 0;
     upBtn.addEventListener('click', function(){ swapCourantFicheSlots(c, i, i - 1); });
     var downBtn = document.createElement('button');
     downBtn.type = 'button';
     downBtn.textContent = '↓';
-    downBtn.title = 'Échanger avec l\'emplacement suivant';
+    downBtn.title = 'Échanger avec le rang suivant';
     downBtn.disabled = i === _courantFicheSlots.length - 1;
     downBtn.addEventListener('click', function(){ swapCourantFicheSlots(c, i, i + 1); });
+    // RETIRER LA LIGNE, et non la vider : vider laissait un rang en moins et
+    // une ligne en plus, qu'il fallait ensuite se rappeler de ne pas remplir.
+    // Rien n'est écrit en base avant « Enregistrer ».
+    var delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'courant-slot-del';
+    delBtn.textContent = '✕';
+    delBtn.title = 'Retirer ce rattachement';
+    delBtn.addEventListener('click', function(){ retirerCourantFicheSlot(c, i); });
     move.appendChild(upBtn);
     move.appendChild(downBtn);
+    move.appendChild(delBtn);
 
     rowEl.appendChild(label);
     rowEl.appendChild(sel);
@@ -4629,21 +5009,27 @@ function renderCourantFicheSlots(c){
 
   var actions = document.createElement('div');
   actions.className = 'courant-slot-actions';
+  var addBtn = document.createElement('button');
+  addBtn.className = 'btn-secondary courant-slot-add';
+  addBtn.type = 'button';
+  addBtn.textContent = '+ Ajouter un rattachement';
+  addBtn.addEventListener('click', function(){ ajouterCourantFicheSlot(c); });
   var saveBtn = document.createElement('button');
   saveBtn.className = 'btn-primary';
-  saveBtn.textContent = 'Enregistrer les emplacements';
+  saveBtn.textContent = 'Enregistrer les rattachements';
   saveBtn.addEventListener('click', function(){ saveCourantFicheSlots(c, saveBtn); });
   var resetBtn = document.createElement('button');
   resetBtn.className = 'btn-reject';
   resetBtn.textContent = 'Annuler les modifications';
   resetBtn.addEventListener('click', function(){ renderCourantFicheResult(c.nom); });
+  actions.appendChild(addBtn);
   actions.appendChild(saveBtn);
   actions.appendChild(resetBtn);
   resEl.appendChild(actions);
 }
 
-// Échange deux emplacements : seule façon de changer la place d'un courant
-// sans toucher au courant lui-même.
+// Échange deux rangs : seule façon de changer la place d'un courant sans
+// toucher au courant lui-même.
 function swapCourantFicheSlots(c, i, j){
   var tmp = _courantFicheSlots[i];
   _courantFicheSlots[i] = _courantFicheSlots[j];
@@ -4651,32 +5037,51 @@ function swapCourantFicheSlots(c, i, j){
   renderCourantFicheSlots(c);
 }
 
+function retirerCourantFicheSlot(c, i){
+  _courantFicheSlots.splice(i, 1);
+  renderCourantFicheSlots(c);
+}
+
+// Une ligne de plus, vide, à la suite. Le rang s'affiche aussitôt : on voit où
+// le rattachement va tomber avant même de l'avoir choisi.
+function ajouterCourantFicheSlot(c){
+  _courantFicheSlots.push(null);
+  renderCourantFicheSlots(c);
+}
+
 // Contrôles côté navigateur (doublon, absence de changement) puis confirmation
 // détaillant ce qui va être écrit. La fonction SQL revérifie de son côté : elle
 // est le seul garde-fou qui compte, ceci n'évite qu'un aller-retour inutile.
 function saveCourantFicheSlots(c, btn){
-  var slots = _courantFicheSlots.slice();
-  var remplis = slots.filter(function(v){ return v; });
-  var doublon = remplis.some(function(v, idx){ return remplis.indexOf(v) !== idx; });
+  // Les lignes ouvertes et jamais remplies ne comptent pas : elles ne sont ni
+  // un rattachement, ni un retrait.
+  var slots = _courantFicheSlots.filter(function(v){ return !!v; });
+  var doublon = slots.some(function(v, idx){ return slots.indexOf(v) !== idx; });
   if(doublon){
-    showAdminNotice('Un même courant ne peut pas occuper deux emplacements.', false);
+    showAdminNotice('Un même courant ne peut pas occuper deux rangs.', false);
     return;
   }
 
-  var avant = [courantSlotId(c.courant), courantSlotId(c.courant2), courantSlotId(c.courant3), courantSlotId(c.courant4)];
-  var inchange = slots.every(function(v, idx){ return v === avant[idx]; });
+  var avant = tcCourantIds(c).map(courantSlotId);
+  var inchange = slots.length === avant.length && slots.every(function(v, idx){ return v === avant[idx]; });
   if(inchange){
     showAdminNotice('Aucun changement à enregistrer.', false);
     return;
   }
 
+  // Le récapitulatif met les deux listes côte à côte, rang par rang : c'est la
+  // seule façon de voir d'un coup d'œil un DÉPLACEMENT, qui n'est ni un ajout
+  // ni un retrait et que la cascade traite à part.
   var ligne = function(v){ return v ? courantNomFr(v) : '(vide)'; };
-  var recap = slots.map(function(v, idx){
-    return (idx + 1) + '. ' + ligne(avant[idx]) + (v === avant[idx] ? '' : ' → ' + ligne(v));
-  }).join('\n');
+  var hauteur = Math.max(slots.length, avant.length);
+  var recap = [];
+  for(var i = 0; i < hauteur; i++){
+    var a = avant[i] || null, b = slots[i] || null;
+    recap.push((i + 1) + '. ' + ligne(a) + (b === a ? '' : ' → ' + ligne(b)));
+  }
 
   showConfirmModal(
-    'Enregistrer les emplacements de ' + c.nom + ' ?\n\n' + recap
+    'Enregistrer les rattachements de ' + c.nom + ' ?\n\n' + recap.join('\n')
       + '\n\nLes propositions validées et les notifications liées seront mises à jour en conséquence.'
       + ' Chaque courant ajouté sans proposition préalable recevra son actualité.',
     function(){ applyCourantFicheSlots(c, slots, btn); }
@@ -4684,37 +5089,36 @@ function saveCourantFicheSlots(c, btn){
 }
 
 // Écriture effective : un seul appel RPC, donc une seule transaction côté base
-// pour la fiche et pour la cascade.
+// pour les rattachements et pour la cascade.
 async function applyCourantFicheSlots(c, slots, btn){
   if(btn) btn.disabled = true;
   var res;
   try {
     res = await tcWithRetryTimeout(function(){
+      // UN TABLEAU, ET PLUS QUATRE PARAMÈTRES : l'ordre du tableau devient
+      // l'ordre des rangs, et sa longueur n'est plus plafonnée.
       return sb.rpc('tc_admin_set_courants', {
         p_cineaste_nom: c.nom,
-        p_courant: slots[0],
-        p_courant2: slots[1],
-        p_courant3: slots[2],
-        p_courant4: slots[3]
+        p_courant_ids: slots
       });
     }, { retries: 0 });
   } catch(err){ admErreur(null, err); if(btn) btn.disabled = false; return; }
   if(btn) btn.disabled = false;
   if(res.error){
     var brut = res.error.message || '';
-    console.error('[admin] emplacements de courants : ' + brut, res.error);
+    console.error('[admin] rattachements de courants : ' + brut, res.error);
     // Ce cas-la merite son message exact : il vous dit quoi faire.
     var msg = (/tc_admin_set_courants/.test(brut) || /schema cache/i.test(brut))
-      ? 'La fonction SQL « tc_admin_set_courants » est introuvable — exécutez d\'abord tc-courants-cascade.sql dans l\'éditeur SQL Supabase.'
+      ? 'La fonction SQL « tc_admin_set_courants » n\'accepte pas encore une liste de rattachements — exécutez d\'abord _sql/A-FAIRE-DANS-SUPABASE-16-rpc-rattachement-courants.sql dans l\'éditeur SQL Supabase.'
       : friendlyError(res.error);
     showAdminNotice(msg, false);
     return;
   }
 
-  c.courant = slots[0];
-  c.courant2 = slots[1];
-  c.courant3 = slots[2];
-  c.courant4 = slots[3];
+  // Le catalogue gardé en mémoire suit la base : c'est lui que relisent
+  // l'onglet « Statistiques », le décompte « Les plus utilisés » et le contrôle
+  // d'usage du bouton « Supprimer ».
+  c.courants = slots.slice();
 
   // Compte rendu de la cascade renvoyé par la fonction SQL, affiché tel quel :
   // une cascade silencieuse serait impossible à vérifier depuis le back-office.
@@ -4732,7 +5136,7 @@ async function applyCourantFicheSlots(c, slots, btn){
   if(nb(rapport.propositions_creees)){
     detail.push(nb(rapport.propositions_creees) + ' actualité(s) de rattachement créée(s)');
   }
-  showAdminNotice('Emplacements de « ' + c.nom + ' » enregistrés'
+  showAdminNotice('Rattachements de « ' + c.nom + ' » enregistrés'
     + (detail.length ? ' — ' + detail.join(', ') + '.' : '.'), true);
   renderCourantFicheResult(c.nom);
   refreshStatsIfActive();
@@ -5653,15 +6057,15 @@ async function renderStats(reinitialiser){
     typeCleById[row.id] = row.type || 'courant';
   });
 
-  // Une fiche pouvant porter jusqu'à quatre entrées, on distingue les cinéastes
-  // DISTINCTS rattachés (total mis en avant, plus sa ventilation par famille)
-  // du nombre d'affectations, c'est-à-dire de cases
-  // courant/courant2/courant3/courant4 effectivement remplies.
+  // Une fiche pouvant porter autant d'entrées que la base en compte, on
+  // distingue les cinéastes DISTINCTS rattachés (total mis en avant, plus sa
+  // ventilation par famille) du nombre d'affectations, c'est-à-dire de
+  // rattachements effectivement posés.
   var countById = {};
   var totals = { fiches: 0, fichesCourant: 0, fichesCategorie: 0, affectations: 0 };
   cineastes.forEach(function(c){
     var vu = { courant: false, categorie: false };
-    [c.courant, c.courant2, c.courant3, c.courant4].forEach(function(id){
+    tcCourantIds(c).forEach(function(id){
       if(!id) return;
       countById[id] = (countById[id] || 0) + 1;
       var type = typeById[id];

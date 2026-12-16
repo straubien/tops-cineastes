@@ -168,16 +168,46 @@ body {
   color: var(--noir);
   background: var(--bg-subtle);
 }
-.tab.active::after {
+/* MÊME CORRECTION QUE SUR LE SITE PUBLIC : le trait rouge n'existait que sous
+   l'onglet actif, donc il sautait d'un onglet à l'autre. Il est maintenant
+   posé sous tous, à l'échelle zéro, et s'étire depuis le centre. Avec une
+   vingtaine d'onglets dans ce back-office, c'est aussi ce qui dit d'où l'on
+   vient. La variable vient de style.css, chargé avant celui-ci. */
+.tab::after {
   content: '';
   position: absolute;
   bottom: -3px;
   left: 0; right: 0;
   height: 3px;
   background: var(--rouge);
+  transform: scaleX(0);
+  transition: transform var(--t-etat) var(--e-sortie);
 }
+.tab.active::after {
+  transform: scaleX(1);
+}
+.tab {
+  transition: color var(--t-micro) var(--e-doux),
+              background-color var(--t-micro) var(--e-doux);
+}
+/* ── L'ARRIVÉE D'UN PANNEAU ────────────────────────────────────────────
+   Un onglet du back-office change tout le contenu de la page d'un coup : le
+   panneau précédent disparaît, le suivant s'affiche, sans rien entre les
+   deux. Un fondu court — et quatre pixels, pas davantage : ces panneaux
+   portent des tableaux de plusieurs centaines de lignes, et un déplacement
+   plus ample les ferait flotter.
+
+   Une ANIMATION, parce qu'on passe de display:none à display:block, et SANS
+   sortie : le panneau quitté n'est plus là quand le suivant arrive. */
 .tab-panel { display: none; }
-.tab-panel.visible { display: block; }
+.tab-panel.visible {
+  display: block;
+  animation: adm-panneau-in var(--t-etat) var(--e-sortie);
+}
+@keyframes adm-panneau-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to   { opacity: 1; transform: none; }
+}
 
 /* ── SECTION TITLES ── */
 .section-title {
@@ -706,13 +736,19 @@ body {
   .courant-row.expanded.desc-ouverte > .courant-row-desc { display: grid; grid-template-columns: 1fr; }
 }
 
-/* ── EMPLACEMENTS D'UNE FICHE CINÉASTE (courant → courant4) ─────────────
-   Une ligne par emplacement : son rang, le courant qui l'occupe, et les
-   flèches qui l'échangent avec l'emplacement voisin. L'ordre des lignes est
-   l'ordre réel des colonnes en base, donc celui affiché sur la fiche. */
+/* ── RATTACHEMENTS D'UNE FICHE CINÉASTE ─────────────────────────────────
+   Une ligne par rattachement : son rang, le courant qui l'occupe, et les
+   trois boutons qui l'échangent avec son voisin ou le retirent. Il n'y a plus
+   quatre emplacements fixes mais autant de lignes que de rattachements, donc
+   plus de « — emplacement vide — » : une ligne existe parce qu'un courant
+   l'occupe, et le bouton d'ajout en crée une de plus.
+   L'ordre des lignes est l'ordre des rangs en base, donc celui de la fiche. */
 .courant-slot-row {
   display: grid;
-  grid-template-columns: 116px 1fr 82px;
+  /* 114px = trois boutons de 34 px et leurs deux écarts de 6 px. La colonne
+     est fixe pour que les trois boutons restent alignés d'une ligne à
+     l'autre, quelle que soit la longueur du nom du courant. */
+  grid-template-columns: 116px 1fr 114px;
   gap: 10px;
   align-items: center;
   background: var(--bg-card);
@@ -745,10 +781,44 @@ body {
   font-size: 15px;
 }
 .courant-slot-move button:disabled { opacity: 0.3; cursor: default; }
-.courant-slot-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+/* LE ✕ N'EST PAS UNE FLÈCHE : il est dans le même groupe, à la même taille,
+   mais il retire une ligne là où les flèches la déplacent. D'où le trait
+   rouge au survol seulement — un aplat permanent en ferait l'action
+   principale de la ligne, qui est de choisir un courant. */
+.courant-slot-del { color: var(--rouge); }
+.courant-slot-del:hover { border-color: var(--rouge); background: var(--rouge); color: #fff; }
+.courant-slot-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; align-items: stretch; }
+/* TROIS BOUTONS, TROIS ORIGINES : « + Ajouter » et « Enregistrer » viennent du
+   site public (.btn-secondary, .btn-primary, gabarit de 14 px de haut),
+   « Annuler » du back-office (.btn-reject, 9 px). Côte à côte, les trois
+   avaient trois tailles et le dernier passait à la ligne. On les ramène ici au
+   gabarit du back-office — là où ils sont — sans toucher aux classes
+   partagées, qui servent ailleurs. */
+.courant-slot-actions > button {
+  font-size: 14px;
+  padding: 9px 20px;
+  letter-spacing: 0.1em;
+  border-radius: 0;
+}
+.courant-slot-actions > .btn-primary { box-shadow: none; }
+.courant-slot-actions > .btn-primary:hover { box-shadow: none; transform: none; background: var(--rouge); }
+.courant-slot-actions > .btn-secondary { border-width: 1px; }
+.courant-slot-actions > .btn-secondary:hover { transform: none; }
 .courant-slot-hint { font-size: 13px; color: var(--brun-pale); margin: 0 0 12px; }
+/* La note sur l'ordre chronologique. Elle est posée AVANT les lignes et non en
+   légende, parce qu'elle prévient une erreur — remonter un courant jugé plus
+   important — et qu'une légende se lit après coup. */
+.courant-slot-note {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--brun-pale);
+  border-left: 2px solid var(--border);
+  padding: 2px 0 2px 12px;
+  margin: 0 0 14px;
+}
+.courant-slot-vide { font-size: 16px; font-style: italic; color: var(--brun-pale); padding: 6px 0 2px; }
 @media (max-width: 900px) {
-  .courant-slot-row { grid-template-columns: 1fr 82px; }
+  .courant-slot-row { grid-template-columns: 1fr 114px; }
   .courant-slot-label { grid-column: 1 / -1; }
 }
 
@@ -1750,7 +1820,14 @@ body {
   padding: 0 20px 16px;
   border-top: 1px solid var(--border-dim);
 }
-.submission-body.visible { display: block; }
+/* Le corps d'une carte se déplie au clic sur son en-tête. Sans animation, la
+   page entière se réorganisait d'un coup sous le curseur et il fallait
+   retrouver des yeux ce qui venait de s'ouvrir. Le fondu ne retient
+   personne — 0.22s — mais il désigne ce qui a bougé. */
+.submission-body.visible {
+  display: block;
+  animation: adm-panneau-in var(--t-etat) var(--e-sortie);
+}
 .submission-films {
   list-style: none;
   padding: 0;
@@ -1895,6 +1972,29 @@ body {
 }
 .prop-btn-save:hover:not(:disabled) { border-color: var(--brun); color: var(--brun); }
 .prop-btn-save:disabled { opacity: 0.55; cursor: default; }
+/* « Dévalider » : il défait une validation, donc il se tient à côté de la
+   pastille « Approuvé » et non à la place d'un bouton d'action. Discret au
+   repos — un cadre, pas d'aplat — et rouge au survol, parce qu'il supprime
+   une fiche de l'index. Même raisonnement que .courant-slot-del. */
+.prop-btn-devalider, .btn-devalider {
+  font-family: var(--font);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 4px 13px;
+  border: 1px solid var(--border);
+  background: none;
+  color: var(--brun-pale);
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+.prop-btn-devalider:hover:not(:disabled), .btn-devalider:hover:not(:disabled) {
+  border-color: var(--rouge);
+  background: var(--rouge);
+  color: #fff;
+}
+.prop-btn-devalider:disabled, .btn-devalider:disabled { opacity: 0.55; cursor: default; }
 .prop-status-badge { font-family: system-ui, sans-serif; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; padding: 3px 10px; }
 .prop-status-badge.approved { background: #d4edda; color: #1a6b3a; }
 .prop-status-badge.rejected { background: #f8d7da; color: #721c24; }
@@ -1978,7 +2078,10 @@ body {
   display: none;
   margin-top: 10px;
 }
-.edit-zone.visible { display: block; }
+.edit-zone.visible {
+  display: block;
+  animation: adm-panneau-in var(--t-etat) var(--e-sortie);
+}
 .edit-textarea {
   font-family: var(--font);
   font-size: 16px;
@@ -2213,3 +2316,29 @@ body {
 @media (max-width: 760px) {
   .mur-liste { grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); }
 }
+
+/* ── PLACE D'UN COURANT PROPOSÉ (carte d'une proposition en attente) ─────
+   La validation d'un courant ne se contente plus de l'ajouter au bout : elle
+   demande à quel RANG le poser, puisque l'ordre est chronologique et qu'un
+   cinéaste peut très bien avoir proposé son premier courant en dernier.
+   Le bloc reprend l'habillage d'un champ de formulaire du back-office, pas
+   celui d'un bouton : c'est une saisie, pas une action. */
+.courant-rang-bloc {
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  padding: 12px 14px;
+  margin: 12px 0 0;
+}
+.courant-rang-dit { font-size: 16px; margin-bottom: 8px; }
+.courant-rang-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--brun-pale);
+}
+.courant-rang-label .contrib-select { font-size: 15px; padding: 6px 10px; }
+.courant-rang-note { font-size: 13px; line-height: 1.5; color: var(--brun-pale); margin-top: 8px; }

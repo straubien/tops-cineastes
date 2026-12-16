@@ -53,6 +53,12 @@ var TC_TRANSLATIONS = {
     sp_presence_titre: "Présence en ligne",
     sp_presence_label: "Afficher ma présence sur la page d'accueil",
     sp_presence_note: "Décochez si vous préférez n'apparaître nulle part : ni « en ligne », ni « vu récemment », ni pastille verte. Ce choix ne change rien à vos tops, qui restent publics.",
+    // CONTENUS SENSIBLES. Le libellé dit ce que la case FAIT (afficher), et
+    // non ce qu'elle masque : décochée par défaut, elle n'a rien masqué — ces
+    // contenus ne sont simplement pas montrés sans demande explicite.
+    sp_sensible_titre: "Contenus sensibles",
+    sp_sensible_label: "Afficher les contenus sensibles",
+    sp_sensible_note: "Deux choses restent masquées tant que cette case est décochée : la catégorie « Cinéma pornographique », qui disparaît des fiches, des filtres et des classements, et le drapeau du Troisième Reich, remplacé par une pastille neutre qui garde le pays en infobulle. Rien n'est supprimé pour autant : les fiches concernées s'ouvrent normalement.",
     sp_presence_ok: "✓ Choix enregistré",
     sp_presence_indispo: "Réglage indisponible pour le moment.",
     sp_presence_err: "Le choix n'a pas pu être enregistré : ",
@@ -186,7 +192,15 @@ var TC_TRANSLATIONS = {
     mt_courant_select_default: "Sélectionner un courant existant…",
     mt_courant_label_autre: "Autre courant (facultatif)",
     mt_courant_select_default_autre: "Ajouter un autre courant (facultatif)…",
-    mt_courant_multi_hint: "Jusqu'à quatre rattachements peuvent être proposés en une fois pour le même cinéaste. L'ordre des champs ne traduit aucune hiérarchie.",
+    mt_courant_multi_hint: "Jusqu'à quatre rattachements peuvent être proposés en une fois pour le même cinéaste. L'ordre des champs ne traduit aucune hiérarchie\u00a0: c'est la place demandée à côté de chaque courant qui dit où il s'insère dans la carrière.",
+    // LA PLACE DEMANDÉE pour un courant proposé. Elle répond à une question
+    // précise — où ce courant s'insère-t-il dans la carrière, par rapport à
+    // ceux qui sont déjà sur la fiche ? — et pas à « lequel compte le plus ».
+    // D'où « chronologie » dans l'intitulé, et « avant » dans les options :
+    // un rang nu (« 1 », « 2 ») se lirait comme un classement.
+    mt_courant_place_label: "Place dans la chronologie",
+    mt_courant_place_fin: "À la fin de la carrière (par défaut)",
+    mt_courant_place_avant: function(o){ return "En " + o.n + (o.n === 1 ? "er" : "e") + "\u00a0— avant " + o.nom; },
     // Ce à quoi le cinéaste est déjà rattaché, affiché dès que son nom est
     // reconnu, et ce qui empêche d'en proposer deux fois le même.
     mt_courant_deja_titre: "Déjà rattaché à :",
@@ -360,11 +374,19 @@ var TC_TRANSLATIONS = {
     prop_pays2_hint: "À ne renseigner que pour une carrière faite dans deux cinémas, pas pour une double nationalité.",
     prop_alert_pays2_sans_pays: "Indiquez d’abord le premier pays de carrière.",
     prop_alert_pays2_identique: "Les deux pays de carrière doivent être différents.",
+    // TROISIÈME PAYS DE CARRIÈRE. Les trois emplacements sont dans l'ordre
+    // CHRONOLOGIQUE, jamais par importance : d'où « troisième » et non
+    // « autre », et d'où l'alerte quand on saute le deuxième — un troisième
+    // pays sans deuxième est en réalité un deuxième.
+    prop_pays3_label: "Troisième pays de carrière",
+    prop_pays3_hint: "Pour une carrière faite dans un troisième cinéma. À renseigner après le second, et dans l'ordre où la carrière s'est déroulée.",
+    prop_alert_pays3_sans_pays2: "Renseignez d'abord le second pays de carrière : l'ordre des trois est chronologique.",
+    prop_alert_pays3_identique: "Les trois pays de carrière doivent être différents.",
     prop_err_pays2_indispo: "Le second pays de carrière n’est pas encore activé sur le site. Prévenez Mathieu — en attendant, un seul pays peut être proposé.",
     // Titre du groupe ouvert en tête des longues listes déroulantes.
     prop_pays_frequents: "Les plus utilisés",
-    prop_nom_caps: "Tout en capitales",
-    prop_nom_hint: "Le nom passe en capitales tout seul. Décochez la case pour les noms qui portent une minuscule : l’index écrit McCAREY, DeMILLE, LaBRUCE, St. CLAIR.",
+    prop_nom_caps: "Ce nom contient une minuscule",
+    prop_nom_hint: "Le nom passe en capitales tout seul. Cochez la case pour les rares noms qui portent une minuscule : l’index écrit McCAREY, DeMILLE, LaBRUCE, St. CLAIR.",
     // Duos : le second volet du formulaire, et la pastille des fiches en attente.
     prop_duo_label: "C’est un duo de cinéastes (frères Coen, Straub & Huillet, Dardenne…)",
     prop_membre1_titre: "Premier cinéaste",
@@ -485,6 +507,11 @@ var TC_TRANSLATIONS = {
     // drapeau dit le pays où la carrière s'est faite, pas la nationalité.
     // Le drapeau d'un COURANT, lui, s'affiche sans ce préfixe.
     flag_pays_carriere: "Pays de carrière",
+    // Infobulle de la PASTILLE qui remplace un drapeau sensible (aujourd'hui
+    // celui du Troisième Reich). Elle vient APRÈS le nom du pays, et dit à la
+    // fois pourquoi l'emblème manque et où le faire revenir : sans cela, la
+    // pastille passerait pour une image qui n'a pas chargé.
+    flag_masque: "contenu sensible, masqué par défaut (Mon profil > Confidentialité)",
     // Infobulle d'un lien bâti sur un nom écrit en texte libre, quand deux
     // cinéastes de l'index portent ce nom (cf. tcTitreHomonyme, index.js).
     homonyme_avertissement: function(n){ return n + " cinéastes de l’index portent ce nom. Ce lien ouvre celui qui y est enregistré sous ce nom exact."; },
@@ -889,6 +916,9 @@ var TC_TRANSLATIONS = {
     sp_presence_titre: "Online presence",
     sp_presence_label: "Show my presence on the home page",
     sp_presence_note: "Untick if you would rather appear nowhere: not as « online », not as « seen recently », no green dot. This does not affect your tops, which stay public.",
+    sp_sensible_titre: "Sensitive content",
+    sp_sensible_label: "Show sensitive content",
+    sp_sensible_note: "Two things stay hidden while this box is unticked: the « Pornographic cinema » category, which disappears from pages, filters and rankings, and the Third Reich flag, replaced by a neutral marker that keeps the country in its tooltip. Nothing is deleted: the pages concerned open as usual.",
     sp_presence_ok: "✓ Choice saved",
     sp_presence_indispo: "This setting is unavailable at the moment.",
     sp_presence_err: "Your choice could not be saved: ",
@@ -1006,7 +1036,10 @@ var TC_TRANSLATIONS = {
     mt_courant_select_default: "Select an existing movement…",
     mt_courant_label_autre: "Another movement (optional)",
     mt_courant_select_default_autre: "Add another movement (optional)…",
-    mt_courant_multi_hint: "Up to four attachments can be suggested at once for the same filmmaker. The order of the fields implies no hierarchy.",
+    mt_courant_multi_hint: "Up to four attachments can be suggested at once for the same filmmaker. The order of the fields implies no hierarchy: it is the position requested next to each movement that says where it fits into the career.",
+    mt_courant_place_label: "Position in the chronology",
+    mt_courant_place_fin: "At the end of the career (default)",
+    mt_courant_place_avant: function(o){ return "Position " + o.n + " — before " + o.nom; },
     mt_courant_deja_titre: "Already attached to:",
     mt_courant_deja_aucun: "This filmmaker is not attached to any category or movement yet.",
     mt_courant_deja_attente: "Already suggested, awaiting approval:",
@@ -1169,10 +1202,14 @@ var TC_TRANSLATIONS = {
     prop_pays2_hint: "Only for a career made in two national cinemas, not for dual nationality.",
     prop_alert_pays2_sans_pays: "Please give the first country of career first.",
     prop_alert_pays2_identique: "The two countries of career must be different.",
+    prop_pays3_label: "Third country of career",
+    prop_pays3_hint: "For a career made in a third national cinema. Fill it in after the second one, in the order the career unfolded.",
+    prop_alert_pays3_sans_pays2: "Fill in the second country of career first: the three are in chronological order.",
+    prop_alert_pays3_identique: "The three countries of career must all be different.",
     prop_err_pays2_indispo: "The second country of career is not switched on yet. Let Mathieu know — in the meantime, one country can be submitted.",
     prop_pays_frequents: "Most used",
-    prop_nom_caps: "All caps",
-    prop_nom_hint: "The name is capitalised automatically. Untick the box for names carrying a lower-case letter: the index writes McCAREY, DeMILLE, LaBRUCE, St. CLAIR.",
+    prop_nom_caps: "This name contains a lower-case letter",
+    prop_nom_hint: "The name is capitalised automatically. Tick the box for the few names carrying a lower-case letter: the index writes McCAREY, DeMILLE, LaBRUCE, St. CLAIR.",
     // Duos: the second half of the form, and the badge on pending entries.
     prop_duo_label: "This is a filmmaking duo (the Coen brothers, Straub & Huillet, the Dardennes…)",
     prop_membre1_titre: "First filmmaker",
@@ -1340,6 +1377,7 @@ var TC_TRANSLATIONS = {
     adm_flags_countries: "Current countries (ISO)",
     adm_flags_historic: "Historical countries / entities",
     flag_pays_carriere: "Country of career",
+    flag_masque: "sensitive content, hidden by default (My profile > Privacy)",
     homonyme_avertissement: function(n){ return n + " filmmakers in the index share this name. This link opens the one recorded under that exact name."; },
     // ── GUESS THE MOVIE CHALLENGE (photogramme.html / photogramme.js) ───
     jp_titre: "Guess the movie challenge",

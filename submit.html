@@ -459,6 +459,26 @@ body { background: var(--bg); color: var(--text); font-family: var(--font); min-
         <div class="sp-consentement-note" id="presence-indispo" style="display:none" data-i18n="sp_presence_indispo">Réglage indisponible pour le moment.</div>
       </div>
     </div>
+
+    <!-- CONTENUS SENSIBLES : masqués par défaut sur tout le site, y compris
+         pour les comptes existants. La case est donc DÉCOCHÉE au départ, et
+         c'est elle qui fait apparaître ces contenus — jamais l'inverse. Un
+         visiteur non connecté n'a rien à décocher : il ne les voit pas.
+         Cf. tcSensibleAutoriser dans utils.js. -->
+    <div class="sp-section">
+      <div class="sp-section-header">
+        <div class="sp-section-title" data-i18n="sp_sensible_titre">Contenus sensibles</div>
+      </div>
+      <div class="sp-view sp-consentement-bloc">
+        <label class="sp-consentement" for="contenus-sensibles">
+          <input type="checkbox" id="contenus-sensibles">
+          <span data-i18n="sp_sensible_label">Afficher les contenus sensibles</span>
+        </label>
+        <div class="sp-consentement-note" data-i18n="sp_sensible_note">Deux choses restent masquées tant que cette case est décochée : la catégorie « Cinéma pornographique », qui disparaît des fiches, des filtres et des classements, et le drapeau du Troisième Reich, remplacé par une pastille neutre qui garde le pays en infobulle. Rien n'est supprimé pour autant : les fiches concernées s'ouvrent normalement.</div>
+        <div class="avatar-success" id="sensible-saved" style="display:none" data-i18n="sp_presence_ok">✓ Choix enregistré</div>
+        <div class="sp-consentement-note" id="sensible-indispo" style="display:none" data-i18n="sp_presence_indispo">Réglage indisponible pour le moment.</div>
+      </div>
+    </div>
     </div>
 
   </div>

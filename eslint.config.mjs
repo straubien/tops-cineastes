@@ -49,6 +49,20 @@ const globauxDuProjet = {
   tcCourantIds: 'readonly', tcCourantType: 'readonly', tcCourantTypeFromName: 'readonly',
   tcCourantAdulte: 'readonly',
   _TC_COURANTS_CACHE: 'writable',
+  // Lecture des rattachements cineaste -> courant par la table de liaison
+  // « cineaste_courant » (une ligne par rattachement, avec son rang), et repli
+  // sur les anciennes colonnes courant..courant4 tant qu'elles existent.
+  TC_CINEASTES_SELECT: 'readonly', TC_CINEASTES_SELECT_HERITE: 'readonly',
+  tcLiaisonCourantsAbsente: 'readonly', tcLiensEnIds: 'readonly',
+  tcMettreEnFormeLiens: 'readonly', tcPageCineastesBrute: 'readonly',
+  // Contenus sensibles : masques par defaut sur tout le site public, rendus
+  // visibles par « Mon profil > Confidentialite ». flagsdata.js les interroge
+  // pour remplacer un drapeau sensible par une pastille neutre, et admin.js
+  // les autorise des son chargement (le back-office voit tout).
+  tcSensibleAutoriser: 'readonly', tcSensibleAutorise: 'readonly',
+  tcLirePreferenceSensible: 'readonly',
+  TC_PAYS_SENSIBLES: 'readonly', tcPaysSensible: 'readonly',
+  tcTitreDrapeauMasque: 'readonly', tcCourantVisible: 'readonly',
   // Texte de présentation d'une entrée du catalogue (colonnes
   // courants.description_fr / description_en), lu fiche par fiche.
   tcPresentationCourant: 'readonly', tcPresentationLangue: 'readonly',

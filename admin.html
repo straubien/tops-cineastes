@@ -374,11 +374,17 @@
         ne sont pas des rattachements, et elles gardent la trace d'un refus. L'entrée reste au catalogue, simplement
         libre de tout rattachement&nbsp;: son bouton <strong>Supprimer</strong>, qui refuse tant qu'une seule fiche
         la porte, n'est alors plus bloqué.<br>
-        La case <strong>Adultes</strong> classe une entrée comme réservée à un public adulte. Elle ne la masque
-        pas&nbsp;: elle la retire de la seule frise «&nbsp;Catégories &amp; Courants&nbsp;» de la page
-        <em>Statistiques</em> publique — le seul endroit du site où le catalogue se déplie tout seul devant un
-        visiteur qui n'a rien demandé. Les étiquettes des fiches cinéaste et des profils de cinéphiles continuent
-        de l'afficher, sa fiche reste ouvrable, et ses rattachements comptent comme les autres.
+        La case <strong>Sensible</strong> range une entrée parmi les <strong>contenus sensibles</strong>, et là
+        elle la masque vraiment&nbsp;: sur tout le site public, l'entrée disparaît des étiquettes des fiches
+        cinéaste, des profils de cinéphiles, des filtres, des classements et de la frise de la page
+        <em>Statistiques</em>. Elle ne réapparaît que pour les cinéphiles ayant coché «&nbsp;Contenus
+        sensibles&nbsp;» dans <em>Mon profil &gt; Confidentialité</em> — case <strong>décochée par
+        défaut</strong>, y compris pour les comptes existants. Le drapeau du Troisième Reich suit la même règle,
+        sans case à cocher dans ce tableau&nbsp;: il est sensible par nature, et laisse à sa place une pastille
+        neutre avec infobulle.<br>
+        Rien n'est supprimé pour autant&nbsp;: le rattachement reste en base, la fiche du cinéaste reste ouvrable,
+        et le back-office, lui, affiche toujours tout — sans quoi l'éditeur de rattachements effacerait au premier
+        enregistrement un courant qu'il ne voit pas.
       </div>
 
       <div class="import-form">
@@ -420,7 +426,7 @@
            présentes y figurent. -->
       <div class="sub-filters courant-lettres" id="courant-gestion-lettres" role="group" aria-label="Filtrer le catalogue par initiale"></div>
       <div class="courant-gestion-list-head">
-        <span>Type</span><span>Drapeau</span><span>Nom (français)</span><span>Nom (anglais)</span><span>Pays</span><span>Début</span><span>Fin</span><span>Adultes</span><span></span>
+        <span>Type</span><span>Drapeau</span><span>Nom (français)</span><span>Nom (anglais)</span><span>Pays</span><span>Début</span><span>Fin</span><span>Sensible</span><span></span>
       </div>
       <div id="courant-gestion-list"></div>
     </div>

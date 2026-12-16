@@ -944,6 +944,100 @@ function tcEnregistrerMonConsentement(){
   if(cb) cb.addEventListener('change', tcEnregistrerMonConsentement);
 })();
 
+// ── CONTENUS SENSIBLES (Mon profil > Confidentialité) ─────────────────────
+// Le réglage vit dans sa propre table, `contributor_preferences`, et non dans
+// une colonne de `contributors` : celle-ci est en LECTURE PUBLIQUE, et une
+// colonne de plus y serait lisible par n'importe quel visiteur. Ce que
+// quelqu'un accepte de voir ne regarde que lui — d'où une table dont les
+// politiques ne laissent lire et écrire que sa propre ligne.
+//
+// LE DÉFAUT EST « MASQUÉ », Y COMPRIS QUAND LA LECTURE ÉCHOUE. La ligne
+// n'existe pas tant que la case n'a pas été cochée une première fois : une
+// réponse vide n'est donc pas une panne, c'est le cas ordinaire, et elle
+// laisse la case décochée. Une vraie panne la laisse décochée aussi, et le dit.
+function tcChargerMesContenusSensibles(){
+  var cb = document.getElementById('contenus-sensibles');
+  if(!cb || !currentContributor) return;
+  var monId = currentContributor.id;
+  function indisponible(){
+    // L'INVERSE DE LA PRÉSENCE EN LIGNE : là-bas une case décochée mentirait,
+    // puisque la présence s'affiche quand même. Ici le site masque bel et bien
+    // ces contenus tant que le réglage n'a pas été lu, donc la case décochée
+    // dit vrai. Elle est seulement désactivée, pour ne pas laisser croire
+    // qu'un clic changera quelque chose.
+    cb.checked = false;
+    cb.disabled = true;
+    var ind = document.getElementById('sensible-indispo');
+    if(ind) ind.style.display = '';
+  }
+  sb.from('contributor_preferences').select('contenus_sensibles')
+    .eq('contributor_id', monId).maybeSingle().then(function(res){
+    if(res && res.error){
+      indisponible();
+      console.warn('[contenus sensibles] reglage indisponible. Reponse de la base : '
+        + (res.error.message || res.error));
+      return;
+    }
+    cb.checked = !!(res && res.data && res.data.contenus_sensibles === true);
+    // Posé ici aussi, et pas seulement à l'enregistrement : cette page
+    // n'affiche aujourd'hui ni drapeau ni courant, mais le jour où elle en
+    // affichera un, il n'y aura rien à penser à brancher.
+    if(typeof tcSensibleAutoriser === 'function') tcSensibleAutoriser(cb.checked);
+  }).catch(function(){ indisponible(); });
+}
+
+function tcEnregistrerMesContenusSensibles(){
+  var cb = document.getElementById('contenus-sensibles');
+  if(!cb || !currentContributor) return;
+  var monId = currentContributor.id;       // lu AVANT l'attente
+  var valeur = cb.checked;
+  cb.disabled = true;
+  tcWithRetryTimeout(function(){
+    // UPSERT et non UPDATE : la ligne n'existe pas avant le premier clic, et
+    // `contributor_id` est la clef primaire de la table.
+    return sb.from('contributor_preferences')
+      .upsert({ contributor_id: monId, contenus_sensibles: valeur, maj_le: new Date().toISOString() },
+              { onConflict: 'contributor_id' })
+      .select('contributor_id');
+  }).then(function(res){
+    cb.disabled = false;
+    if(res && res.error){
+      cb.checked = !valeur;
+      if(typeof tcIsAuthError === 'function' && tcIsAuthError(res.error)) tcNotifyAuthExpired();
+      alert(tcTexte('sp_presence_err', 'Le choix n\'a pas pu être enregistré : ') + friendlyError(res.error));
+      return;
+    }
+    if(!res || !res.data || !res.data.length){
+      cb.checked = !valeur;
+      alert(tcTexte('sp_presence_err', 'Le choix n\'a pas pu être enregistré : ')
+            + tcTexte('droits_insuffisants', 'Droits insuffisants.'));
+      return;
+    }
+    // Les onglets déjà ouverts suivent : le réglage change ce qui s'affiche
+    // partout, et non une donnée de cette page. Sans ce signal, il faudrait
+    // recharger l'index à la main pour voir le changement.
+    if(typeof tcSensibleAutoriser === 'function') tcSensibleAutoriser(valeur);
+    try {
+      if(typeof window.BroadcastChannel === 'function'){
+        var ca = new window.BroadcastChannel('tc-donnees');
+        ca.postMessage({ type: 'contenus-sensibles', valeur: valeur });
+        ca.close();
+      }
+    } catch(e){ /* navigateur sans BroadcastChannel : le prochain chargement suffira */ }
+    var ok = document.getElementById('sensible-saved');
+    if(ok){ ok.style.display = ''; setTimeout(function(){ ok.style.display = 'none'; }, 2500); }
+  }).catch(function(err){
+    cb.disabled = false;
+    cb.checked = !valeur;
+    alert(tcTexte('sp_presence_err', 'Le choix n\'a pas pu être enregistré : ') + friendlyError(err));
+  });
+}
+
+(function(){
+  var cb = document.getElementById('contenus-sensibles');
+  if(cb) cb.addEventListener('change', tcEnregistrerMesContenusSensibles);
+})();
+
 document.getElementById('btn-submit-presentation').addEventListener('click', async function(){
   if(!currentContributor) return;
   var texte = document.getElementById('presentation-textarea').value.trim();
@@ -1112,6 +1206,7 @@ function initProfil(){
   }
 
   tcChargerMonConsentement();
+  tcChargerMesContenusSensibles();
 
   // Rendre les vues lecture
   refreshProfilViews();

@@ -860,6 +860,12 @@ function loadData(){
     // échec n'arrête rien — tcCourantTypeFamille retombe alors sur les deux
     // types d'origine, exactement comme avant l'existence de cette table.
     tcWithRetryTimeout(function(){ return tcLoadCourantTypes(TC_SB); }).catch(function(){return null;}),
+    // Les CONTENUS SENSIBLES, lus avant le premier rendu. Ce n'est pas une
+    // donnée du site mais un réglage de la personne : il décide de ce que
+    // tcCourantIds laisse passer, et il doit donc être posé avant que quoi que
+    // ce soit s'affiche. Un échec ne retourne rien à traiter ici — la fonction
+    // a déjà remis l'autorisation à « non », qui est le défaut.
+    tcLirePreferenceSensible(TC_SB),
   ]).then(function(results){
   // PANNE : on prévient, on journalise, on garde ce qui est affiché — et
   // surtout on ne réécrit pas le cache local. Cf. audit A-02.
@@ -1033,6 +1039,18 @@ try{
   var _tcCanalDonnees = new window.BroadcastChannel('tc-donnees');
   _tcCanalDonnees.addEventListener('message', function(ev){
     if(ev && ev.data === 'cineastes-modifies') tcRevisiterDonnees();
+    // « Mon profil > Confidentialité » est une AUTRE PAGE : sans ce signal, le
+    // réglage ne s'appliquerait à l'index que lors d'un rechargement. Rien
+    // n'est relu en base — la valeur voyage avec le message — mais tout est
+    // réaffiché, puisqu'elle change ce que chaque fiche montre.
+    if(ev && ev.data && ev.data.type === 'contenus-sensibles'){
+      tcSensibleAutoriser(ev.data.valeur === true);
+      // `true` en dernier : sans lui, seule la page Index se reconstruirait, et
+      // la frise des Statistiques ou la fiche ouverte garderaient l'ancien
+      // réglage. Les deux `null` ne perdent aucun top — les index JSON déjà
+      // construits ne sont écrasés que par un fichier réellement relu.
+      if(DATA && DATA.cineastes) tcApplyLoadedData(DATA.cineastes, DATA.courants, null, null, true);
+    }
   });
 }catch(e){}
 
@@ -2180,7 +2198,7 @@ function tcPortraitAgreger(name,cin){
     var statuts=Array.isArray(c.vivant)?c.vivant:[c.vivant];
     if(statuts.indexOf(true)!==-1)enActivite++;
     else if(statuts.indexOf(false)!==-1)disparus++;
-    [c.pays,c.pays2].forEach(function(code){
+    [c.pays,c.pays2,c.pays3].forEach(function(code){
       if(code){paysCount[code]=(paysCount[code]||0)+1;}
     });
     // DEUX COMPTES POUR UNE MÊME ÉTIQUETTE. Le premier dit combien de
@@ -2523,7 +2541,19 @@ function navigate(page,skipHash){
   if(page==='comparaison')renderComparaisonResult();
   var bottomNav=document.getElementById('bottom-nav');
   if(bottomNav)bottomNav.style.display=(page==='profil'?'flex':'none');
-  window.scrollTo(0,0);
+  // REMONTER SANS ANIMATION. La feuille de style pose « scroll-behavior:
+  // smooth » sur <html>, pour le bouton « haut de page » et les ancres : ce
+  // scrollTo-ci en héritait, et l'écran remontait donc en douceur PENDANT que
+  // la nouvelle page faisait son fondu. On voyait la page arriver, puis le
+  // défilement la rattraper — d'autant plus long qu'on venait de plus bas
+  // dans l'index.
+  //
+  // Ici il n'y a rien à suivre des yeux : le contenu a entièrement changé, et
+  // le haut de la nouvelle page est le seul point de départ qui ait du sens.
+  // Le try/catch couvre les navigateurs d'avant « behavior: instant », qui
+  // retombent alors exactement sur le comportement précédent.
+  try { window.scrollTo({ top: 0, left: 0, behavior: 'instant' }); }
+  catch(e){ window.scrollTo(0,0); }
 }
 
 window.addEventListener('popstate',function(e){
@@ -2932,12 +2962,17 @@ function openFiche(c){
 
   // Drapeau(x) du PAYS DE CARRIÈRE — le cinéma dans lequel l'œuvre s'est
   // faite, et non la nationalité de la personne (cf. flagsdata.js). Jusqu'à
-  // deux, pour deux carrières distinctes, affichés côte à côte sous le nom et
-  // au-dessus des dates. L'infobulle l'écrit en toutes lettres : le drapeau
-  // seul se lirait comme un passeport. tcFlagHtml renvoie '' pour un code
-  // vide ou inconnu, donc le bloc gère naturellement 0, 1 ou 2 drapeaux.
+  // TROIS, pour autant de carrières distinctes, affichés côte à côte sous le
+  // nom et au-dessus des dates, DANS L'ORDRE CHRONOLOGIQUE : le premier
+  // drapeau est celui du cinéma où la carrière a commencé, et cet ordre ne se
+  // réordonne jamais pour remonter un pays jugé plus significatif.
+  // L'infobulle l'écrit en toutes lettres : le drapeau seul se lirait comme un
+  // passeport. tcFlagHtml renvoie '' pour un code vide ou inconnu, donc le
+  // bloc gère naturellement de zéro à trois drapeaux.
   var ficheFlagTitre=t('flag_pays_carriere');
-  var ficheFlagsInner=tcFlagHtml(c.pays,'fiche-flag',ficheFlagTitre)+tcFlagHtml(c.pays2,'fiche-flag',ficheFlagTitre);
+  var ficheFlagsInner=[c.pays,c.pays2,c.pays3].map(function(_code){
+    return _code?tcFlagHtml(_code,'fiche-flag',ficheFlagTitre):'';
+  }).join('');
   var ficheFlagsHtml=ficheFlagsInner?('<div class="fiche-flags">'+ficheFlagsInner+'</div>'):'';
 
   var ficheCourantHtml='';
@@ -4017,8 +4052,9 @@ function tcCourantTypeFromName(nomFr){
 }
 
 // Résout le même nom vers l'identifiant du courant dans le catalogue. C'est
-// par cet identifiant que les fiches rangent leurs rattachements (colonnes
-// courant à courant4), là où courant_proposals les nomme en toutes lettres.
+// par cet identifiant que les fiches rangent leurs rattachements (table de
+// liaison cineaste_courant), là où courant_proposals les nomme en toutes
+// lettres.
 function tcCourantIdFromName(nomFr){
   if(!nomFr||!DATA||!DATA.courants)return null;
   var row=DATA.courants.find(function(r){return typeof r.nom_fr==='string'&&r.nom_fr.toLowerCase()===nomFr.toLowerCase();});
@@ -4269,9 +4305,9 @@ function renderActualites(){
       // ancien, avant que la phrase ne soit remise dans l'ordre de la fiche.
       var dn=(rows[0].contributors&&rows[0].contributors.display_name)||'?';
       var cin=rows[0].cineaste_nom||'';
-      // L'ORDRE CITÉ EST CELUI DES EMPLACEMENTS DE LA FICHE — courant,
-      // courant2, courant3, courant4 — et non celui des validations. Ces
-      // emplacements suivent le déroulé de la carrière du cinéaste ; une
+      // L'ORDRE CITÉ EST CELUI DES RANGS DE LA FICHE — rang 1, rang 2, et
+      // ainsi de suite, autant qu'il y en a — et non celui des validations.
+      // Ces rangs suivent le déroulé de la carrière du cinéaste ; une
       // phrase qui les citerait dans l'ordre où la modération les a
       // acceptés raconterait autre chose. La ligne suit donc la fiche, et
       // se remet d'elle-même dans l'ordre si la fiche est réordonnée.
@@ -5216,8 +5252,9 @@ function renderStatistiques(){
   // pour le compte par cinéaste. Chacune coûtait le même prix. Les voici
   // réunies — mêmes calculs, mêmes résultats, un tiers du temps.
   //
-  // Courants cinématographiques : un cinéaste peut en cumuler jusqu'à 4
-  // (courant/courant2/courant3/courant4), chacun compte pour une occurrence.
+  // Courants cinématographiques : un cinéaste peut en cumuler autant qu'il en
+  // a (table de liaison cineaste_courant, une ligne par rattachement, et plus
+  // aucun plafond), chacun compte pour une occurrence.
   var enA=0,dec=0,st=0,tt=0;
   var courantCount={};
   var cinTopCount={};
@@ -5323,15 +5360,27 @@ function renderStatistiques(){
   // n'ouvrent jamais. On garde la liste sous le coude, et c'est
   // applyRankingSelection() qui la fabrique le jour où l'onglet s'ouvre.
   //
-  // LA FRISE SEULE ÉCARTE LES ENTRÉES « POUR ADULTES ». Le back-office peut
-  // classer une catégorie ou un courant comme tel : elle ne paraît alors plus
-  // dans l'onglet « Catégories & Courants », qui est le seul endroit du site
-  // où le catalogue se déplie de lui-même, sous les yeux d'un visiteur qui
-  // n'a rien demandé. Partout ailleurs, rien ne change : l'étiquette reste
-  // sur les fiches de cinéastes et sur les profils, la fiche de l'entrée
-  // s'ouvre toujours, et les compteurs du bandeau continuent de la compter —
-  // ils donnent un nombre, jamais un nom, et n'exposent donc rien.
-  _tcFriseKeys=courCatKeys.filter(function(k){return !tcCourantAdulte(Number(k));});
+  // LES CONTENUS SENSIBLES NE SONT PLUS ÉCARTÉS ICI SEULEMENT. Une entrée
+  // cochée « Sensible » en back-office disparaît désormais de TOUT le site
+  // public — étiquettes des fiches, profils, filtres, classements — tant que
+  // le cinéphile n'a pas coché « Contenus sensibles » dans « Mon profil >
+  // Confidentialité ». Ce filtrage-là se fait dans tcCourantIds, donc en
+  // amont de tout ce qui lit les rattachements d'une fiche.
+  //
+  // La frise garde quand même son filtre, bien que courantCount soit déjà
+  // construit sur tcCourantIds et n'en contienne donc plus aucune : c'est le
+  // seul endroit du site où le catalogue se déplie tout seul, sous les yeux de
+  // quelqu'un qui n'a rien demandé, et il mérite sa ceinture après ses
+  // bretelles. Si un jour la frise repart du catalogue plutôt que des fiches,
+  // elle ne laissera rien passer pour autant.
+  //
+  // tcCourantVisible et non !tcCourantAdulte : la question n'est plus « cette
+  // entrée est-elle sensible ? » mais « cette personne a-t-elle demandé à la
+  // voir ? », et les deux ne se confondent que par défaut.
+  //
+  // Les compteurs du bandeau, eux, continuent de tout compter : ils donnent un
+  // nombre, jamais un nom, et n'exposent donc rien.
+  _tcFriseKeys=courCatKeys.filter(function(k){return tcCourantVisible(Number(k));});
 
   renderFilmsRanking();
   applyRankingSelection();
@@ -7527,7 +7576,7 @@ function openFicheThematique(themeNom){
       document.querySelectorAll('.mt-tab-panel').forEach(function(p){ p.classList.remove('active'); });
       btn.classList.add('active');
       document.getElementById('mt-panel-' + mtActiveTab).classList.add('active');
-      // Les deux menus « pays » et le menu « courant » rangent les entrées les
+      // Les trois menus « pays » et le menu « courant » rangent les entrées les
       // plus utilisées en tête, d'après l'index : on les refait à l'ouverture
       // de l'onglet, quand l'index est arrivé (voir mtRemplirPaysSelects).
       if(mtActiveTab === 'propositions'){ mtRemplirPaysSelects(); mtLoadProposals(); }
@@ -7568,9 +7617,9 @@ function openFicheThematique(themeNom){
         if(p.annee_naissance) annees.push(t('prop_ne_en', p.annee_naissance));
         if(p.annee_deces) annees.push(t('prop_decede_en', p.annee_deces));
       }
-      // Les deux pays de carrière, quand il y en a deux.
+      // Les pays de carrière — jusqu'à trois —, dans l'ordre chronologique.
       if(typeof tcCountryLabel === 'function'){
-        [p.pays, p.pays2].forEach(function(_code){
+        [p.pays, p.pays2, p.pays3].forEach(function(_code){
           if(!_code) return;
           var _pl = tcCountryLabel(_code);
           if(_pl) annees.push(_pl);
@@ -7598,7 +7647,7 @@ function openFicheThematique(themeNom){
       infoEl.appendChild(nameEl);
 
       if(typeof tcFlagHtml === 'function'){
-        var flagHtml = [p.pays, p.pays2].map(function(_code){
+        var flagHtml = [p.pays, p.pays2, p.pays3].map(function(_code){
           return _code ? tcFlagHtml(_code, 'prop-flag', t('flag_pays_carriere')) : '';
         }).join('');
         if(flagHtml){
@@ -7635,12 +7684,12 @@ function openFicheThematique(themeNom){
   // la liste suit l'index quand il grandit.
   var MT_FREQUENTS_MAX = 12;
 
-  // Combien de fiches portent chaque code pays. Les DEUX colonnes comptent :
-  // un second pays de carrière est un pays de carrière.
+  // Combien de fiches portent chaque code pays. Les TROIS colonnes comptent :
+  // un deuxième ou un troisième pays de carrière est un pays de carrière.
   function mtComptePays(){
     var n = {};
     ((DATA && DATA.cineastes) || []).forEach(function(c){
-      [c.pays, c.pays2].forEach(function(code){
+      [c.pays, c.pays2, c.pays3].forEach(function(code){
         if(code) n[code] = (n[code] || 0) + 1;
       });
     });
@@ -7704,7 +7753,7 @@ function openFicheThematique(themeNom){
   function mtRemplirPaysSelects(){
     if(typeof tcCountrySelectOptions !== 'function') return;
     var html = null;
-    ['prop-pays', 'prop-pays2'].forEach(function(id){
+    ['prop-pays', 'prop-pays2', 'prop-pays3'].forEach(function(id){
       var sel = document.getElementById(id);
       if(!sel) return;
       if(html === null) html = mtPaysOptionsHtml();
@@ -7762,15 +7811,22 @@ function openFicheThematique(themeNom){
   // MacDOUGALL, St. CLAIR, DAVIES Jr. —, et un « McPERSHON » est impossible à
   // taper dans un champ qui remonte tout en capitales.
   //
-  // D'où la case « Tout en capitales », cochée par défaut et qu'on décoche
-  // pour ces noms-là : la casse saisie est alors respectée au caractère près.
-  // La recocher remet le champ en capitales, pour qui l'a décochée par erreur.
+  // D'où une case à cocher — mais dans ce sens-ci, et pas l'autre : LES
+  // CAPITALES SONT LA RÈGLE DU CHAMP, et la case signale l'exception. Elle est
+  // donc DÉCOCHÉE PAR DÉFAUT, et on la coche pour ces noms-là ; la casse
+  // saisie est alors respectée au caractère près. La décocher de nouveau remet
+  // le champ en capitales, pour qui l'a cochée par erreur.
+  //
+  // Une case cochée par défaut aurait dit le contraire de la règle : elle
+  // aurait présenté les capitales comme un réglage qu'on active, alors qu'elles
+  // valent pour la quasi-totalité des fiches de l'index, et que l'exception en
+  // concerne trente-sept.
   //
   // AUCUNE DEVINETTE SUR LES PRÉFIXES, et c'est voulu : un automatisme qui
   // reconnaîtrait « Mc » ou « De » se tromperait sur DECAE, MCBRIDE ou DEMY,
   // tous en capitales dans l'index.
   (function initPropNomCapitales(){
-    var caseCaps = document.getElementById('prop-nom-caps');
+    var caseMinuscule = document.getElementById('prop-nom-minuscule');
     var champs = ['prop-nom', 'prop-nom2'].map(function(id){ return document.getElementById(id); })
       .filter(function(el){ return !!el; });
     if(!champs.length) return;
@@ -7780,7 +7836,7 @@ function openFicheThematique(themeNom){
     // caractère. La longueur ne change pas — une capitale occupe une place
     // comme une minuscule —, la position reste donc valable telle quelle.
     function enCapitales(el){
-      if(caseCaps && !caseCaps.checked) return;
+      if(caseMinuscule && caseMinuscule.checked) return;
       var haut = el.value.toUpperCase();
       if(haut === el.value) return;
       var debut = null, fin = null;
@@ -7792,9 +7848,11 @@ function openFicheThematique(themeNom){
     champs.forEach(function(el){
       el.addEventListener('input', function(){ enCapitales(el); });
     });
-    if(caseCaps){
-      caseCaps.addEventListener('change', function(){
-        if(caseCaps.checked) champs.forEach(enCapitales);
+    if(caseMinuscule){
+      caseMinuscule.addEventListener('change', function(){
+        // Décocher = revenir à la règle : ce qui a été saisi en bas de casse
+        // remonte en capitales sur-le-champ, sans qu'il faille retaper le nom.
+        if(!caseMinuscule.checked) champs.forEach(enCapitales);
       });
     }
   })();
@@ -7815,13 +7873,15 @@ function openFicheThematique(themeNom){
     // écrit McCAREY, DeMILLE, LaBRUCE, MacDOUGALL, St. CLAIR, DAVIES Jr. —
     // trente-sept fiches portent une minuscule dans leur nom de famille, et
     // les capitales forcées les rendaient impossibles à proposer. Les
-    // capitales sont posées À LA FRAPPE, et seulement tant que la case « Tout
-    // en capitales » est cochée (cf. initPropNomCapitales) : le nom arrive
+    // capitales sont posées À LA FRAPPE, sauf si la case « Ce nom contient
+    // une minuscule » est cochée (cf. initPropNomCapitales) : le nom arrive
     // donc ici tel qu'il s'affiche, et il part tel quel.
     var nomSaisi = document.getElementById('prop-nom').value.trim();
     var paysVal = document.getElementById('prop-pays').value || null;
     var _pays2El = document.getElementById('prop-pays2');
     var pays2Val = (_pays2El && _pays2El.value) || null;
+    var _pays3El = document.getElementById('prop-pays3');
+    var pays3Val = (_pays3El && _pays3El.value) || null;
     var naissanceVal = document.getElementById('prop-naissance').value;
     var decesVal = document.getElementById('prop-deces').value;
     var naissance = naissanceVal ? parseInt(naissanceVal) : null;
@@ -7831,11 +7891,18 @@ function openFicheThematique(themeNom){
 
     if(!nomSaisi){ alert(t('prop_alert_nom_required')); return; }
     if(!noPhoto && (!photoTmdb || !/^\/[A-Za-z0-9]+\.jpg$/.test(photoTmdb))){ alert(t('prop_alert_photo_format')); return; }
-    // Le second pays est facultatif, mais il n'a de sens qu'à côté du premier
-    // et différent de lui : deux fois le même code afficherait deux fois le
-    // même drapeau sur la fiche.
+    // Les deuxième et troisième pays sont facultatifs, mais ils n'ont de sens
+    // qu'à la suite du précédent et différents de lui : deux fois le même code
+    // afficherait deux fois le même drapeau sur la fiche.
+    //
+    // PAS DE TROU DANS LA SUITE, puisque l'ordre est chronologique : un
+    // troisième pays sans deuxième ne voudrait rien dire — il DEVIENDRAIT le
+    // deuxième. Le contrôle le dit, plutôt que de décaler les champs en
+    // silence et de changer ce que la personne a saisi.
     if(pays2Val && !paysVal){ alert(t('prop_alert_pays2_sans_pays')); return; }
     if(pays2Val && pays2Val === paysVal){ alert(t('prop_alert_pays2_identique')); return; }
+    if(pays3Val && !pays2Val){ alert(t('prop_alert_pays3_sans_pays2')); return; }
+    if(pays3Val && (pays3Val === paysVal || pays3Val === pays2Val)){ alert(t('prop_alert_pays3_identique')); return; }
 
     // Second membre d'un duo. Son nom est le seul champ exigé : la photo d'un
     // duo n'existe souvent que pour l'un des deux, et les années suivent la
@@ -7915,6 +7982,7 @@ function openFicheThematique(themeNom){
           prenom: prenom,
           pays: paysVal,
           pays2: pays2Val,
+          pays3: pays3Val,
           annee_naissance: naissance,
           annee_deces: deces,
           photo_tmdb: photoTmdb,
@@ -7949,12 +8017,19 @@ function openFicheThematique(themeNom){
         alert(t('prop_err_pays2_indispo'));
         return;
       }
+      // Et le même, à nouveau, pour le troisième : il vient du fichier
+      // A-FAIRE-DANS-SUPABASE-17. Le message est le même — la colonne manque,
+      // le réglage attend le script —, seul le champ change.
+      if(pays3Val && /\bpays3\b/.test(String(res.error.message || ''))){
+        alert(t('prop_err_pays2_indispo'));
+        return;
+      }
       alert(t('prop_err_err') + friendlyError(res.error));
       return;
     }
     if(!res.data || !res.data.length){ alert(t('prop_err_err') + tcTexte('droits_insuffisants','Droits insuffisants.')); return; }
 
-    ['prop-prenom', 'prop-nom', 'prop-pays', 'prop-pays2', 'prop-naissance', 'prop-deces', 'prop-photo-tmdb',
+    ['prop-prenom', 'prop-nom', 'prop-pays', 'prop-pays2', 'prop-pays3', 'prop-naissance', 'prop-deces', 'prop-photo-tmdb',
      'prop-prenom2', 'prop-nom2', 'prop-naissance2', 'prop-deces2', 'prop-photo-tmdb2'
     ].forEach(function(id){
       var el = document.getElementById(id);
@@ -7962,9 +8037,9 @@ function openFicheThematique(themeNom){
     });
     document.getElementById('prop-no-photo').checked = false;
     // Les capitales automatiques reviennent à leur état par défaut : la case
-    // décochée pour un « McPERSHON » ne vaut que pour la proposition en cours.
-    var _propCaps = document.getElementById('prop-nom-caps');
-    if(_propCaps) _propCaps.checked = true;
+    // cochée pour un « McPERSHON » ne vaut que pour la proposition en cours.
+    var _propCaps = document.getElementById('prop-nom-minuscule');
+    if(_propCaps) _propCaps.checked = false;
     // Le volet du duo se referme avec le formulaire.
     document.getElementById('prop-duo').checked = false;
     document.getElementById('prop-duo-bloc').style.display = 'none';
@@ -8147,8 +8222,7 @@ function openFicheThematique(themeNom){
   // n'indiquait ce que la fiche portait, et la modération recevait deux fois
   // la même ligne. Trois sources répondent désormais à la question, et trois
   // seulement :
-  //   — les emplacements de la fiche (courant à courant4), c'est-à-dire les
-  //     rattachements EN VIGUEUR ;
+  //   — les rattachements de la fiche, c'est-à-dire ceux EN VIGUEUR ;
   //   — les propositions déjà validées, que tout le monde peut lire ;
   //   — les propositions encore EN ATTENTE que la politique de lecture de
   //     courant_proposals laisse voir, c'est-à-dire les siennes.
@@ -8292,7 +8366,13 @@ function openFicheThematique(themeNom){
   function mtGetExistingCourants(){
     var lang = 'fr';
     try{ lang = localStorage.getItem('tc-lang') || 'fr'; }catch(e){}
-    var out = (DATA && DATA.courants ? DATA.courants : []).map(function(row){
+    var out = (DATA && DATA.courants ? DATA.courants : [])
+      // UNE ENTRÉE MASQUÉE NE SE PROPOSE PAS. Elle n'apparaît nulle part sur
+      // le site pour cette personne : la laisser dans ce menu l'y ferait
+      // revenir par la bande, et ferait proposer un rattachement dont elle ne
+      // verrait jamais le résultat.
+      .filter(function(row){ return tcCourantVisible(Number(row.id)); })
+      .map(function(row){
       // `type` porte ici la FAMILLE ('courant' ou 'categorie') : c'est elle
       // qui range l'entrée dans l'un des deux groupes de la liste déroulante.
       // Une « école » ou un « studio » se rangent donc avec les courants.
@@ -8302,9 +8382,9 @@ function openFicheThematique(themeNom){
     return out;
   }
 
-  // Combien de fiches sont rattachées à chaque courant du catalogue. Les
-  // quatre emplacements d'une fiche comptent (colonnes courant à courant4),
-  // exactement comme le portrait cinéphile les compte.
+  // Combien de fiches sont rattachées à chaque courant du catalogue. Tous les
+  // rattachements d'une fiche comptent, quel qu'en soit le nombre, exactement
+  // comme le portrait cinéphile les compte.
   function mtCompteCourants(){
     var n = {};
     ((DATA && DATA.cineastes) || []).forEach(function(c){
@@ -8317,10 +8397,70 @@ function openFicheThematique(themeNom){
 
   // Les quatre emplacements du formulaire, dans l'ordre de saisie. Ils
   // partagent un seul menu : seule l'invitation du premier choix diffère (le
-  // premier invite à choisir, les suivants à ajouter). L'ordre ne vaut pas
-  // hiérarchie — c'est la modération qui place chaque courant validé dans le
-  // premier emplacement libre de la fiche.
+  // premier invite à choisir, les suivants à ajouter). L'ordre de saisie ne
+  // vaut toujours pas hiérarchie ; ce qui la dit, c'est la PLACE demandée en
+  // regard de chaque courant (MT_COURANT_PLACES ci-dessous).
   var MT_COURANT_SELECTS = ['mt-courant-select', 'mt-courant-select-2', 'mt-courant-select-3', 'mt-courant-select-4'];
+
+  // ── LA PLACE DEMANDÉE POUR CHAQUE COURANT PROPOSÉ ─────────────────────
+  // Un rattachement n'arrive pas forcément au bout d'une carrière : on peut
+  // très bien découvrir après coup le PREMIER courant d'un cinéaste. Jusqu'ici
+  // la validation ajoutait au premier emplacement libre, c'est-à-dire toujours
+  // à la fin, et il fallait ensuite aller réordonner la fiche à la main.
+  //
+  // Le menu de place dit où le courant s'insère dans la chronologie, par
+  // rapport à ceux qui sont déjà là. Il n'écrit rien : il remplit
+  // courant_proposals.rang_souhaite, que la carte de modération affiche
+  // préremplie et que l'admin peut corriger.
+  //
+  // IL NE PARAÎT QUE QUAND LA QUESTION SE POSE : il faut un courant choisi
+  // (sans quoi il n'y a rien à placer) et au moins un rattachement déjà en
+  // vigueur (sans quoi il n'y a qu'une place). Une fiche vierge ne montre donc
+  // aucun menu de place, et le formulaire reste ce qu'il était.
+  var MT_COURANT_PLACES = ['mt-courant-place-1', 'mt-courant-place-2', 'mt-courant-place-3', 'mt-courant-place-4'];
+
+  // Les options d'un menu de place, construites sur les rattachements EN
+  // VIGUEUR du cinéaste (pas sur ceux en attente : eux non plus n'ont pas
+  // encore de rang). « À la fin » vaut '' et non N+1, pour que le défaut reste
+  // juste si un rattachement est validé entre-temps.
+  function mtCourantPlaceOptionsHtml(){
+    var noms = mtCourantDeja.enVigueur || [];
+    var html = '<option value="">' + escapeHtml(t('mt_courant_place_fin')) + '</option>';
+    for(var i = 0; i < noms.length; i++){
+      html += '<option value="' + (i + 1) + '">'
+        + escapeHtml(t('mt_courant_place_avant', { n: i + 1, nom: tcCourantLabelFromName(noms[i]) }))
+        + '</option>';
+    }
+    return html;
+  }
+
+  // Montre ou cache le menu de place de chaque emplacement, et le remplit.
+  // Rejoué à chaque changement de cinéaste et à chaque choix de courant : les
+  // deux conditions d'affichage peuvent bouger à tout moment.
+  function mtMajCourantPlaces(){
+    var noms = mtCourantDeja.enVigueur || [];
+    var opts = noms.length ? mtCourantPlaceOptionsHtml() : '';
+    MT_COURANT_PLACES.forEach(function(id, i){
+      var sel = document.getElementById(id);
+      var wrap = document.getElementById('mt-courant-place-wrap-' + (i + 1));
+      var courant = document.getElementById(MT_COURANT_SELECTS[i]);
+      if(!sel || !wrap) return;
+      var visible = !!(courant && courant.value) && noms.length > 0;
+      // Le choix est RELU puis reposé : la liste des rattachements a pu
+      // s'allonger entre-temps, et une place qui n'existe plus revient au
+      // défaut plutôt que de rester affichée sans correspondre à rien.
+      var avant = sel.value;
+      if(opts && sel.innerHTML !== opts){
+        sel.innerHTML = opts;
+        sel.value = avant;
+        if(sel.value !== avant) sel.value = '';
+      }
+      wrap.hidden = !visible;
+      // Caché ne suffit pas : un menu masqué qui garde sa valeur enverrait une
+      // place pour un emplacement vidé entre-temps.
+      if(!visible) sel.value = '';
+    });
+  }
 
   // Le menu « Courant », catégories et courants les plus utilisés en tête, et
   // au-dessus d'eux le dernier choix de ce navigateur.
@@ -8399,9 +8539,17 @@ function openFicheThematique(themeNom){
         sel.addEventListener('change', function(){
           var choisi = mtGetExistingCourants().find(function(c){ return c.value === sel.value; });
           tcMemoriserChoix('courant', choisi && choisi.id ? choisi.id : '');
+          // Choisir un courant fait paraître son menu de place ; le reposer à
+          // vide le fait disparaître, avec la place qu'il portait.
+          mtMajCourantPlaces();
         });
       }
     });
+
+    // Les places suivent les menus : elles se recalculent dans la foulée, car
+    // ce même appel sert au changement de cinéaste (mtCourantMajDeja), et la
+    // liste des rattachements en vigueur vient d'être relue.
+    mtMajCourantPlaces();
   }
 
   function mtInitCourantTab(){
@@ -8430,11 +8578,18 @@ function openFicheThematique(themeNom){
     // Les quatre emplacements ne forment qu'un envoi : on retient ceux qui
     // sont renseignés, dans l'ordre de saisie et sans doublon (proposer deux
     // fois le même courant n'ajouterait qu'une ligne à modérer pour rien).
-    var courants = [];
-    MT_COURANT_SELECTS.forEach(function(id){
+    // Chaque entrée retenue garde la PLACE demandée en regard de son menu :
+    // c'est un couple, et le dédoublonnage ne doit pas les désapparier.
+    var courants = [], places = [];
+    MT_COURANT_SELECTS.forEach(function(id, i){
       var el = document.getElementById(id);
       var v = el ? el.value : '';
-      if(v && courants.indexOf(v) === -1) courants.push(v);
+      if(v && courants.indexOf(v) === -1){
+        courants.push(v);
+        var pl = document.getElementById(MT_COURANT_PLACES[i]);
+        var n = pl ? parseInt(pl.value, 10) : NaN;
+        places.push(isNaN(n) || n < 1 ? null : n);
+      }
     });
 
     if(!cineaste){ alert(t('mt_no_cin_alert')); return; }
@@ -8473,13 +8628,18 @@ function openFicheThematique(themeNom){
         // continuent de les traiter un par un. Les lignes d'un même envoi
         // partagent leur submitted_at (now() est le même pour tout l'insert),
         // ce qui permet au fil Actualités de les réunir sur une seule ligne.
-        return sbMT.from('courant_proposals').insert(courants.map(function(courant){
-          return {
+        return sbMT.from('courant_proposals').insert(courants.map(function(courant, i){
+          var ligne = {
             contributor_id: mtCurrentContributor.id,
             cineaste_nom: cineaste,
             courant: courant,
             status: 'pending'
           };
+          // ABSENTE PLUTÔT QUE NULLE quand aucune place n'est demandée : la
+          // colonne a son propre défaut en base, et une proposition venue d'un
+          // navigateur qui n'a pas encore rechargé le site n'en porte aucune.
+          if(places[i]) ligne.rang_souhaite = places[i];
+          return ligne;
         })).select('id');
       }, { retries: 0 });
     } catch(err){
@@ -8494,7 +8654,7 @@ function openFicheThematique(themeNom){
     if(!res.data || !res.data.length){ alert(t('mt_err_submit') + tcTexte('droits_insuffisants','Droits insuffisants.')); return; }
 
     document.getElementById('mt-courant-cineaste-input').value = '';
-    MT_COURANT_SELECTS.forEach(function(id){
+    MT_COURANT_SELECTS.concat(MT_COURANT_PLACES).forEach(function(id){
       var el = document.getElementById(id);
       if(el) el.value = '';
     });

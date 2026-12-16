@@ -217,9 +217,17 @@
 /* Les quatre emplacements de « Proposer un courant » forment un seul groupe :
    marge basse resserrée entre eux, celle du formulaire conservée sous le
    conseil qui ferme le groupe. */
-#mt-panel-courant .mt-courant-slot { margin-bottom: 0.55rem; }
-#mt-panel-courant .mt-courant-slot:last-of-type { margin-bottom: 0; }
+#mt-panel-courant .mt-courant-ligne { margin-bottom: 0.55rem; }
+#mt-panel-courant .mt-courant-ligne:last-of-type { margin-bottom: 0; }
 #mt-panel-courant .mt-courant-multi-hint { margin-bottom: 1.6rem; }
+/* LA PLACE DEMANDÉE, en retrait sous son courant : elle ne paraît qu'une fois
+   le courant choisi, et le décrochement dit qu'elle en dépend. Une ligne
+   plutôt qu'une colonne — le nom d'un courant est long, et deux menus côte à
+   côte se couperaient tous les deux sur un téléphone. */
+#mt-panel-courant .mt-courant-place { display: block; margin: 0.4rem 0 0 1.1rem; border-left: 2px solid var(--border,#d0c8b8); padding-left: 0.8rem; }
+#mt-panel-courant .mt-courant-place[hidden] { display: none; }
+#mt-panel-courant .mt-courant-place-label { display: block; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.7; margin-bottom: 0.25rem; }
+#mt-panel-courant .mt-courant-place-select { margin-bottom: 0; }
 /* Ce à quoi le cinéaste choisi est déjà rattaché : un encart discret sous le
    champ du nom, pour ne pas reproposer ce qui existe déjà. */
 #mt-panel-courant .mt-courant-deja { margin-top: 0.7rem; font-size: 14px; line-height: 1.45; color: var(--text,#111008); }
@@ -681,21 +689,30 @@
             <div class="prop-form-field">
               <label data-i18n="prop_nom_label">Nom *</label>
               <input type="text" id="prop-nom" aria-label="Nom" data-i18n-aria="prop_nom_label" placeholder="NOM" data-i18n-ph="prop_nom_ph" autocomplete="off">
-              <!-- Les capitales sont posées à la frappe (cf. initPropNomCapitales
-                   dans index.js) ; la case se décoche pour les noms de l'index
-                   qui portent une minuscule — McCAREY, DeMILLE, St. CLAIR —, et
-                   vaut aussi pour le nom du second membre d'un duo. -->
-              <label class="prop-caps-row" for="prop-nom-caps">
-                <input type="checkbox" id="prop-nom-caps" checked>
-                <span data-i18n="prop_nom_caps">Tout en capitales</span>
+              <!-- LES CAPITALES SONT LA RÈGLE DE CE CHAMP, pas une option : la
+                   case ne les commande donc pas, elle signale l'EXCEPTION. On
+                   la coche pour les noms de l'index qui portent une minuscule
+                   — McCAREY, DeMILLE, St. CLAIR —, et elle vaut aussi pour le
+                   nom du second membre d'un duo. Décochée par défaut, le champ
+                   remonte tout en capitales à la frappe (cf.
+                   initPropNomCapitales dans index.js). -->
+              <label class="prop-caps-row" for="prop-nom-minuscule">
+                <input type="checkbox" id="prop-nom-minuscule">
+                <span data-i18n="prop_nom_caps">Ce nom contient une minuscule</span>
               </label>
-              <div class="prop-field-hint" data-i18n="prop_nom_hint">Le nom passe en capitales tout seul. Décochez la case pour les noms qui portent une minuscule : l'index écrit McCAREY, DeMILLE, LaBRUCE, St. CLAIR.</div>
+              <div class="prop-field-hint" data-i18n="prop_nom_hint">Le nom passe en capitales tout seul. Cochez la case pour les rares noms qui portent une minuscule : l'index écrit McCAREY, DeMILLE, LaBRUCE, St. CLAIR.</div>
             </div>
           </div>
-          <!-- Deux pays de carrière, et non deux nationalités : une carrière
-               en deux temps (Sirk aux États-Unis, Tarkovski en Suède) porte
-               deux drapeaux sur sa fiche. Le second reste facultatif, comme
-               la colonne « pays2 » qu'il remplit. -->
+          <!-- Des pays de carrière, et non des nationalités : une carrière en
+               plusieurs temps (Sirk aux États-Unis, Tarkovski en Suède) porte
+               autant de drapeaux sur sa fiche. TROIS EMPLACEMENTS, colonnes
+               pays, pays2 et pays3 — les deux derniers facultatifs.
+
+               L'ORDRE EST CHRONOLOGIQUE, et seulement cela : le premier pays
+               est celui où la carrière a commencé, pas celui qui compte le
+               plus. D'où le contrôle de saisie : on ne renseigne pas le
+               troisième sans le deuxième, sans quoi le troisième serait en
+               réalité le deuxième. -->
           <div class="prop-form-row">
             <div class="prop-form-field">
               <label data-i18n="prop_pays_label">Pays de carrière *</label>
@@ -706,6 +723,11 @@
               <label><span data-i18n="prop_pays2_label">Second pays de carrière</span> <span style="font-weight:400;text-transform:none;letter-spacing:0" data-i18n="prop_pays2_optional">(facultatif)</span></label>
               <select id="prop-pays2" aria-label="Second pays de carrière" data-i18n-aria="prop_pays2_label" class="contrib-select"></select>
               <div class="prop-field-hint" data-i18n="prop_pays2_hint">À ne renseigner que pour une carrière faite dans deux cinémas, pas pour une double nationalité.</div>
+            </div>
+            <div class="prop-form-field">
+              <label><span data-i18n="prop_pays3_label">Troisième pays de carrière</span> <span style="font-weight:400;text-transform:none;letter-spacing:0" data-i18n="prop_pays2_optional">(facultatif)</span></label>
+              <select id="prop-pays3" aria-label="Troisième pays de carrière" data-i18n-aria="prop_pays3_label" class="contrib-select"></select>
+              <div class="prop-field-hint" data-i18n="prop_pays3_hint">Pour une carrière faite dans un troisième cinéma. À renseigner après le second, et dans l'ordre où la carrière s'est déroulée.</div>
             </div>
           </div>
           <div class="prop-form-row">
@@ -803,22 +825,56 @@
                  quatre rattachements d'un coup pour le même cinéaste. Chacun
                  part en base comme une proposition distincte — une ligne de
                  courant_proposals, une validation, une notification ; seul le
-                 fil Actualités les raconte ensemble. L'ordre des champs ne
-                 traduit aucune hiérarchie : c'est la modération qui affecte
-                 chaque courant validé au premier emplacement libre de la fiche. -->
-            <select id="mt-courant-select" aria-label="Courant" data-i18n-aria="mt_courant_label" class="contrib-select mt-courant-slot">
-              <option value="" data-i18n="mt_courant_select_default">Sélectionner un courant existant…</option>
-            </select>
-            <select id="mt-courant-select-2" aria-label="Autre courant (facultatif)" data-i18n-aria="mt_courant_label_autre" class="contrib-select mt-courant-slot">
-              <option value="" data-i18n="mt_courant_select_default_autre">Ajouter un autre courant (facultatif)…</option>
-            </select>
-            <select id="mt-courant-select-3" aria-label="Autre courant (facultatif)" data-i18n-aria="mt_courant_label_autre" class="contrib-select mt-courant-slot">
-              <option value="" data-i18n="mt_courant_select_default_autre">Ajouter un autre courant (facultatif)…</option>
-            </select>
-            <select id="mt-courant-select-4" aria-label="Autre courant (facultatif)" data-i18n-aria="mt_courant_label_autre" class="contrib-select mt-courant-slot">
-              <option value="" data-i18n="mt_courant_select_default_autre">Ajouter un autre courant (facultatif)…</option>
-            </select>
-            <div class="prop-field-hint mt-courant-multi-hint" data-i18n="mt_courant_multi_hint">Jusqu'à quatre rattachements peuvent être proposés en une fois pour le même cinéaste. L'ordre des champs ne traduit aucune hiérarchie.</div>
+                 fil Actualités les raconte ensemble.
+
+                 L'ORDRE DES CHAMPS NE TRADUIT TOUJOURS AUCUNE HIÉRARCHIE : il
+                 n'est que l'ordre de saisie. Ce qui compte désormais, c'est la
+                 PLACE demandée à côté de chaque courant choisi — le rang
+                 chronologique qu'il devrait occuper sur la fiche. Le menu de
+                 place n'apparaît qu'une fois un courant choisi, et seulement si
+                 la fiche a déjà des rattachements : sans eux, il n'y a qu'une
+                 place possible et rien à demander.
+
+                 CE N'EST QU'UN SOUHAIT, pas une écriture : il part en base dans
+                 courant_proposals.rang_souhaite, s'affiche prérempli dans la
+                 carte de modération, et c'est la modération qui tranche. -->
+            <div class="mt-courant-ligne">
+              <select id="mt-courant-select" aria-label="Courant" data-i18n-aria="mt_courant_label" class="contrib-select mt-courant-slot">
+                <option value="" data-i18n="mt_courant_select_default">Sélectionner un courant existant…</option>
+              </select>
+              <label class="mt-courant-place" id="mt-courant-place-wrap-1" hidden>
+                <span class="mt-courant-place-label" data-i18n="mt_courant_place_label">Place dans la chronologie</span>
+                <select id="mt-courant-place-1" class="contrib-select mt-courant-place-select" aria-label="Place dans la chronologie" data-i18n-aria="mt_courant_place_label"></select>
+              </label>
+            </div>
+            <div class="mt-courant-ligne">
+              <select id="mt-courant-select-2" aria-label="Autre courant (facultatif)" data-i18n-aria="mt_courant_label_autre" class="contrib-select mt-courant-slot">
+                <option value="" data-i18n="mt_courant_select_default_autre">Ajouter un autre courant (facultatif)…</option>
+              </select>
+              <label class="mt-courant-place" id="mt-courant-place-wrap-2" hidden>
+                <span class="mt-courant-place-label" data-i18n="mt_courant_place_label">Place dans la chronologie</span>
+                <select id="mt-courant-place-2" class="contrib-select mt-courant-place-select" aria-label="Place dans la chronologie" data-i18n-aria="mt_courant_place_label"></select>
+              </label>
+            </div>
+            <div class="mt-courant-ligne">
+              <select id="mt-courant-select-3" aria-label="Autre courant (facultatif)" data-i18n-aria="mt_courant_label_autre" class="contrib-select mt-courant-slot">
+                <option value="" data-i18n="mt_courant_select_default_autre">Ajouter un autre courant (facultatif)…</option>
+              </select>
+              <label class="mt-courant-place" id="mt-courant-place-wrap-3" hidden>
+                <span class="mt-courant-place-label" data-i18n="mt_courant_place_label">Place dans la chronologie</span>
+                <select id="mt-courant-place-3" class="contrib-select mt-courant-place-select" aria-label="Place dans la chronologie" data-i18n-aria="mt_courant_place_label"></select>
+              </label>
+            </div>
+            <div class="mt-courant-ligne">
+              <select id="mt-courant-select-4" aria-label="Autre courant (facultatif)" data-i18n-aria="mt_courant_label_autre" class="contrib-select mt-courant-slot">
+                <option value="" data-i18n="mt_courant_select_default_autre">Ajouter un autre courant (facultatif)…</option>
+              </select>
+              <label class="mt-courant-place" id="mt-courant-place-wrap-4" hidden>
+                <span class="mt-courant-place-label" data-i18n="mt_courant_place_label">Place dans la chronologie</span>
+                <select id="mt-courant-place-4" class="contrib-select mt-courant-place-select" aria-label="Place dans la chronologie" data-i18n-aria="mt_courant_place_label"></select>
+              </label>
+            </div>
+            <div class="prop-field-hint mt-courant-multi-hint" data-i18n="mt_courant_multi_hint">Jusqu'à quatre rattachements peuvent être proposés en une fois pour le même cinéaste. L'ordre des champs ne traduit aucune hiérarchie : c'est la place demandée à côté de chaque courant qui dit où il s'insère dans la carrière.</div>
 
             <div class="actions">
               <button class="btn-primary" id="mt-courant-btn-submit" data-i18n="mt_courant_btn_submit">Soumettre pour validation</button>

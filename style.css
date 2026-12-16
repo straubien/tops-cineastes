@@ -537,6 +537,34 @@
      et par submit.html (messages de succes). Definis ici une seule fois. */
   --vert:        #1a6b3a;
   --ambre:       #9c6b1f;
+
+  /* ── LE VOCABULAIRE DES TRANSITIONS ──────────────────────────────────
+     Trois durées, et pas une de plus. Elles ne sont pas décoratives : chacune
+     répond à une question différente, et c'est leur DISTINCTION qui fait que
+     le site a l'air tenu plutôt que lisse.
+
+     --t-micro (0.12s) : ce que le doigt commande — survol, focus, pression
+       d'un bouton. Doit paraître instantané : au-delà de 0.15s, le survol
+       « traîne » derrière la souris.
+     --t-etat  (0.22s) : ce qui change d'état — un onglet qui s'arme, un
+       panneau qui s'ouvre, une carte qui se déplie. Assez long pour qu'on
+       voie que quelque chose s'est passé, assez court pour ne pas attendre.
+     --t-entree (0.28s) : ce qui ARRIVE — une page, une fiche, un fil. C'est
+       la seule durée que l'œil a le temps de suivre, et elle n'est employée
+       que là où un contenu entier se substitue à un autre.
+
+     Et deux courbes. La sortie (--e-sortie) démarre vite et finit lentement :
+     c'est ce qu'on veut pour tout ce qui entre, parce que la fin lente donne
+     l'impression que l'élément se POSE. L'autre (--e-doux) est symétrique, et
+     sert à ce qui va et vient — un survol qui s'allume et s'éteint.
+
+     Le réglage « prefers-reduced-motion » du système ramène toutes ces durées
+     à 0.01ms, plus bas dans ce fichier, sans exception à prévoir ici. */
+  --t-micro:     0.12s;
+  --t-etat:      0.22s;
+  --t-entree:    0.28s;
+  --e-sortie:    cubic-bezier(0.22, 0.61, 0.36, 1);
+  --e-doux:      cubic-bezier(0.4, 0, 0.2, 1);
   /* Or des etiquettes de courant des fiches (#A8841E) : repris par la frise
      "Categories & Courants" et par les statistiques du back-office, pour un
      seul code couleur or = courant / rouge = categorie. --or sert de FOND
@@ -1282,16 +1310,39 @@ html.tc-mur-perso .splash-mur > i { --a: none; --b: none; }
   flex: 1;
 }
 
+/* ── LE CHANGEMENT DE PAGE ───────────────────────────────────────────────
+   Le mécanisme est celui de navigate() dans index.js : la page sortante perd
+   ses deux classes d'un coup, la page entrante reçoit « page-active »
+   (display: block), puis « visible » (opacity: 1) après un reflow forcé.
+   Il n'y a donc PAS de fondu croisé — l'ancienne page disparaît avant que la
+   nouvelle n'apparaisse — et c'est voulu : deux pages superposées le temps
+   d'une transition demanderaient de les sortir du flux, donc de figer leur
+   hauteur, pour un gain que personne ne remarquerait.
+
+   Ce qui change ici tient en trois points. La durée passe de 0.15s à
+   --t-entree : à 0.15s, le fondu ne se lit pas comme une transition mais
+   comme un CLIGNOTEMENT, ce qui est exactement l'effet qu'on cherchait à
+   éviter. La courbe de sortie fait que la page se pose au lieu de s'arrêter.
+   Et six pixels de montée donnent le sens de la lecture — le contenu vient
+   d'en bas, comme une page qu'on tourne — sans qu'aucun texte ne « glisse »
+   assez pour gêner.
+
+   `will-change` n'est PAS posé ici : il garderait une couche de composition
+   en mémoire pour chacune des pages du site, en permanence, alors que la
+   transition ne dure qu'un quart de seconde. */
 .page {
   display: none;
   opacity: 0;
-  transition: opacity 0.15s ease;
+  transform: translateY(6px);
+  transition: opacity var(--t-entree) var(--e-sortie),
+              transform var(--t-entree) var(--e-sortie);
 }
 .page.page-active {
   display: block;
 }
 .page.visible {
   opacity: 1;
+  transform: none;
 }
 
 /* ── RECHERCHE ───────────────────────────────────────────────── */
@@ -1342,14 +1393,23 @@ html.tc-mur-perso .splash-mur > i { --a: none; --b: none; }
   font-size: 22px;
   color: var(--brun-pale);
   line-height: 1;
-  transition: color 0.15s, transform 0.15s;
+  /* `background` était absent de la liste : le carré rouge de la lettre
+     choisie apparaissait et disparaissait d'un coup, alors même que la
+     couleur du caractère, elle, se dégradait. Les deux vont ensemble. */
+  transition: color var(--t-micro) var(--e-doux),
+              transform var(--t-micro) var(--e-doux),
+              background-color var(--t-micro) var(--e-doux);
+  /* Le padding de la lettre active est posé ici, transparent, plutôt
+     qu'ajouté avec elle : sans cela, les vingt-six lettres se décalaient
+     d'un ou deux pixels à chaque changement de sélection. */
+  padding: 2px 4px;
+  background-color: transparent;
 }
 .alpha-col.has-data:hover .alpha-char { color: var(--brun); transform: scale(1.15); }
 .alpha-col.active .alpha-char {
   color: var(--bg);
   transform: scale(1);
-  background: var(--rouge);
-  padding: 2px 4px;
+  background-color: var(--rouge);
 }
 .alpha-col.no-data .alpha-char { color: var(--border-dim); }
 
@@ -1502,14 +1562,37 @@ html.tc-mur-perso .splash-mur > i { --a: none; --b: none; }
   overflow-y: auto;
   padding: 4rem 2rem;
 }
-.fiche-overlay.visible { display: flex; justify-content: center; align-items: flex-start; }
+/* LE VOILE ENTRE EN FONDU, LUI AUSSI. Il surgissait d'un coup à 75 %
+   d'opacité pendant que la fiche, elle, montait en 0.28s : l'écran
+   s'assombrissait brutalement, puis la fiche arrivait. Les deux partent
+   maintenant ensemble et sur la même courbe, et c'est la seule correction qui
+   manquait pour que l'ouverture d'une fiche se lise d'un seul geste.
+
+   Une ANIMATION et non une transition : l'élément passe de display:none à
+   display:flex, et rien ne se transitionne entre deux display.
+
+   PAS DE FONDU DE SORTIE, EN REVANCHE, et ce n'est pas un oubli : la
+   fermeture peut enchaîner sur la réouverture d'une fiche précédente (voir
+   closeFiche dans index.js, et le clignotement en deux temps qu'il décrit).
+   Un voile qui s'attarderait le temps de sa sortie se superposerait à
+   l'ouverture suivante. La fermeture reste donc instantanée. */
+.fiche-overlay.visible {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  animation: voile-in var(--t-entree) var(--e-sortie);
+}
+@keyframes voile-in {
+  from { background-color: rgba(10,8,4,0); }
+  to   { background-color: rgba(10,8,4,0.75); }
+}
 .fiche {
   background: var(--bg-card);
   border: none;
   border-radius: 0;
   width: 100%;
   max-width: 720px;
-  animation: fiche-in 0.28s cubic-bezier(0.16,1,0.3,1);
+  animation: fiche-in var(--t-entree) var(--e-sortie);
   box-shadow: 8px 8px 0 var(--noir);
   overflow: hidden;
   position: relative;
@@ -1532,7 +1615,11 @@ html.tc-mur-perso .splash-mur > i { --a: none; --b: none; }
   content: none;
 }
 @keyframes fiche-in {
-  from { opacity: 0; transform: translateY(28px); }
+  /* 18 px et non 28 : la fiche parcourait presque un centimètre en un quart
+     de seconde, ce qui se voyait comme un mouvement plutôt que comme une
+     arrivée. Assez pour donner le sens de la lecture, pas assez pour que le
+     texte soit illisible pendant le trajet. */
+  from { opacity: 0; transform: translateY(18px); }
   to   { opacity: 1; transform: translateY(0); }
 }
 .fiche-back {
@@ -1656,6 +1743,37 @@ html.tc-mur-perso .splash-mur > i { --a: none; --b: none; }
 .tc-flag-historic {
   width: auto;
   height: 32px;
+}
+/* ── LA PASTILLE D'UN DRAPEAU MASQUÉ ────────────────────────────────────
+   Elle REMPLACE l'emblème d'un pays classé sensible (aujourd'hui le seul
+   Troisième Reich) au lieu de le retirer : les drapeaux d'une fiche à l'autre
+   restent alignés, et un drapeau absent n'a pas l'air d'une donnée manquante.
+   Le pays reste dans l'infobulle (cf. tcTitreDrapeauMasque dans utils.js).
+
+   AUCUNE TAILLE ICI, ET C'EST VOULU : la classe de contexte — .fiche-flag,
+   .tc-flag, .prop-flag, .ranking-flag… — donne déjà le gabarit, celui-là même
+   qu'aurait eu le drapeau. Cette règle ne pose que l'aspect, et vaut donc pour
+   tous les emplacements sans avoir à les énumérer.
+
+   Un aplat discret, une hachure à 45°, pas d'icône : une croix ou un œil barré
+   commenterait le contenu masqué. La hachure dit « quelque chose est ici, et
+   n'est pas montré », ce qui est exactement le cas. */
+.tc-flag-masque {
+  display: inline-block;
+  box-sizing: border-box;
+  background-color: var(--bg-card, #faf8f4);
+  background-image: repeating-linear-gradient(45deg,
+    transparent 0 3px, rgba(0,0,0,0.14) 3px 4px);
+  border: 1px solid var(--border, #d0c8b8);
+  box-shadow: none;
+  /* Le gabarit historique laisse « width: auto » : sans largeur propre, la
+     pastille s'écraserait à zéro dans un conteneur en flex. */
+  min-width: 1.4em;
+  cursor: help;
+}
+.dark .tc-flag-masque {
+  background-image: repeating-linear-gradient(45deg,
+    transparent 0 3px, rgba(255,255,255,0.16) 3px 4px);
 }
 .fiche-courant {
   display: flex;
@@ -3502,15 +3620,26 @@ li.tc-nc-sep:not(:first-child) { border-top: 0.5px solid var(--border-dark,#d0c8
   cursor: pointer;
   color: var(--text);
   position: relative;
+  transition: color var(--t-micro) var(--e-doux);
 }
 .actu-tab-btn:hover { color: var(--rouge-texte); }
 .actu-tab-btn.active { color: var(--rouge-texte); }
-.actu-tab-btn.active::after {
+/* LE SOULIGNEMENT EST TOUJOURS LÀ, et il s'ÉTIRE. Il n'apparaissait que sur
+   l'onglet actif, donc il surgissait d'un bloc à chaque changement. Posé sur
+   tous les onglets à l'échelle zéro, il croît depuis le centre vers ses deux
+   bords : le trait se déplace d'un onglet à l'autre au lieu de sauter, ce qui
+   dit lequel vient d'être quitté. */
+.actu-tab-btn::after {
   content: '';
   position: absolute;
   bottom: -2px; left: 0; right: 0;
   height: 2px;
   background: var(--rouge);
+  transform: scaleX(0);
+  transition: transform var(--t-etat) var(--e-sortie);
+}
+.actu-tab-btn.active::after {
+  transform: scaleX(1);
 }
 
 /* Filtres du fil Actualités (Tout / Tops / Courants / Cinéastes) */

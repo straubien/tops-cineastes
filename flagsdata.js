@@ -122,6 +122,28 @@ function tcFlagHtml(code, cssClass, titrePrefixe){
   var label = tcCountryLabel(code);
   var titre = titrePrefixe ? (titrePrefixe + ' : ' + label) : label;
   var cls = cssClass || 'tc-flag';
+
+  // ── DRAPEAU SENSIBLE : LA PASTILLE NEUTRE ──────────────────────────────
+  // Un seul code est concerné à ce jour — « dr », le Troisième Reich (cf.
+  // TC_PAYS_SENSIBLES dans utils.js). L'emblème ne paraît que si le cinéphile
+  // a coché « Contenus sensibles » dans son profil ; sinon il est REMPLACÉ,
+  // et non retiré, par un carré neutre de même gabarit. Le pays reste dans
+  // l'infobulle et dans le texte de remplacement : l'information de carrière
+  // ne se perd pas, et la fiche n'a pas l'air d'une fiche sans drapeau.
+  //
+  // LE DÉFAUT EST « MASQUÉ », Y COMPRIS SANS utils.js. Une page qui
+  // chargerait ce fichier seul n'a pas de quoi lire l'autorisation : la
+  // pastille vaut alors mieux que l'emblème.
+  if(typeof tcPaysSensible === 'function' && tcPaysSensible(code)
+     && !(typeof tcSensibleAutorise === 'function' && tcSensibleAutorise())){
+    var titreM = (typeof tcTitreDrapeauMasque === 'function') ? tcTitreDrapeauMasque(titre) : titre;
+    // La classe de contexte donne le gabarit (40 px sur une fiche, 22 px dans
+    // un portrait…), « tc-flag-masque » l'aspect : une seule règle CSS couvre
+    // ainsi tous les emplacements, sans en énumérer les préfixes.
+    return '<span class="'+cls+' tc-flag-masque" role="img"'
+      + ' aria-label="'+escapeHtml(titreM)+'" title="'+escapeHtml(titreM)+'"></span>';
+  }
+
   if(tcIsHistoricCode(code)) cls += ' ' + cls + '-historic';
   return '<img class="'+cls+'" src="'+url+'" alt="'+escapeHtml(titre)+'" title="'+escapeHtml(titre)+'" loading="lazy">';
 }
