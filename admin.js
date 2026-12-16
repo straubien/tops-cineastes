@@ -1808,6 +1808,11 @@ async function appliquerDevalidationCineaste(p, btn){
   showAdminNotice('Proposition « ' + r.cineaste + ' » dévalidée — la fiche est retirée de l\'index '
     + 'et la proposition est de nouveau en attente.', true);
   loadProposals();
+  // Le tableau de bord compte les fiches sur DATA.cineastes, qui vient de
+  // perdre la sienne, et les propositions en attente sur la base, qui vient
+  // d'en regagner une. `true` passe outre le cache de 25 s : sans lui, les
+  // deux compteurs restent ceux d'avant la dévalidation.
+  renderDashboard(true);
   refreshStatsIfActive();
   admPrevenirLeSite();
 }
@@ -1866,7 +1871,10 @@ async function insertCineasteFromProposal(p){
   var ins = await tcWithRetryTimeout(function(){ return sb.from('cineastes').insert(row).select('id'); }, { retries: 0 });
   if(ins && ins.error) return { error: ins.error, nom: nom };
   if(!ins || !ins.data || !ins.data.length) return { error: { message: 'droits insuffisants (policy INSERT sur cineastes ?)' }, nom: nom };
-  return { inserted: true, nom: nom };
+  // LA LIGNE ÉCRITE EST RENDUE À L'APPELANT. C'est elle qu'updateProposal
+  // ajoute au catalogue gardé en mémoire : DATA.cineastes n'est lu qu'une
+  // fois, au démarrage de la page, et une fiche créée ici n'y entrait jamais.
+  return { inserted: true, nom: nom, row: row };
 }
 
 // ── ENREGISTRER UNE PROPOSITION SANS CHANGER SON STATUT ────────────────
@@ -1967,10 +1975,30 @@ async function updateProposal(p, status, approveBtn, autreBtn, editFields){
   } else {
     showAdminNotice('✓ Proposition approuvée et cinéaste « ' + r.nom + ' » ajouté à l\'index.', true);
   }
+  // ── LE CATALOGUE EN MÉMOIRE SUIT LA BASE ────────────────────────────
+  // Geste symétrique du filtre d'appliquerDevalidationCineaste : sans lui, la
+  // fiche existait en base sans exister pour la page, et la tuile « Cinéastes
+  // indexés » du tableau de bord restait fausse jusqu'au rechargement complet
+  // — le rafraîchissement automatique de 30 s recomptait le même tableau.
+  if(r.inserted && r.row && DATA && DATA.cineastes){
+    var ficheNeuve = Object.assign({}, r.row);
+    // Une fiche qui vient de naître ne porte encore aucun rattachement, et le
+    // tableau est attendu tel quel par tcCourantIds() et par les statistiques.
+    ficheNeuve.courants = [];
+    DATA.cineastes.push(ficheNeuve);
+    cineastesIndex = DATA.cineastes.map(function(c){ return c && c.nom; })
+      .filter(function(n){ return typeof n === 'string'; });
+  }
   // Un nom vient d'entrer dans l'index : l'onglet du site, s'il est ouvert à
   // côté, le montre sans attendre (cf. admPrevenirLeSite).
   admPrevenirLeSite();
   loadProposals();
+  // LE `true` EST INDISPENSABLE : sans lui, le cache de 25 s du tableau de
+  // bord (DASH_CACHE_TTL) renvoie les compteurs d'avant — la tuile des
+  // cinéastes comme la carte « Propositions de cinéastes », qui vient de
+  // perdre une ligne en attente.
+  renderDashboard(true);
+  refreshStatsIfActive();
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -3163,6 +3191,10 @@ async function ficheAdmSupprimer(nom, btn){
 
   showAdminNotice('✓ « ' + nom + ' » supprimé de la base'
     + (detail.length ? ' — ' + detail.join(', ') + '.' : '.'), true);
+  // Une fiche de moins dans DATA.cineastes, donc une de moins dans la tuile
+  // « Cinéastes indexés » : c'est l'autre chemin par lequel le compte des
+  // fiches change, et il appelle le même rafraîchissement forcé.
+  renderDashboard(true);
   refreshStatsIfActive();
 }
 
@@ -3344,6 +3376,10 @@ async function approveThematic(id, apprBtn, rejBtn){
   if(!res.data || !res.data.length){ showAdminNotice('La validation n\'a pas abouti — vérifiez les droits de la table thematic_tops.', false); reenable(); return; }
   showAdminNotice('Top thématique validé.', true);
   loadThematicTops();
+  // Une ligne de moins en attente : la carte « Tops thématiques » du tableau
+  // de bord doit le montrer tout de suite. `true` passe outre le cache de
+  // 25 s (DASH_CACHE_TTL), qui renverrait sinon le compteur d'avant.
+  renderDashboard(true);
 }
 
 async function rejectThematic(id, apprBtn, rejBtn){
@@ -3360,6 +3396,9 @@ async function rejectThematic(id, apprBtn, rejBtn){
   if(!res.data || !res.data.length){ showAdminNotice('Le rejet n\'a pas abouti — vérifiez les droits de la table thematic_tops.', false); reenable(); return; }
   showAdminNotice('Top thématique rejeté.', true);
   loadThematicTops();
+  // Un rejet sort la ligne de la file d'attente exactement comme une
+  // validation : même compteur, même rafraîchissement forcé.
+  renderDashboard(true);
 }
 
 document.getElementById('btn-create-thematic').addEventListener('click', function(){ createThematic(); });
@@ -3644,6 +3683,9 @@ async function approveCourant(row, apprBtn, rejBtn, rang){
     + (r.deja_present ? ' (il y était déjà rattaché — seule la proposition a été validée).'
                       : ' au rang ' + r.rang + '.'), true);
   loadCourantProposals();
+  // La carte « Propositions de courants » du tableau de bord vient de perdre
+  // une ligne en attente ; le cache de 25 s la montrerait encore.
+  renderDashboard(true);
   refreshStatsIfActive();
   admPrevenirLeSite();
 }
@@ -3714,6 +3756,9 @@ async function appliquerDevalidationCourant(row, btn){
   showAdminNotice('« ' + row.courant + ' » dévalidé pour ' + row.cineaste_nom
     + ' — la proposition est de nouveau en attente.', true);
   loadCourantProposals();
+  // La proposition repart en attente : la carte « Propositions de courants »
+  // doit le montrer tout de suite, sans attendre l'expiration du cache.
+  renderDashboard(true);
   refreshStatsIfActive();
   admPrevenirLeSite();
 }
