@@ -1764,7 +1764,12 @@ async function devaliderCineaste(p, btn){
     admLigneCompte(nb(r.rattachements), 'rattachement à un courant perdu', 'rattachements à un courant perdus'),
     admLigneCompte(nb(r.commentaires), 'commentaire supprimé', 'commentaires supprimés'),
     admLigneCompte(nb(r.propositions_courants), 'proposition de courant supprimée', 'propositions de courant supprimées'),
-    admLigneCompte(nb(r.notifications), 'notification supprimée', 'notifications supprimées')
+    // LE COMPTE PORTE SUR TOUTES LES NOTIFICATIONS QUI NOMMENT LA FICHE, et
+    // non sur la seule validation qu'on défait : commentaires, courants
+    // validés, tops acceptés. Elles pointeraient sinon vers une fiche absente.
+    // Le libellé le dit, sans quoi un chiffre à deux chiffres surprendrait.
+    admLigneCompte(nb(r.notifications), 'notification du cinéphile supprimée',
+      'notifications des cinéphiles supprimées (toutes celles qui nomment la fiche)')
   ].join('\n');
 
   showConfirmModal(

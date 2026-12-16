@@ -193,8 +193,53 @@
 .mt-tab-panel.active { display: block; }
 
 /* ── Propositions cinéastes ──────────────────────────────────── */
-.prop-form-row { display: flex; gap: 12px; margin-bottom: 1rem; flex-wrap: wrap; }
-.prop-form-field { flex: 1; min-width: 120px; }
+/* ── UNE RANGÉE DE CHAMPS ────────────────────────────────────────────────
+   Les champs d'une rangée sont alignés LIGNE PAR LIGNE : les libellés
+   ensemble, les champs de saisie ensemble, les conseils ensemble. En
+   « flex », chaque champ était une boîte indépendante, et il suffisait qu'un
+   libellé passe sur deux lignes — « TROISIÈME PAYS DE CARRIÈRE (facultatif) »
+   contre « PAYS DE CARRIÈRE * » — pour que son menu descende d'un cran, seul.
+   Les trois menus de pays se retrouvaient à trois hauteurs différentes.
+
+   « subgrid » est fait exactement pour cela : la rangée définit les pistes,
+   et chaque champ y range ses propres éléments au lieu d'en créer. Les trois
+   pistes valent pour toute la bande, donc tous les libellés partagent la
+   hauteur du plus haut, et tous les menus commencent à la même ligne.
+
+   `span 4` couvre le cas le plus riche du formulaire — libellé, champ, case à
+   cocher et conseil, sous « Nom ». Un champ qui a moins d'éléments laisse les
+   dernières pistes vides : sans écart de ligne, elles ne mesurent rien et ne
+   décalent rien. Ce nombre est un PLAFOND, à relever si un champ reçoit un
+   cinquième élément, faute de quoi celui-ci se superposerait au précédent.
+
+   LE REPLI EST L'ÉTAT ACTUEL, et non une mise en page cassée : un navigateur
+   qui ne connaîtrait pas « subgrid » ignore la déclaration, chaque champ
+   redevient une grille ordinaire, et on retrouve l'alignement d'avant.
+
+   `auto-fit` remplace `flex-wrap` : au-dessous de deux fois 190 px, les
+   champs s'empilent d'eux-mêmes, et l'alignement vaut alors pour chaque bande
+   de la rangée, celles d'une seule colonne comprises. */
+.prop-form-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  column-gap: 12px;
+  /* AUCUN ÉCART DE LIGNE : il séparerait le libellé de son champ, puisque les
+     pistes sont maintenant celles de la rangée. L'écart entre rangées est
+     porté par la marge des champs, ci-dessous, qui sert des deux côtés — entre
+     deux rangées, et entre deux champs empilés sur écran étroit. */
+  row-gap: 0;
+}
+.prop-form-field {
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-row: span 4;
+  min-width: 0;
+  margin-bottom: 1rem;
+}
+/* CHACUN GARDE SA HAUTEUR PROPRE. Par défaut, un élément de grille s'étire sur
+   toute sa piste : un menu dont le voisin porte une marge basse se serait
+   étiré pour la combler, et aurait paru plus haut que les autres. */
+.prop-form-field > * { align-self: start; }
 .prop-form-field label { display: block; font-size: 13px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text,#111008); margin-bottom: 7px; }
 .prop-form-field input { width: 100%; box-sizing: border-box; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 18px; padding: 9px 13px; border: 1px solid var(--border,#d0c8b8); border-radius: 4px; background: var(--bg-card,#faf8f4); color: var(--text,#111008); outline: none; transition: border-color 0.2s, box-shadow 0.2s; }
 .prop-form-field input:focus { border-color: var(--rouge,#A33025); box-shadow: 0 0 0 3px rgba(163,48,37,0.12); }
@@ -212,8 +257,10 @@
 .prop-caps-row { display: flex; align-items: center; gap: 7px; margin-top: 8px; font-size: 13px; font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--text,#111008); opacity: 0.8; cursor: pointer; }
 .prop-caps-row input[type="checkbox"] { width: 15px; height: 15px; flex-shrink: 0; accent-color: var(--rouge,#A33025); cursor: pointer; }
 /* .contrib-select porte 1,6 rem de marge basse, prévus pour un formulaire
-   sans conseil dessous : ici le conseil appartient au champ, il se colle. */
-#prop-pays { margin-bottom: 0; }
+   sans conseil dessous : ici le conseil appartient au champ, il se colle.
+   LES TROIS PAYS SUIVENT LA MÊME RÈGLE, sans quoi la piste du menu prendrait
+   la hauteur du plus marginé et creuserait un blanc sous les trois. */
+#prop-pays, #prop-pays2, #prop-pays3 { margin-bottom: 0; }
 /* Les quatre emplacements de « Proposer un courant » forment un seul groupe :
    marge basse resserrée entre eux, celle du formulaire conservée sous le
    conseil qui ferme le groupe. */

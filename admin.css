@@ -399,13 +399,35 @@ body {
   color: var(--brun-pale);
   margin-bottom: 8px;
 }
+/* Les champs d'une grille sont alignés LIGNE PAR LIGNE : les micro-libellés
+   ensemble, les champs ensemble. Sans cela, il suffisait qu'un libellé passe
+   sur deux lignes — « TROISIÈME PAYS DE CARRIÈRE » contre « PAYS DE
+   CARRIÈRE » — pour que son menu descende de dix-sept pixels, tout seul.
+   « subgrid » donne aux deux pistes de la bande la hauteur du plus haut, et
+   chaque champ y range ses deux éléments au lieu d'en créer.
+   LE REPLI EST L'ÉTAT ACTUEL : un navigateur qui ignore « subgrid » retrouve
+   l'empilement d'avant, et non une grille cassée.
+   Tous les `.field-wrap` de ces grilles ont exactement DEUX éléments, le
+   libellé et le champ : d'où `span 2`. Un troisième se superposerait. */
 .fiche-adm-grille {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-  gap: 1rem;
+  column-gap: 1rem;
+  /* Aucun écart de ligne : il séparerait le libellé de son champ, puisque les
+     pistes sont celles de la grille. L'écart passe aux champs, ci-dessous. */
+  row-gap: 0;
+  margin-bottom: 0;
+}
+.fiche-adm-grille .field-wrap {
+  min-width: 0;
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-row: span 2;
   margin-bottom: 14px;
 }
-.fiche-adm-grille .field-wrap { min-width: 0; }
+/* Chacun garde sa hauteur propre : par défaut un élément de grille s'étire sur
+   toute sa piste, et un champ dont le voisin est plus haut aurait grossi. */
+.fiche-adm-grille .field-wrap > * { align-self: start; }
 .fiche-adm-grille .contrib-select,
 .fiche-adm-grille .autocomplete-input {
   width: 100%;
