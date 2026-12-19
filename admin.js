@@ -1089,6 +1089,41 @@ function buildSubmissionCard(s, container){
     body.appendChild(actionsDiv);
   }
 
+  // ── DÉVALIDER UN TOP DÉJÀ VALIDÉ ───────────────────────────────────────
+  // Jusqu'ici une validation ne se défaisait pas : le top restait sur le
+  // site, son entrée restait dans le fil d'actualités, la notification dans
+  // la boîte du cinéphile. Ce bouton défait les trois d'un seul mouvement et
+  // remet la soumission dans la file — où elle pourra être revalidée, ou
+  // rejetée. C'est le geste déjà offert pour les courants et pour les
+  // propositions de cinéastes, au même endroit de la carte, avec le même
+  // décompte annoncé avant d'appliquer.
+  //
+  // SEULEMENT LES TOPS, et c'est délibéré. Valider des favoris, des films
+  // favoris ou une présentation ÉCRASE le champ correspondant du profil, et
+  // l'ancienne valeur n'est conservée nulle part : « Dévalider » n'y
+  // rendrait rien, et le bouton promettrait ce qu'il ne peut pas tenir. La
+  // fonction SQL applique le même refus de son côté.
+  if(s.status === 'approved' && type === 'top'){
+    var devActions = document.createElement('div');
+    devActions.className = 'submission-actions';
+    var devTopBtn = document.createElement('button');
+    devTopBtn.className = 'btn-devalider';
+    devTopBtn.textContent = 'Dévalider';
+    devTopBtn.title = 'Retirer le top du site, supprimer la notification, et remettre la soumission en attente';
+    devTopBtn.addEventListener('click', function(e){
+      e.stopPropagation();
+      devaliderTop(s, devTopBtn);
+    });
+    devActions.appendChild(devTopBtn);
+    body.appendChild(devActions);
+
+    var devNote = document.createElement('div');
+    devNote.className = 'courant-rang-note';
+    devNote.textContent = 'Retire le top du site, supprime l\'actualité et la notification, et remet '
+      + 'la soumission en attente. Le décompte exact est affiché avant d\'appliquer.';
+    body.appendChild(devNote);
+  }
+
   // Texte brut (repliable)
   if(s.raw_text && type === 'top'){
     var rawDiv = document.createElement('div');
@@ -1345,6 +1380,91 @@ async function updateSubmission(id, status, submission){
   loadSubmissions();
   renderDashboard(true);
   return true;
+}
+
+// ── DÉVALIDER UN TOP DÉJÀ VALIDÉ ──────────────────────────────────────────
+// Deux appels, et le premier ne supprime rien : tc_admin_devalider_top
+// appelée avec p_confirmer = false se contente de compter, et c'est ce
+// compte-là qui s'écrit dans la fenêtre de confirmation. Annoncer « la
+// notification » avant d'en supprimer une qui n'existait plus, ou taire les
+// quatre notifications d'un top validé quatre fois, ce serait demander
+// d'approuver à l'aveugle.
+//
+// POURQUOI UNE FONCTION SQL, ET NON TROIS ÉCRITURES D'ICI. Le back-office a
+// bien le droit de modifier une soumission et de supprimer une notification,
+// mais il n'a PAS celui de LIRE la table `notifications` : la seule politique
+// de lecture ne montre à chacun que sa propre boîte. Un décompte fait depuis
+// le navigateur annoncerait donc toujours « 0 notification », juste avant
+// d'en supprimer une. C'est déjà la raison des deux autres dévalidations.
+async function devaliderTop(s, btn){
+  if(btn) btn.disabled = true;
+  var res;
+  try {
+    // Lecture seule : rejouable sans dommage, donc les relances par défaut.
+    res = await tcWithRetryTimeout(function(){
+      return sb.rpc('tc_admin_devalider_top', { p_submission_id: s.id, p_confirmer: false });
+    });
+  } catch(err){
+    showAdminNotice(messageRpcAbsent(err, 'tc_admin_devalider_top',
+      'A-FAIRE-DANS-SUPABASE-19-devalider-top.sql'), false);
+    if(btn) btn.disabled = false;
+    return;
+  }
+  if(btn) btn.disabled = false;
+  if(res.error){
+    console.error('[admin] décompte de la dévalidation : ' + (res.error.message || ''), res.error);
+    showAdminNotice(messageRpcAbsent(res.error, 'tc_admin_devalider_top',
+      'A-FAIRE-DANS-SUPABASE-19-devalider-top.sql'), false);
+    return;
+  }
+
+  var r = res.data || {};
+  var nb = function(v){ return typeof v === 'number' ? v : 0; };
+  var qui = r.cinephile || s.contributor_name || '?';
+  var quoi = r.cineaste || '?';
+  var recap = [
+    admLigneCompte(nb(r.films), 'film quitte le site', 'films quittent le site'),
+    admLigneCompte(nb(r.notifications), 'notification de validation supprimée',
+      'notifications de validation supprimées')
+  ].join('\n');
+
+  showConfirmModal(
+    'Dévalider le top de ' + qui + ' pour ' + quoi + ' ?\n\n' + recap
+      + (nb(r.validations) > 1 ? '\n\nCe top a déjà été validé ' + nb(r.validations)
+          + ' fois : le compteur recule d\'un cran, et non à zéro.' : '')
+      + '\n\nLa soumission repart en attente : elle réapparaîtra dans la file, et pourra être '
+      + 'revalidée ou rejetée. Son texte et ses films sont conservés tels quels — rien de ce '
+      + 'que le cinéphile a écrit n\'est perdu.'
+      + '\nL\'actualité du top disparaît du fil, puisqu\'elle se lit sur le statut.',
+    function(){ appliquerDevalidationTop(s, btn); }
+  );
+}
+
+async function appliquerDevalidationTop(s, btn){
+  if(btn) btn.disabled = true;
+  var res;
+  try {
+    res = await tcWithRetryTimeout(function(){
+      return sb.rpc('tc_admin_devalider_top', { p_submission_id: s.id, p_confirmer: true });
+    }, { retries: 0 });
+  } catch(err){ admErreur(null, err, 'dévalidation d\'un top'); if(btn) btn.disabled = false; return; }
+  if(btn) btn.disabled = false;
+  if(res.error){
+    console.error('[admin] dévalidation d\'un top : ' + (res.error.message || ''), res.error);
+    showAdminNotice(friendlyError(res.error), false);
+    return;
+  }
+
+  var r = res.data || {};
+  showAdminNotice('Top de ' + (r.cinephile || s.contributor_name || '?') + ' pour '
+    + (r.cineaste || '?') + ' dévalidé — la soumission est de nouveau en attente.', true);
+  loadSubmissions();
+  // La soumission repart en attente : le tableau de bord doit le montrer tout
+  // de suite. `true` passe outre le cache de 25 s, sans quoi les compteurs
+  // resteraient ceux d'avant la dévalidation.
+  renderDashboard(true);
+  refreshStatsIfActive();
+  admPrevenirLeSite();
 }
 
 function showSubmissionsError(msg){

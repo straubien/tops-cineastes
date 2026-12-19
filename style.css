@@ -4237,6 +4237,25 @@ li.tc-nc-sep:not(:first-child) { border-top: 0.5px solid var(--border-dark,#d0c8
      la marge qu'elle occupait, au-dessus du papillon. */
   margin-bottom: 1.1rem;
 }
+/* ── LE TITRE QUI PORTE UNE BASCULE ──────────────────────────────────
+   Une seule carte en a une aujourd'hui (les courants et catégories, en
+   « cinéastes » ou en « films dans les tops »). Le sélecteur se range à
+   droite du titre, sur la même ligne : il ne pousse pas le papillon vers
+   le bas, et la carte garde la hauteur qu'elle avait. La marge basse
+   passe du titre au bandeau, pour que l'écart au-dessus du papillon ne
+   bouge pas d'un pixel.
+   Sur un écran étroit, le sélecteur passe sous le titre plutôt que de
+   comprimer l'un ou l'autre. */
+.cmp-card-bandeau {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.2rem;
+  margin-bottom: 1.1rem;
+}
+.cmp-card-bandeau .cmp-card-head { margin-bottom: 0; }
+.cmp-mentions-toggle { margin-bottom: 0; }
 /* ── LE PAPILLON ─────────────────────────────────────────────────
    Cinq colonnes : la part du premier, son aile, le libellé, l'aile du
    second, sa part. Les deux ailes partagent la MÊME échelle — c'est toute

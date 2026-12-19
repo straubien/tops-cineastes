@@ -5850,6 +5850,27 @@ var _cmpRecherche='';
 var _cmpCalc=null;             // dernier calcul (points communs, portraits)
 var _cmpPortraitJeton=0;
 
+// ── CE QUE COMPTE LA CARTE DES COURANTS : DES CINÉASTES, OU DES FILMS ─────
+// La même bascule que sur la carte du portrait cinéphile (PP_MENTIONS_MODE),
+// et pour la même raison : la part portée par chaque étiquette ne disait
+// qu'une chose — la place des cinéastes rattachés à ce courant parmi ceux que
+// le cinéphile cite. C'est une mesure d'étendue, aveugle à l'épaisseur des
+// tops : dix cinéastes vus à trois films y pèsent plus lourd que trois
+// cinéastes vus à cinquante, alors que le cinéphile a passé bien plus de
+// temps sur les seconds. En « films », la part se lit sur le nombre de films
+// inscrits dans ces tops, et les rangées se reclassent en conséquence.
+//
+// LES DEUX COMPTES SONT DÉJÀ LÀ : tcPortraitAgreger rend courantCount et
+// courantFilmCount côte à côte, et le comparateur reçoit le même objet que le
+// portrait. La bascule ne demande donc rien de plus à la base — elle refait
+// seulement le papillon à partir de l'autre colonne.
+//
+// LE CHOIX EST PROPRE À CETTE PAGE, et ne touche pas celui des profils : on
+// peut vouloir lire une fiche en cinéastes et la comparaison en films. Il
+// tient en revanche pour la session, comme tous les autres réglages d'ici :
+// changer les deux cinéphiles comparés ne le remet pas à « cinéastes ».
+var CMP_MENTIONS_MODE='cineastes';   // 'cineastes' | 'films'
+
 function compareTagHtml(favA,favB){
   if(favA&&favB)return '<span class="compare-tag compare-tag-strong" title="'+escapeHtml(t('compare_tag_strong'))+'">★★</span>';
   if(favA||favB)return '<span class="compare-tag compare-tag-medium" title="'+escapeHtml(t('compare_tag_medium'))+'">★</span>';
@@ -5937,7 +5958,11 @@ function cmpAileHtml(r,pa,pb,max,k){
 //
 // `chrono` garde l'ordre naturel des rangées — les décennies se lisent dans le
 // temps ; partout ailleurs, les plus présentes d'abord.
-function cmpCarteHtml(titre, rangs, totalA, totalB, note, limite, chrono){
+//
+// `bascule` est le HTML d'un sélecteur à poser dans le titre, à droite — une
+// seule carte en a un aujourd'hui (les courants), et les autres l'omettent :
+// le titre garde alors exactement la forme qu'il avait.
+function cmpCarteHtml(titre, rangs, totalA, totalB, note, limite, chrono, bascule){
   if(!rangs.length)return '';
   var parts=rangs.map(function(r){
     return { r:r, pa:cmpPart(r.nA,totalA), pb:cmpPart(r.nB,totalB) };
@@ -5955,7 +5980,9 @@ function cmpCarteHtml(titre, rangs, totalA, totalB, note, limite, chrono){
   var lignes=affichees.map(function(x,k){ return cmpAileHtml(x.r,x.pa,x.pb,max,k); }).join('');
 
   return '<div class="cmp-card">'
-    +'<div class="cmp-card-head">'+escapeHtml(titre)+'</div>'
+    +(bascule
+      ? '<div class="cmp-card-bandeau"><div class="cmp-card-head">'+escapeHtml(titre)+'</div>'+bascule+'</div>'
+      : '<div class="cmp-card-head">'+escapeHtml(titre)+'</div>')
     +'<div class="cmp-papillon">'
       +'<div class="cmp-tete">'
         +'<span class="cmp-tete-a">'+escapeHtml(_cmpCalc.nomA)+'</span>'
@@ -6053,16 +6080,36 @@ function cmpRendrePortrait(){
     '',10,false);
 
   // 4) Les courants et catégories
-  var totCourA=cmpSomme(pa.courantCount),totCourB=cmpSomme(pb.courantCount);
-  var rangsCour=cmpRangs(pa.courantCount,pb.courantCount,totCourA,totCourB,function(id){
+  //
+  // LES DEUX MODES PARTENT DES MÊMES ÉTIQUETTES : courantFilmCount porte
+  // exactement les mêmes entrées que courantCount (cf. tcPortraitAgreger, où
+  // les deux compteurs se remplissent dans la même boucle). Ce qui change,
+  // c'est leur poids — donc leur rang, et donc lesquelles entrent dans les
+  // douze affichées. Une étiquette portée par beaucoup de cinéastes vus à
+  // deux films peut ainsi quitter la figure au profit d'une autre, portée par
+  // trois cinéastes vus à cinquante : c'est précisément ce que la bascule est
+  // là pour montrer.
+  var cmpFilms=(CMP_MENTIONS_MODE==='films');
+  var courA=cmpFilms?(pa.courantFilmCount||{}):pa.courantCount;
+  var courB=cmpFilms?(pb.courantFilmCount||{}):pb.courantCount;
+  var totCourA=cmpSomme(courA),totCourB=cmpSomme(courB);
+  var rangsCour=cmpRangs(courA,courB,totCourA,totCourB,function(id){
     // Courants et catégories s'écrivent pareil : ici ils se comparent sur le
     // même pied, et une mise en forme distincte laisserait croire à une
     // différence de nature entre deux rangées de la même figure.
     var label=tcCourantLabel(Number(id))||('#'+id);
     return { html:'<span>'+escapeHtml(label)+'</span>', texte:label };
   });
+  // La bascule reprend l'habillage de celle du portrait cinéphile
+  // (.ranking-toggle, emprunté aux Statistiques) : même geste, même aspect,
+  // aucune règle de style à inventer. Elle se pose dans le titre de la carte,
+  // à droite, et ne déplace donc pas le papillon d'un pixel.
+  var cmpBascule='<div class="ranking-toggle cmp-mentions-toggle">'
+    +'<button type="button" class="ranking-toggle-btn'+(cmpFilms?'':' active')+'" data-action="cmp-mentions-mode" data-mode="cineastes">'+escapeHtml(t('pp_mentions_mode_cineastes'))+'</button>'
+    +'<button type="button" class="ranking-toggle-btn'+(cmpFilms?' active':'')+'" data-action="cmp-mentions-mode" data-mode="films">'+escapeHtml(t('pp_mentions_mode_films'))+'</button>'
+    +'</div>';
   html+=cmpCarteHtml(t('pp_courants_categories'),rangsCour,totCourA,totCourB,
-    '',12,false);
+    '',12,false,cmpBascule);
 
   // 5) En activité / disparus — deux rangées, même figure que le reste
   if(pa.statutConnu||pb.statutConnu){
@@ -6343,6 +6390,13 @@ document.addEventListener('click',function(e){
       break;
     case 'pp-mentions-mode':
       tcPpMentionsMode(el.getAttribute('data-mode'));
+      break;
+    // La même bascule, côté comparateur. Elle refait le seul bloc concerné :
+    // les deux portraits sont déjà en mémoire dans _cmpCalc, et rien n'est
+    // redemandé à la base.
+    case 'cmp-mentions-mode':
+      CMP_MENTIONS_MODE=(el.getAttribute('data-mode')==='films')?'films':'cineastes';
+      cmpRendrePortrait();
       break;
     case 'courant-detail-sort':
       COURANT_DETAIL_SORT=el.getAttribute('data-mode')||'age';
