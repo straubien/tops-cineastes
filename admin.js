@@ -2427,12 +2427,43 @@ function ficheAdmMembre(valeur, i, scalairePourTous){
   return (i === 0 || scalairePourTous) ? valeur : null;
 }
 
-// Un entier d'année, ou null. Refuse ce qui n'est pas une année plausible
-// plutôt que d'écrire 19 ou 20250 dans la base.
+// Un entier d'année, « ? », ou null. Refuse ce qui n'est pas une année
+// plausible plutôt que d'écrire 19 ou 20250 dans la base.
+//
+// ── « ? » : L'ANNÉE INCONNUE, DISTINGUÉE DE L'ANNÉE NON RENSEIGNÉE ────────
+// Un champ vide dit « on n'a pas renseigné » ; il ne dit pas si quelqu'un a
+// cherché. Pour les cinéastes dont la date de naissance ou de mort est
+// réellement introuvable — et il y en a —, le point d'interrogation écrit ce
+// que le vide tait : la recherche a eu lieu, elle n'a rien donné. Le site
+// l'affiche tel quel (« ?–1983 », « 1913–? »), là où un champ vide le laisse
+// muet.
+//
+// RIEN À MIGRER EN BASE : les colonnes `naissance` et `deces` de la table
+// cineastes sont du jsonb — elles le sont pour les duos, qui y rangent un
+// tableau de deux valeurs — et acceptent donc une chaîne sans rien changer.
+// Les colonnes de cineaste_proposals, elles, sont des entiers : le « ? » ne
+// se saisit pas dans le formulaire public ni dans l'éditeur de proposition,
+// seulement ici, à la curation de la fiche.
+var FICHE_ADM_ANNEE_INCONNUE = '?';
+
+// ficheAdmAnnee rend quatre choses : un nombre, « ? », null (champ vide) ou
+// NaN (saisie refusée). Ce test isole la quatrième — et il ne peut PAS
+// s'écrire isNaN(v) : isNaN('?') vaut true, parce que isNaN convertit son
+// argument avant de le juger. Le refus et l'inconnu se confondraient, et
+// « ? » serait rejeté comme une faute de frappe.
+function ficheAdmAnneeRefusee(v){
+  return typeof v === 'number' && isNaN(v);
+}
+
 function ficheAdmAnnee(brut){
-  if(brut === '' || brut === null || brut === undefined) return null;
-  var n = parseInt(brut, 10);
-  if(isNaN(n) || n < 1800 || n > 2100) return NaN;   // NaN = saisie refusée
+  var txt = (brut === null || brut === undefined) ? '' : String(brut).trim();
+  if(txt === '') return null;
+  // On accepte les points d'interrogation pleine chasse et doubles, parce
+  // qu'un clavier les produit sans qu'on l'ait voulu, et qu'un refus sec
+  // ici n'apprendrait rien à personne.
+  if(/^[?？]+$/.test(txt)) return FICHE_ADM_ANNEE_INCONNUE;
+  var n = parseInt(txt, 10);
+  if(isNaN(n) || !/^\d{1,4}$/.test(txt) || n < 1800 || n > 2100) return NaN;   // NaN = saisie refusée
   return n;
 }
 
@@ -2628,15 +2659,24 @@ function renderFicheAdm(){
     var grille = document.createElement('div');
     grille.className = 'fiche-adm-grille';
 
+    // CES DEUX CHAMPS SONT TEXTUELS, ET NON NUMÉRIQUES. Un `type="number"`
+    // refuse le point d'interrogation au clavier : il n'y a pas moyen d'y
+    // écrire « ? », ni même de coller la valeur. Le contrôle de saisie ne
+    // disparaît pas pour autant — il passe de l'attribut à ficheAdmAnnee,
+    // qui n'accepte toujours qu'une année de 1800 à 2100, ou « ? ».
     var naissance = document.createElement('input');
-    naissance.type = 'number'; naissance.className = 'autocomplete-input';
-    naissance.placeholder = 'ex. 1940';
+    naissance.type = 'text'; naissance.className = 'autocomplete-input';
+    naissance.inputMode = 'numeric'; naissance.maxLength = 4;
+    naissance.placeholder = 'ex. 1940 — ou ? si inconnue';
+    naissance.title = 'Une année, ou « ? » quand elle est introuvable.';
     var vN = ficheAdmMembre(row.naissance, i, false);
     naissance.value = (vN === null || vN === undefined) ? '' : vN;
 
     var deces = document.createElement('input');
-    deces.type = 'number'; deces.className = 'autocomplete-input';
-    deces.placeholder = 'si applicable';
+    deces.type = 'text'; deces.className = 'autocomplete-input';
+    deces.inputMode = 'numeric'; deces.maxLength = 4;
+    deces.placeholder = 'si applicable — ou ? si inconnue';
+    deces.title = 'Une année, ou « ? » quand le cinéaste est mort à une date introuvable.';
     var vD = ficheAdmMembre(row.deces, i, false);
     deces.value = (vD === null || vD === undefined) ? '' : vD;
 
@@ -2657,6 +2697,9 @@ function renderFicheAdm(){
     // UNE ANNÉE DE DÉCÈS DÉCIDE DU STATUT. Les deux colonnes se contrediraient
     // sinon — une fiche « en activité » avec une date de mort — et c'est le
     // genre d'incohérence qu'une interface ne doit pas rendre possible.
+    // UN « ? » DÉCIDE AUSSI, et c'est voulu : il dit que le cinéaste est mort
+    // à une date qu'on n'a pas trouvée, pas qu'on ignore s'il est mort. Pour
+    // ce dernier cas, le champ reste vide et le statut « Non renseigné ».
     var accorderStatut = function(){
       if(deces.value){
         statut.value = '0';
@@ -2801,11 +2844,14 @@ function ficheAdmPreparerEnregistrement(estDuo, champs, paysSel, pays2Sel, pays3
     var i = membres[k];
     var n = ficheAdmAnnee(champs['naissance' + i].value);
     var d = ficheAdmAnnee(champs['deces' + i].value);
-    if(isNaN(n) || isNaN(d)){
-      showAdminNotice('Les années doivent être comprises entre 1800 et 2100.', false);
+    if(ficheAdmAnneeRefusee(n) || ficheAdmAnneeRefusee(d)){
+      showAdminNotice('Les années doivent être comprises entre 1800 et 2100, ou s\'écrire « ? » si elles sont introuvables.', false);
       return;
     }
-    if(n && d && d < n){
+    // Deux années ne se comparent que si ce sont deux années : un « ? » n'a
+    // pas de place sur l'axe du temps, et la cohérence qu'on vérifie ici ne
+    // peut rien dire de lui.
+    if(typeof n === 'number' && typeof d === 'number' && d < n){
       showAdminNotice('Une année de décès ne peut pas précéder l\'année de naissance.', false);
       return;
     }

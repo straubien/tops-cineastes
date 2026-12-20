@@ -1647,8 +1647,10 @@ function tcQualifiantHomonyme(nom){
   for(var i=0;i<liste.length;i++){ if(liste[i].nom === nom){ c = liste[i]; break; } }
   if(!c) return '';
   // Un duo range ses naissances dans un tableau : on prend celle du premier
-  // membre, comme partout ailleurs.
-  var n = Array.isArray(c.naissance) ? c.naissance[0] : c.naissance;
+  // membre, comme partout ailleurs. Une naissance notée « ? » ne qualifie
+  // personne — « CLARK (?), Larry » ne distinguerait pas deux fiches : on la
+  // traite donc comme une absence, et le suffixe prend le relais ci-dessous.
+  var n = tcAnneeNombre(Array.isArray(c.naissance) ? c.naissance[0] : c.naissance);
   if(n) return String(n);
   // Sans année renseignée, on retombe sur le suffixe lui-même : deux fiches
   // ne doivent JAMAIS être impossibles à distinguer à l'écran.
@@ -1700,6 +1702,22 @@ function tcFormatDeces(d){
   var apres=tcDecesApres(d);
   if(apres)return escapeHtml(t('date_deces_apres',apres));
   return (typeof d==='string')?escapeHtml(d):String(d);
+}
+// ── « ? » : UNE ANNÉE QUI S'AFFICHE MAIS NE SE CALCULE PAS ───────────────
+// Le back-office peut écrire « ? » dans l'année de naissance ou de décès
+// d'une fiche, pour dire que la date est introuvable et non qu'elle n'a pas
+// été cherchée (cf. ficheAdmAnnee, admin.js). Les colonnes `naissance` et
+// `deces` étant du jsonb, la valeur arrive ici telle quelle, en chaîne.
+//
+// À L'AFFICHAGE, ELLE N'A BESOIN DE RIEN : formatDateSimple la recopie comme
+// elle recopierait un nombre, et donne « ?–1983 » ou « 1913–? ». Mais partout
+// où une année sert à CALCULER — trier du plus vieux au plus jeune, départager
+// deux homonymes —, « ? » n'est pas un nombre et ne doit pas s'y glisser :
+// un tri le comparerait à des entiers, un Math.min rendrait NaN, et le
+// qualifiant d'homonyme afficherait « CLARK (?), Larry ». Cette fonction est
+// le passage obligé de ces usages-là : une année, ou rien.
+function tcAnneeNombre(v){
+  return (typeof v === 'number' && isFinite(v)) ? v : null;
 }
 function formatDateSimple(n,d,v){
   if(!n)return '';if(d)return n+'\u2013'+tcFormatDeces(d);if(v)return String(n);return String(n);
@@ -4951,12 +4969,15 @@ function openContribDetail(name){
 // Année de naissance utilisée pour le tri « plus vieux → plus jeune » de la
 // fiche courant/catégorie : pour un duo (naissance = tableau), on retient la
 // naissance la plus ancienne connue des deux membres.
+// Une naissance notée « ? » ne se range nulle part sur cet axe : elle sort du
+// tri comme une naissance absente, et la fiche se retrouve en fin de liste
+// avec les autres sans date.
 function tcCourantDetailBirthYear(c){
   if(c.duo&&Array.isArray(c.naissance)){
-    var vals=c.naissance.filter(function(n){return n;});
+    var vals=c.naissance.map(tcAnneeNombre).filter(function(n){return n;});
     return vals.length?Math.min.apply(null,vals):null;
   }
-  return c.naissance||null;
+  return tcAnneeNombre(c.naissance);
 }
 // Sélecteur de tri de la fiche courant/catégorie : 'age' (par défaut, du
 // plus vieux au plus jeune) ou 'alpha' (ordre alphabétique).
