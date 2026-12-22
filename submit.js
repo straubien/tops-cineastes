@@ -1038,6 +1038,110 @@ function tcEnregistrerMesContenusSensibles(){
   if(cb) cb.addEventListener('change', tcEnregistrerMesContenusSensibles);
 })();
 
+// ── LES DEUX RÉGLAGES PUBLICS (Mon profil > Confidentialité) ───────────────
+//
+// Ils vivent dans `contributors`, en LECTURE PUBLIQUE, et c'est voulu — à
+// l'inverse des contenus sensibles juste au-dessus. Ce que quelqu'un accepte
+// de VOIR ne regarde que lui ; ce que quelqu'un permet aux AUTRES DE FAIRE
+// doit pouvoir se lire par ces autres, sans être connecté :
+//
+//   export_autorise      le site public décide s'il pose les boutons Word/PDF
+//                        sur ce profil (cf. tops-export.js) ;
+//   nouveautes_en_gras   les fiches décident si les lignes du dernier envoi
+//                        paraissent en gras (cf. index.js).
+//
+// Même précaution que pour la présence : chaque lecture est ISOLÉE. Tant que
+// le fichier SQL n'est pas passé, la colonne n'existe pas, la base refuse
+// CETTE requête seule, et le reste de la page fonctionne normalement.
+//
+// Le DÉFAUT N'EST PAS LE MÊME DES DEUX CÔTÉS, et chacun se lit dans le sens où
+// une panne ne ment pas :
+//   · le téléchargement est FERMÉ par défaut — case décochée, et décochée
+//     aussi quand la lecture échoue, puisque le site ne l'ouvre alors à
+//     personne ;
+//   · le gras est ACTIF par défaut — case cochée, et cochée aussi quand la
+//     lecture échoue, puisque le site l'applique tant qu'on ne l'a pas refusé.
+// Dans les deux cas la case est en plus DÉSACTIVÉE, pour ne pas laisser croire
+// qu'un clic changera quelque chose.
+//
+// `champ` est écrit en clair, jamais construit : il part dans une requête.
+function _tcReglagePublic(champ, idCase, idIndispo, idOk, defautSiPanne){
+  return {
+    charger: function(){
+      var cb = document.getElementById(idCase);
+      if(!cb || !currentContributor) return;
+      var monId = currentContributor.id;
+      function indisponible(){
+        cb.checked = defautSiPanne;
+        cb.disabled = true;
+        var ind = document.getElementById(idIndispo);
+        if(ind) ind.style.display = '';
+      }
+      sb.from('contributors').select(champ).eq('id', monId).single().then(function(res){
+        if(res && res.error){
+          indisponible();
+          console.warn('[' + champ + '] reglage indisponible. Reponse de la base : '
+            + (res.error.message || res.error));
+          return;
+        }
+        var v = res && res.data ? res.data[champ] : undefined;
+        // Seul un refus explicite décoche le gras ; seul un oui explicite
+        // coche le téléchargement. D'où la lecture par le défaut, et non par
+        // la valeur : une colonne vide vaut ce que la colonne vaut par défaut.
+        cb.checked = (v === undefined || v === null) ? defautSiPanne : (v === true);
+      }).catch(function(){ indisponible(); });
+    },
+    enregistrer: function(){
+      var cb = document.getElementById(idCase);
+      if(!cb || !currentContributor) return;
+      var monId = currentContributor.id;      // lu AVANT l'attente réseau
+      var valeur = cb.checked;
+      var maj = {};
+      maj[champ] = valeur;
+      cb.disabled = true;
+      tcWithRetryTimeout(function(){
+        return sb.from('contributors').update(maj).eq('id', monId).select('id');
+      }).then(function(res){
+        cb.disabled = false;
+        if(res && res.error){
+          cb.checked = !valeur;               // on remet la case dans son état réel
+          if(typeof tcIsAuthError === 'function' && tcIsAuthError(res.error)) tcNotifyAuthExpired();
+          alert(tcTexte('sp_presence_err', 'Le choix n\'a pas pu être enregistré : ') + friendlyError(res.error));
+          return;
+        }
+        if(!res || !res.data || !res.data.length){
+          cb.checked = !valeur;
+          alert(tcTexte('sp_presence_err', 'Le choix n\'a pas pu être enregistré : ')
+                + tcTexte('droits_insuffisants', 'Droits insuffisants.'));
+          return;
+        }
+        if(currentContributor) currentContributor[champ] = valeur;
+        var ok = document.getElementById(idOk);
+        if(ok){ ok.style.display = ''; setTimeout(function(){ ok.style.display = 'none'; }, 2500); }
+      }).catch(function(err){
+        cb.disabled = false;
+        cb.checked = !valeur;
+        alert(tcTexte('sp_presence_err', 'Le choix n\'a pas pu être enregistré : ') + friendlyError(err));
+      });
+    }
+  };
+}
+
+var TC_REGLAGE_EXPORT = _tcReglagePublic('export_autorise', 'export-autorise', 'export-indispo', 'export-saved', false);
+var TC_REGLAGE_GRAS   = _tcReglagePublic('nouveautes_en_gras', 'nouveautes-gras', 'gras-indispo', 'gras-saved', true);
+
+function tcChargerMesReglagesPublics(){
+  TC_REGLAGE_EXPORT.charger();
+  TC_REGLAGE_GRAS.charger();
+}
+
+(function(){
+  var cbExp = document.getElementById('export-autorise');
+  if(cbExp) cbExp.addEventListener('change', function(){ TC_REGLAGE_EXPORT.enregistrer(); });
+  var cbGras = document.getElementById('nouveautes-gras');
+  if(cbGras) cbGras.addEventListener('change', function(){ TC_REGLAGE_GRAS.enregistrer(); });
+})();
+
 document.getElementById('btn-submit-presentation').addEventListener('click', async function(){
   if(!currentContributor) return;
   var texte = document.getElementById('presentation-textarea').value.trim();
@@ -1207,6 +1311,7 @@ function initProfil(){
 
   tcChargerMonConsentement();
   tcChargerMesContenusSensibles();
+  tcChargerMesReglagesPublics();
 
   // Rendre les vues lecture
   refreshProfilViews();

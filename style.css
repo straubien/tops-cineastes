@@ -3224,6 +3224,18 @@ html.tc-mur-perso .splash-mur > i { --a: none; --b: none; }
    sans classement) : il n'y aurait alors rien à séparer. */
 li.tc-nc-sep:not(:first-child) { border-top: 0.5px solid var(--border-dark,#d0c8b8); margin-top: 6px; }
 
+/* ── LES LIGNES AJOUTÉES AU DERNIER ENVOI ──────────────────────────────────
+   Un top qui vient d'être posté ou retouché montre en gras les lignes QUE CET
+   ENVOI A AJOUTÉES : un cinéphile de passage voit ainsi d'un coup d'œil ce qui
+   a bougé, sans comparer deux listes de mémoire. Le gras tient jusqu'à la
+   retouche suivante, qui refait le calcul.
+
+   C'est la LIGNE ENTIÈRE qui passe en gras, numéro compris : le numéro vient
+   d'un compteur CSS (::before), et il hérite du poids de son <li> sans qu'on
+   ait à le redire. Le réglage se décoche dans « Mon profil > Confidentialité »,
+   et chaque cinéphile ne décide que pour ses propres tops. */
+.fiche-contrib-films li.tc-nouv { font-weight: 700; }
+
 /* La case à cocher des formulaires et la zone de saisie qu'elle dévoile.
    Définies ici, et non dans le <style> de index.html, parce que le back-office
    s'en sert aussi : style.css est le seul fichier chargé par les trois pages.
@@ -3306,7 +3318,15 @@ li.tc-nc-sep:not(:first-child) { border-top: 0.5px solid var(--border-dark,#d0c8
 .dark .textarea-hint { color: var(--text); }
 .film-titre { font-family: 'Times New Roman', serif; font-size: 20px; flex: 1; }
 .film-annee { font-family: system-ui, sans-serif; font-size: 13px; color: var(--text,#111008); white-space: nowrap; }
-.film-note { font-family: system-ui, sans-serif; font-size: 13px; font-style: italic; color: var(--text,#111008); white-space: normal; flex: 0 0 100%; order: 3; margin-top: 2px; width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; overflow-wrap: break-word; word-break: break-word; hyphens: auto; line-height: 1.35; }
+.film-note { font-family: system-ui, sans-serif; font-size: 13px; font-style: italic; color: var(--text,#111008); white-space: normal; margin-left: 5px; max-width: 100%; box-sizing: border-box; overflow-wrap: break-word; line-height: 1.35; }
+/* LA MENTION SUIT LE TITRE, SAUF QUAND ELLE EST TRÈS LONGUE.
+   Elle est désormais posée DANS le span du titre (cf. index.js) : elle coule
+   donc à la suite du texte, et se replie toute seule quand la place manque,
+   sans toucher à la colonne de l'année ni au repli des titres longs.
+   Au-delà du seuil de TC_NOTE_LONGUE caractères — « réal. Yves Hanchar, Pierre
+   Charles Rochette, François Vanderveken & Isabelle Willems », chez Akerman —
+   elle reprend sa ligne à elle : à côté du titre, elle le noierait. */
+.film-note-bloc { display: block; margin-left: 0; margin-top: 2px; }
 .submit-note { font-size: 16px; font-style: italic; color: var(--text,#111008); }
 .result-title { font-size: 13px; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: var(--rouge-texte,#A33025); display: flex; align-items: center; gap: 8px; margin-bottom: 1rem; }
 .result-title::before { content: ''; display: inline-block; width: 6px; height: 6px; background: var(--rouge,#A33025); }

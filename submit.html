@@ -479,6 +479,45 @@ body { background: var(--bg); color: var(--text); font-family: var(--font); min-
         <div class="sp-consentement-note" id="sensible-indispo" style="display:none" data-i18n="sp_presence_indispo">Réglage indisponible pour le moment.</div>
       </div>
     </div>
+
+    <!-- TÉLÉCHARGEMENT DES TOPS PAR LES AUTRES : décoché au départ, et pour
+         les comptes existants aussi. C'est la case qui ouvre le
+         téléchargement, jamais l'inverse. Le réglage est PUBLIC
+         (contributors.export_autorise) : il décide de ce que les autres
+         peuvent faire, et doit donc se lire sans être connecté. -->
+    <div class="sp-section">
+      <div class="sp-section-header">
+        <div class="sp-section-title" data-i18n="sp_export_titre">Téléchargement de mes tops</div>
+      </div>
+      <div class="sp-view sp-consentement-bloc">
+        <label class="sp-consentement" for="export-autorise">
+          <input type="checkbox" id="export-autorise">
+          <span data-i18n="sp_export_label">Autoriser les autres cinéphiles à télécharger mes tops</span>
+        </label>
+        <div class="sp-consentement-note" data-i18n="sp_export_note">Chacun peut déjà télécharger ses propres tops en Word ou en PDF, depuis son profil. Cochez cette case pour que les autres cinéphiles du site le puissent aussi, sur votre profil. Le fichier ne contient que ce qui est déjà public : vos tops en ligne et vos tops thématiques validés.</div>
+        <div class="avatar-success" id="export-saved" style="display:none" data-i18n="sp_presence_ok">✓ Choix enregistré</div>
+        <div class="sp-consentement-note" id="export-indispo" style="display:none" data-i18n="sp_presence_indispo">Réglage indisponible pour le moment.</div>
+      </div>
+    </div>
+
+    <!-- LIGNES AJOUTÉES EN GRAS : cochée au départ, contrairement aux deux
+         précédentes. Elle ne révèle rien qui ne soit déjà en ligne — un top
+         publié est public — elle dit seulement ce que le dernier envoi a
+         ajouté. D'où un défaut actif, et un refus possible. -->
+    <div class="sp-section">
+      <div class="sp-section-header">
+        <div class="sp-section-title" data-i18n="sp_gras_titre">Lignes ajoutées</div>
+      </div>
+      <div class="sp-view sp-consentement-bloc">
+        <label class="sp-consentement" for="nouveautes-gras">
+          <input type="checkbox" id="nouveautes-gras" checked>
+          <span data-i18n="sp_gras_label">Montrer en gras les lignes que j'ajoute à mes tops</span>
+        </label>
+        <div class="sp-consentement-note" data-i18n="sp_gras_note">Quand vous postez ou retouchez un top, les lignes que cet envoi ajoute paraissent en gras sur la fiche du cinéaste, jusqu'à votre retouche suivante : les autres cinéphiles voient ainsi d'un coup d'œil comment votre top évolue. Décochez si vous préférez que vos tops s'affichent d'un seul tenant.</div>
+        <div class="avatar-success" id="gras-saved" style="display:none" data-i18n="sp_presence_ok">✓ Choix enregistré</div>
+        <div class="sp-consentement-note" id="gras-indispo" style="display:none" data-i18n="sp_presence_indispo">Réglage indisponible pour le moment.</div>
+      </div>
+    </div>
     </div>
 
   </div>

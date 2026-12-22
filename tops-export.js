@@ -2,15 +2,24 @@
 //  TÉLÉCHARGEMENT DES TOPS D'UN CINÉPHILE — Word (.docx) et PDF
 // ═══════════════════════════════════════════════════════════════════════════
 //
-//  Chargé par index.html seulement. Le bouton n'apparaît que sur SON propre
-//  profil (cf. renderProfil dans index.js) : on n'exporte pas les tops d'un
-//  autre.
+//  Chargé par index.html seulement. Le bouton paraît sur SON propre profil,
+//  et sur celui de tout cinéphile ayant coché « autoriser le téléchargement de
+//  mes tops » dans Mon profil > Confidentialité. La case est DÉCOCHÉE par
+//  défaut : personne n'est exporté sans l'avoir permis. Le réglage vit dans
+//  contributors.export_autorise — colonne publique, puisqu'elle décide de ce
+//  que les AUTRES peuvent faire — et le site le lit au chargement
+//  (TC_EXPORT_AUTORISE dans index.js).
 //
-//  Seuls les tops enregistrés dans Supabase sont concernés. Les deux
-//  collections importées à la main — muzard.json et cnudde.json — restent en
-//  dehors : la première EST le document Word qui a servi de modèle ici, et la
-//  seconde n'a plus de propriétaire pour la réclamer. tcExportTopsPossible()
-//  le vérifie, et le bouton ne s'affiche pas sur ces deux profils.
+//  Trois provenances de tops, un seul fichier à l'arrivée :
+//    · les soumissions approuvées et la table « tops », pour les cinéphiles du
+//      site — c'est SUPABASE_TOPS, que le site charge déjà ;
+//    · muzard.json et cnudde.json, les deux collections importées à la main,
+//      lues dans MUZARD_TOPS et CNUDDE_TOPS. Elles étaient jusqu'ici hors
+//      d'atteinte : leurs tops ne passent pas par la base, et la collecte ne
+//      savait lire que la base.
+//
+//  Le contrôle d'accès reste du côté de la base pour tout le reste : un top
+//  n'est exportable que parce qu'il est déjà public sur le site.
 //
 //  AUCUNE BIBLIOTHÈQUE EXTERNE. Le site est servi par GitHub Pages sous une
 //  CSP stricte (« default-src 'self' ») : tout est écrit ici, en vanilla.
@@ -103,10 +112,36 @@ var _tcExpEnCours = false;   // un seul export à la fois
 //  1. COLLECTE DES DONNÉES
 // ═══════════════════════════════════════════════════════════════════════════
 
-// Ce cinéphile a-t-il des tops exportables, et est-ce bien le sien ?
-// Appelé par renderProfil (index.js) pour décider d'afficher les boutons.
+// Les deux collections importées à la main, et leur liste de tops.
+// Déclarées ici, et non dans la collecte, parce que trois fonctions les
+// interrogent : savoir si l'export est possible, compter, puis collecter.
+var TC_EXP_JSON = {
+  'MATHIEU MUZARD': function(){ return window.MUZARD_TOPS; },
+  'KARINE CNUDDE':  function(){ return window.CNUDDE_TOPS; }
+};
+function _tcExpTopsJson(jsonName){
+  var lire = TC_EXP_JSON[jsonName];
+  var tops = lire ? lire() : null;
+  return Array.isArray(tops) ? tops : null;
+}
+
+// Ce cinéphile a-t-il des tops exportables, et a-t-on le droit de les prendre ?
+// Appelé par tcBoutonsListeTopsHtml (index.js) pour décider d'afficher les
+// boutons — et redit noir sur blanc au moment de fabriquer le fichier.
+//
+// LA PERMISSION EST CELLE DU PROPRIÉTAIRE, PAS CELLE DU VISITEUR : chacun
+// exporte toujours les siens, et n'exporte ceux d'un autre que si cet autre
+// l'a permis. Tant que le fichier SQL n'est pas passé, la colonne n'existe
+// pas, TC_EXPORT_AUTORISE reste vide, et seul le propriétaire est servi —
+// exactement le comportement d'avant.
 function tcExportTopsPossible(jsonName){
-  if(!jsonName || jsonName !== window.currentUserJsonName) return false;
+  if(!jsonName) return false;
+  if(jsonName !== window.currentUserJsonName){
+    var permis = window.TC_EXPORT_AUTORISE && window.TC_EXPORT_AUTORISE[jsonName];
+    if(permis !== true) return false;
+  }
+  var json = _tcExpTopsJson(jsonName);
+  if(json && json.length) return true;
   var sb = window.SUPABASE_TOPS && window.SUPABASE_TOPS[jsonName];
   return !!sb && Object.keys(sb).length > 0;
 }
@@ -115,6 +150,14 @@ function tcExportTopsPossible(jsonName){
 // chargées à la demande : on les réclame avant de commencer, sinon le fichier
 // ne contiendrait que des noms de cinéastes.
 function _tcExpCollecterTops(jsonName){
+  // Les deux collections importées à la main sont déjà en mémoire, en entier :
+  // elles viennent d'un fichier, pas de la base, et rien n'est à attendre.
+  var json = _tcExpTopsJson(jsonName);
+  if(json){
+    return Promise.resolve(json.slice().map(function(top){
+      return { cineaste: top.cineaste, films: Array.isArray(top.films) ? top.films : [] };
+    }));
+  }
   var sb = window.SUPABASE_TOPS && window.SUPABASE_TOPS[jsonName];
   if(!sb) return Promise.resolve([]);
   var attendre = (typeof window.tcFilmsCinephileCharges === 'function'
@@ -135,12 +178,16 @@ function _tcExpCollecterTops(jsonName){
   });
 }
 
-// Les tops thématiques validés du cinéphile connecté. Au mieux : si la
-// requête échoue, le reste du fichier part quand même, et l'appelant
-// prévient. On ne lit que ses propres tops (contributor_id), et seulement
-// ceux qui sont publiés (status approved), comme la page Thèmes.
-function _tcExpCollecterThematiques(){
-  var id = window.currentUserContribId;
+// Les tops thématiques validés du cinéphile dont on fabrique le fichier — pas
+// forcément celui qui clique. Au mieux : si la requête échoue, le reste du
+// fichier part quand même, et l'appelant prévient. On ne lit que ceux qui sont
+// publiés (status approved), comme la page Thèmes : rien ici n'ouvre l'accès à
+// un top qui ne serait pas déjà visible de tous.
+function _tcExpCollecterThematiques(jsonName){
+  var id = (jsonName && jsonName !== window.currentUserJsonName
+            && typeof window.tcContribIdByName === 'function')
+    ? window.tcContribIdByName(jsonName)
+    : window.currentUserContribId;
   if(!id || typeof window.TC_SB === 'undefined' || !window.TC_SB){
     return Promise.resolve({ liste: [], echec: false });
   }
@@ -833,15 +880,15 @@ function tcExportTops(jsonName, format){
   // Un seul export à la fois : fabriquer 1 300 tops prend une seconde ou deux,
   // et deux clics de suite ne doivent pas lancer deux fabrications.
   if(_tcExpEnCours) return Promise.resolve();
-  // Chacun n'exporte que ses propres tops, et seulement s'ils viennent de
-  // Supabase. Le bouton n'est posé qu'à cette condition (cf. renderProfil) ;
+  // Ses propres tops, ou ceux d'un cinéphile qui a permis leur téléchargement.
+  // Le bouton n'est posé qu'à cette condition (cf. tcBoutonsListeTopsHtml) ;
   // ce test ne fait que l'écrire noir sur blanc.
   if(!tcExportTopsPossible(jsonName)) return Promise.resolve();
 
   _tcExpEnCours = true;
   tcShowBanner('tc-exp-banner', t('exp_en_cours'), '#4a4a4a');
 
-  return Promise.all([_tcExpCollecterTops(jsonName), _tcExpCollecterThematiques()])
+  return Promise.all([_tcExpCollecterTops(jsonName), _tcExpCollecterThematiques(jsonName)])
     .then(function(res){
       var collecte = res[0], them = res[1];
       // Un top sans films est un top dont la liste n'est pas arrivée : on ne

@@ -93,6 +93,103 @@ function tcMapsCinephiles(){
   return _tcMapsCinephiles;
 }
 
+// ── LA MENTION ENTRE PARENTHESES APRES UN TITRE ───────────────────
+//
+// C'est le champ `note` des films de muzard.json et de cnudde.json : « co-real.
+// Revaz Chkheidze », « segment », « version de 1952 ». Elle s'ecrit A LA SUITE
+// du titre, dans le meme span (cf. tcFilmTitreHtml / tcFilmTitreEl) : elle
+// coule alors avec le texte et se replie d'elle-meme quand la place manque,
+// sans deranger ni la colonne de l'annee ni le repli des titres longs.
+//
+// Au-dela de ce seuil, elle reprend une ligne a elle : « real. Yves Hanchar,
+// Pierre Charles Rochette, Francois Vanderveken & Isabelle Willems » (84
+// caracteres, chez Akerman) noierait le titre a cote duquel elle se poserait.
+// Le seuil porte sur la mention seule, et non sur le couple titre + mention :
+// c'est la longueur de la mention qui decide, comme la demande le dit.
+var TC_NOTE_LONGUE=55;
+
+function tcNoteClasse(note){
+  return String(note).length>TC_NOTE_LONGUE?'film-note film-note-bloc':'film-note';
+}
+
+// Le titre d'un film, mention comprise, en HTML puis en DOM : les deux listes
+// de films du site se construisent l'une en chaine, l'autre en elements, et
+// doivent rendre exactement la meme chose.
+function tcFilmTitre(f){
+  if(typeof f==='string')return f;
+  return (f&&f.titre)?String(f.titre):'';
+}
+function tcFilmTitreHtml(f){
+  var titre=tcFilmTitre(f);
+  var note=(f&&f.note)
+    ?'<span class="'+tcNoteClasse(f.note)+'">('+escapeHtml(String(f.note))+')</span>'
+    :'';
+  return '<span class="fiche-muzard-film">'+escapeHtml(titre)+note+'</span>';
+}
+function tcFilmTitreEl(f){
+  var s1=document.createElement('span');
+  s1.className='fiche-muzard-film';
+  s1.appendChild(document.createTextNode(tcFilmTitre(f)));
+  if(f&&f.note){
+    var sn=document.createElement('span');
+    sn.className=tcNoteClasse(f.note);
+    sn.textContent='('+f.note+')';
+    s1.appendChild(sn);
+  }
+  return s1;
+}
+
+// ── LES LIGNES AJOUTEES AU DERNIER ENVOI ──────────────────────────
+//
+// Un top qui vient d'etre poste ou retouche montre en gras LES LIGNES QUE CET
+// ENVOI A AJOUTEES. Deux provenances, un seul affichage :
+//
+//   • les tops envoyes depuis le site portent le drapeau `nouv` sur les films
+//     ajoutes, pose a la soumission (cf. mtSubmitTops) et refait a chaque
+//     retouche. Meme principe que le drapeau `nc` des films « vus mais non
+//     classes » : rien a charger de plus, rien a recalculer a l'affichage ;
+//   • muzard.json et cnudde.json n'ont pas de drapeau a porter — personne ne
+//     les saisit ligne a ligne. C'est le site qui compare deux versions, et
+//     range le resultat en base (cf. tcChargerNouveautesJson).
+//
+// LA CLEF D'UN FILM EST SON TITRE ET SON ANNEE, ET RIEN D'AUTRE. Ni le rang,
+// ni la mention, ni le drapeau `nc` : un film qui monte de la 12e a la 3e
+// place n'est pas une ligne ajoutee, et une mention corrigee non plus.
+function tcFilmCle(f){
+  if(!f)return '';
+  var titre=(typeof f==='string')?f:(f.titre||'');
+  var annee=(typeof f==='string')?'':(f.annee||'');
+  return normStr(String(titre))+'\u0001'+String(annee||'');
+}
+
+// Les nouveautes des deux collections importees : source → { cineaste → clefs }.
+// Vide tant que la lecture en base n'a pas repondu, ou si elle echoue : aucune
+// ligne n'est alors mise en gras, ce qui est exactement l'etat d'avant.
+var TC_JSON_NOUVEAUTES={};
+// Les cinephiles qui ont decoche « montrer mes lignes ajoutees en gras »
+// (Mon profil > Confidentialite). Le reglage est public : il decide de ce que
+// LES AUTRES voient, donc il se lit comme presence_publique.
+var TC_SANS_GRAS={};
+
+// Cette ligne-la vient-elle d'etre ajoutee ?
+function tcLigneNouvelle(jsonName,cinNom,f){
+  if(!f||!jsonName||TC_SANS_GRAS[jsonName])return false;
+  if(jsonName==='MATHIEU MUZARD'||jsonName==='KARINE CNUDDE'){
+    var src=TC_JSON_NOUVEAUTES[jsonName==='MATHIEU MUZARD'?'muzard':'cnudde'];
+    var cles=src&&src[cinNom];
+    return !!cles&&cles.indexOf(tcFilmCle(f))!==-1;
+  }
+  return f.nouv===true;
+}
+
+// La classe d'un <li> de film : partie non classee, ligne ajoutee, ou les deux.
+function tcClasseLigneFilm(jsonName,cinNom,f){
+  var cls=[];
+  if(f&&f.nc)cls.push('tc-nc');
+  if(tcLigneNouvelle(jsonName,cinNom,f))cls.push('tc-nouv');
+  return cls.join(' ');
+}
+
 // Une promesse par lot deja demande : on ne telecharge jamais deux fois la
 // meme chose, et deux clics rapides ne declenchent qu'une requete.
 var _tcLotsFilms={};
@@ -345,6 +442,47 @@ function tcRefreshOnlineBadges(){
 }
 tcInitPresence();
 tcChargerConsentements();
+
+// ── LES DEUX REGLAGES PUBLICS DE « MON PROFIL > CONFIDENTIALITE » ──
+//
+// Ils decident de ce que LES AUTRES voient, et doivent donc se lire sans etre
+// connecte : ils vivent dans `contributors`, en lecture publique, comme
+// presence_publique — et non dans `contributor_preferences`, qui ne laisse
+// chacun lire que sa propre ligne.
+//
+//   export_autorise      decoche par defaut : personne ne telecharge les tops
+//                        de quelqu'un d'autre tant qu'il ne l'a pas permis ;
+//   nouveautes_en_gras   cochee par defaut : les lignes ajoutees au dernier
+//                        envoi paraissent en gras jusqu'a la retouche suivante.
+//
+// Lecture VOLONTAIREMENT isolee, comme celle du consentement de presence : tant
+// que le fichier SQL n'est pas passe, les colonnes n'existent pas, PostgREST
+// refuse CETTE requete seule, et le site se comporte exactement comme avant —
+// aucun bouton de telechargement chez les autres, aucune ligne en gras.
+var TC_EXPORT_AUTORISE={};   // json_name -> true / false
+function tcChargerReglagesPublics(){
+  if(typeof TC_SB === 'undefined' || !TC_SB) return;
+  TC_SB.from('contributors').select('json_name,display_name,export_autorise,nouveautes_en_gras').then(function(res){
+    if(res && res.error){
+      console.warn('[confidentialite] reglages publics inactifs. Reponse de la base : '
+        + (res.error.message || res.error));
+      return;
+    }
+    ((res && res.data) || []).forEach(function(r){
+      var nom=r.json_name||(r.display_name?r.display_name.toUpperCase():null);
+      if(!nom)return;
+      TC_EXPORT_AUTORISE[nom]=r.export_autorise===true;
+      // Seul un refus EXPLICITE retire le gras : une colonne encore vide sur
+      // une fiche ancienne vaut « oui », comme le defaut de la colonne.
+      if(r.nouveautes_en_gras===false)TC_SANS_GRAS[nom]=true;
+      else delete TC_SANS_GRAS[nom];
+    });
+    // Le profil a pu s'afficher avant cette reponse : ses boutons de
+    // telechargement se reposent, et lui seul — rien d'autre n'est refait.
+    if(typeof tcRafraichirBoutonsExport==='function')tcRafraichirBoutonsExport();
+  }).catch(function(){ /* panne reseau : on garde le comportement actuel */ });
+}
+tcChargerReglagesPublics();
 
 // ── DERNIÈRE CONNEXION (« vus récemment ») ──────────────────────
 // La présence Realtime ci-dessus est volatile : elle disparaît dès que
@@ -902,6 +1040,10 @@ function loadData(){
   // accessoire, donc placée APRÈS le rendu des données, pour qu'un incident
   // ici ne puisse jamais empêcher l'affichage du site.
   tcCheckJsonUpdate('muzard',muzard&&muzard.version,muzard);
+  // Les lignes que cette version a ajoutees, pour les afficher en gras. Lecture
+  // a part de la detection ci-dessus : l'une annonce, l'autre affiche, et un
+  // incident de l'une ne doit pas emporter l'autre.
+  tcChargerNouveautesJson('muzard',muzard&&muzard.version,muzard);
   // cnudde.json est maintenu par le mainteneur du site, et non par la
   // personne dont il porte le nom. L'annonce « ... a mis a jour ses tops »
   // serait donc inexacte : la detection n'est jamais declenchee pour ce
@@ -1128,12 +1270,133 @@ function tcEmpreinteTops(donnees){
 function tcEnregistrerEmpreinte(source,version,donnees){
   if(!donnees||!donnees.tops)return;
   try{
+    // Les clefs film par film sont lues AVANT l'ecriture : il faut la version
+    // precedente pour dire quelles lignes celle-ci ajoute (cf. le bloc
+    // « LES LIGNES AJOUTEES » plus bas).
+    Promise.resolve(tcLireClefsPrecedentes(source,version)).then(function(precedentes){
+      var clefs=tcClefsFilmsJson(donnees);
+      var ligne={source:source, version:String(version), empreinte:tcEmpreinteTops(donnees)};
+      var complete=Object.assign({}, ligne, {
+        films_clefs:clefs,
+        films_nouveaux:tcNouveautesJson(clefs,precedentes)
+      });
+      function ecrire(valeurs){
+        return Promise.resolve(
+          TC_SB.from('json_empreintes').upsert(
+            valeurs, {onConflict:'source,version', ignoreDuplicates:true}
+          )
+        );
+      }
+      // UNE SEULE ECRITURE, ET UN REPLI. Tant que le fichier SQL n'est pas
+      // passe, les deux colonnes neuves n'existent pas et la base refuse la
+      // ligne entiere : on la rejoue alors sans elles, pour que l'empreinte —
+      // dont depend « ce qui a change » dans Actualites — soit ecrite quand
+      // meme. Deux ecritures separees auraient demande un droit de mise a
+      // jour sur la table, que l'insertion seule ne reclame pas.
+      return ecrire(complete).then(function(res){
+        if(res&&res.error)return ecrire(ligne);
+      });
+    }).catch(function(){});
+  }catch(e){}
+}
+
+// ── LES LIGNES AJOUTEES PAR UNE VERSION DE muzard.json ─────────────
+//
+// Les tops envoyes depuis le site portent leur drapeau `nouv` : leur auteur
+// est la pour le poser. Les deux collections importees a la main, non — elles
+// arrivent par un fichier, d'un bloc. C'est donc le site qui compare, et il ne
+// peut comparer que ce qu'il a garde : une CLEF PAR FILM, rangee a cote de
+// l'empreinte, dans la meme ligne de `json_empreintes`.
+//
+// Le calcul se fait UNE FOIS par version, chez le premier visiteur connecte
+// qui la decouvre — exactement la ou l'empreinte se calculait deja. Tous les
+// autres ne lisent que `films_nouveaux`, qui ne pese que les lignes ajoutees.
+//
+// Consequence a tenir : les marques n'apparaissent qu'a partir de la PREMIERE
+// VERSION PUBLIEE APRES l'installation du fichier SQL. La version en ligne ce
+// jour-la sert de point de comparaison, et ses propres lignes ne sont donc
+// jamais mises en gras — il n'y a rien avant elle a quoi les comparer.
+function tcClefsFilmsJson(donnees){
+  var m={};
+  ((donnees&&donnees.tops)||[]).forEach(function(top){
+    if(top&&typeof top.cineaste==='string'){
+      m[top.cineaste]=(top.films||[]).map(tcFilmCle);
+    }
+  });
+  return m;
+}
+
+// Les lignes que cette version ajoute. Un cineaste ABSENT de la version
+// precedente est un top entierement nouveau : aucune de ses lignes ne passe en
+// gras, le gras disant l'evolution d'un top et non son arrivee.
+function tcNouveautesJson(clefs,precedentes){
+  var n={};
+  if(!precedentes)return n;
+  Object.keys(clefs).forEach(function(cin){
+    var avant=precedentes[cin];
+    if(!Array.isArray(avant))return;
+    var vues={};
+    avant.forEach(function(k){ vues[k]=1; });
+    var ajouts=clefs[cin].filter(function(k){ return !vues[k]; });
+    if(ajouts.length)n[cin]=ajouts;
+  });
+  return n;
+}
+
+// Les clefs de la version precedente : la derniere ligne enregistree pour
+// cette source, celle que l'on vient de decouvrir mise a part. Une lecture en
+// echec (colonnes absentes, panne) rend `null` : la version s'enregistre alors
+// sans nouveautes, ce qui ne met rien en gras et ne casse rien.
+function tcLireClefsPrecedentes(source,version){
+  return Promise.resolve(
+    TC_SB.from('json_empreintes').select('films_clefs')
+      .eq('source',source).neq('version',String(version))
+      .order('created_at',{ascending:false}).limit(1)
+  ).then(function(res){
+    if(!res||res.error||!res.data||!res.data.length)return null;
+    var c=res.data[0].films_clefs;
+    return (c&&typeof c==='object')?c:null;
+  }).catch(function(){ return null; });
+}
+
+// Lecture, a chaque chargement, des lignes ajoutees par la version en ligne.
+// Deux cas de figure dans la meme reponse :
+//
+//   • la ligne porte `films_nouveaux` -> on sait quoi mettre en gras, et c'est
+//     tout ce que la grande majorite des visiteurs lira jamais ;
+//   • elle ne le porte pas -> on le calcule et on complete la ligne. C'est ce
+//     qui AMORCE le mecanisme sur la version deja en ligne le jour ou le
+//     fichier SQL passe : elle devient le point de comparaison, ses propres
+//     lignes restent sans gras, et la version suivante aura de quoi se
+//     comparer. Le meme chemin rattrape une version qu'un navigateur au code
+//     plus ancien aurait enregistree sans ses clefs.
+//
+// L'ecriture ne part qu'une fois : des que la colonne est posee — fut-ce un
+// objet vide — la condition cesse d'etre vraie. Un visiteur non connecte n'en
+// a de toute facon pas le droit, et sa tentative se solde par zero ligne
+// modifiee, sans erreur ni consequence.
+function tcChargerNouveautesJson(source,version,donnees){
+  if(!version||typeof TC_SB==='undefined'||!TC_SB)return;
+  try{
     Promise.resolve(
-      TC_SB.from('json_empreintes').upsert(
-        {source:source, version:String(version), empreinte:tcEmpreinteTops(donnees)},
-        {onConflict:'source,version', ignoreDuplicates:true}
-      )
-    ).catch(function(){});
+      TC_SB.from('json_empreintes').select('films_clefs,films_nouveaux')
+        .eq('source',source).eq('version',String(version)).maybeSingle()
+    ).then(function(res){
+      if(!res||res.error||!res.data)return;
+      var nouv=res.data.films_nouveaux;
+      if(nouv&&typeof nouv==='object'){ TC_JSON_NOUVEAUTES[source]=nouv; return; }
+      if(!donnees||!donnees.tops)return;
+      return Promise.resolve(tcLireClefsPrecedentes(source,version)).then(function(precedentes){
+        var clefs=tcClefsFilmsJson(donnees);
+        var calcul=tcNouveautesJson(clefs,precedentes);
+        TC_JSON_NOUVEAUTES[source]=calcul;
+        return Promise.resolve(
+          TC_SB.from('json_empreintes')
+            .update({films_clefs:clefs, films_nouveaux:calcul})
+            .eq('source',source).eq('version',String(version))
+        );
+      });
+    }).catch(function(){});
   }catch(e){}
 }
 
@@ -2033,6 +2296,29 @@ function toggleVoirPlus(type){
   }
 }
 
+// ── LES BOUTONS SOUS « LISTE DES TOPS » ───────────────────────────
+//
+// Le telechargement Word/PDF n'etait propose qu'au cinephile lui-meme. Il l'est
+// desormais aussi aux autres, sur le profil de qui a coche « autoriser le
+// telechargement de mes tops » dans Mon profil > Confidentialite. La decision
+// se prend dans tcExportTopsPossible (tops-export.js), qui lit ce reglage.
+//
+// Les reglages publics arrivent par une requete a part, qui peut repondre APRES
+// l'affichage d'un profil : tcRafraichirBoutonsExport rejoue alors cette seule
+// ligne de boutons, sans rien reconstruire d'autre.
+function tcBoutonsListeTopsHtml(name){
+  var exportHtml=(typeof tcExportTopsPossible==='function'&&tcExportTopsPossible(name))
+    ? '<button class="profil-liste-tops-btn" data-exp-format="docx" data-i18n="exp_word">'+t('exp_word')+'</button>'
+      +'<button class="profil-liste-tops-btn" data-exp-format="pdf" data-i18n="exp_pdf">'+t('exp_pdf')+'</button>'
+    : '';
+  return '<button class="profil-liste-tops-btn" data-imp-name="'+escapeHtml(name)+'">'+t('liste_des_tops')+'</button>'+exportHtml;
+}
+function tcRafraichirBoutonsExport(){
+  var wrap=document.getElementById('profil-liste-tops-wrap');
+  if(!wrap||wrap.style.display==='none'||!_currentProfilName)return;
+  wrap.innerHTML=tcBoutonsListeTopsHtml(_currentProfilName);
+}
+
 function renderProfil(name){
   _currentProfilName=name;
   // Reset avatarToken to cancel any in-flight image loads from a previous profile
@@ -2051,14 +2337,7 @@ function renderProfil(name){
   var listeTopsWrap=document.getElementById('profil-liste-tops-wrap');
   if(imp.tops>0){
     listeTopsWrap.style.display='';
-    // Le telechargement Word/PDF n'est propose qu'au cinephile lui-meme, sur
-    // son propre profil, et seulement pour des tops venus de Supabase : les
-    // deux collections importees a la main en sont exclues (tops-export.js).
-    var exportHtml=(typeof tcExportTopsPossible==='function'&&tcExportTopsPossible(name))
-      ? '<button class="profil-liste-tops-btn" data-exp-format="docx" data-i18n="exp_word">'+t('exp_word')+'</button>'
-        +'<button class="profil-liste-tops-btn" data-exp-format="pdf" data-i18n="exp_pdf">'+t('exp_pdf')+'</button>'
-      : '';
-    listeTopsWrap.innerHTML='<button class="profil-liste-tops-btn" data-imp-name="'+escapeHtml(name)+'">'+t('liste_des_tops')+'</button>'+exportHtml;
+    listeTopsWrap.innerHTML=tcBoutonsListeTopsHtml(name);
   } else {
     listeTopsWrap.style.display='none';
     listeTopsWrap.innerHTML='';
@@ -2503,11 +2782,13 @@ function _renderImpPanel(){
     var filmsHtml='';
     if(hasFilms){
       filmsHtml='<ol class="fiche-contrib-films">'+it.films.map(function(f,iF){
-        var s1='<span class="fiche-muzard-film">'+escapeHtml(f.titre)+'</span>'+(f.note?'<span class="film-note">('+escapeHtml(f.note)+')</span>':'');
+        var s1=tcFilmTitreHtml(f);
         var s2='<span class="fiche-muzard-annee">'+escapeHtml(f.annee||'')+'</span>';
         // Les films « vus mais non classés » ne portent pas de numéro, et un
-        // intertitre ouvre leur partie.
-        return tcIntertitreNCHtml(it.films,iF)+'<li'+(f&&f.nc?' class="tc-nc"':'')+'>'+s1+s2+'</li>';
+        // intertitre ouvre leur partie ; les lignes du dernier envoi passent
+        // en gras.
+        var cls=tcClasseLigneFilm(_impPanelOwnerName,it.cineaste,f);
+        return tcIntertitreNCHtml(it.films,iF)+'<li'+(cls?' class="'+cls+'"':'')+'>'+s1+s2+'</li>';
       }).join('')+'</ol>';
     }
     return'<div class="imp-panel-block'+(hasFilms?' has-films':'')+'" id="'+blockId+'"'+(hasFilms?' data-action="toggle-accordeon" data-block-id="'+blockId+'"':'')+'>'+rowHtml+filmsHtml+'</div>';
@@ -2939,9 +3220,9 @@ function tcRemplirBlocsContributeurs(c,contribsDiv){
         // Intertitre devant le premier film « vu mais non classé ».
         tcPoserIntertitreNC(ol,films,iF);
         var li=document.createElement('li');
-        if(f&&f.nc)li.className='tc-nc';
-        var s1=document.createElement('span');s1.className='fiche-muzard-film';s1.textContent=f.titre;
-        if(f.note){var sn=document.createElement('span');sn.className='film-note';sn.textContent='('+f.note+')';li.appendChild(s1);li.appendChild(sn);}else{li.appendChild(s1);}
+        var cls=tcClasseLigneFilm(t,c.nom,f);
+        if(cls)li.className=cls;
+        li.appendChild(tcFilmTitreEl(f));
         var s2=document.createElement('span');s2.className='fiche-muzard-annee';s2.textContent=f.annee||'';
         li.appendChild(s2);ol.appendChild(li);
       });
@@ -7005,10 +7286,7 @@ function openFicheThematique(themeNom){
         tcPoserIntertitreNC(ol, films, iF);
         var li = document.createElement('li');
         if(f && f.nc) li.className = 'tc-nc';
-        var titre = typeof f === 'string' ? f : (f.titre || '');
-        var s1 = document.createElement('span'); s1.className = 'fiche-muzard-film'; s1.textContent = titre;
-        if(f && f.note){ var sn = document.createElement('span'); sn.className = 'film-note'; sn.textContent = '(' + f.note + ')'; li.appendChild(s1); li.appendChild(sn); }
-        else { li.appendChild(s1); }
+        li.appendChild(tcFilmTitreEl(f));
         var s2 = document.createElement('span'); s2.className = 'fiche-muzard-annee'; s2.textContent = (f && f.annee) ? f.annee : '';
         li.appendChild(s2); ol.appendChild(li);
       });
@@ -7394,6 +7672,47 @@ function openFicheThematique(themeNom){
     mtUpdateStepper(3);
   }
 
+  // ── LES LIGNES QUE CET ENVOI AJOUTE ───────────────────────────
+  //
+  // Elles partent en base avec un drapeau `nouv`, et les fiches les montrent
+  // en gras : un cinephile de passage voit ce qui a bouge sans comparer deux
+  // listes de memoire. Meme facon de faire que le drapeau `nc` des films « vus
+  // mais non classes » — un drapeau dans le tableau `films`, rien de plus.
+  //
+  // LA REFERENCE EST LE TOP PUBLIE, pas la soumission precedente. Quelqu'un
+  // qui renvoie deux fois de suite avant validation compare donc toujours a ce
+  // que le site montre, et non a son propre brouillon.
+  //
+  // DEUX SILENCES VOLONTAIRES :
+  //   • aucun top publie pour ce cineaste -> aucune ligne en gras. Le gras dit
+  //     l'evolution d'un top ; un top entierement neuf n'en a pas, et Actualites
+  //     l'annonce deja ;
+  //   • liste publiee illisible (panne) -> aucune ligne en gras non plus. Mieux
+  //     vaut ne rien signaler que graisser un top entier a tort.
+  async function mtMarquerLignesAjoutees(cineaste, films){
+    // Les marques de l'envoi precedent ne survivent pas a celui-ci : chaque
+    // envoi redit ce que LUI ajoute, et rien d'autre.
+    var propre = (films || []).map(function(f){
+      var o = Object.assign({}, f);
+      delete o.nouv;
+      return o;
+    });
+    var nomCinephile = mtCurrentContributor && mtCurrentContributor.json_name;
+    if(!nomCinephile || !cineaste) return propre;
+    var avant = SUPABASE_TOPS[nomCinephile] && SUPABASE_TOPS[nomCinephile][cineaste];
+    if(avant && !tcFilmsCharges(avant)){
+      // Le top existe, sa liste n'est pas encore descendue : on l'attend.
+      try { await tcChargerFilmsDuCinephile(nomCinephile); }
+      catch(e){ return propre; }
+      avant = SUPABASE_TOPS[nomCinephile] && SUPABASE_TOPS[nomCinephile][cineaste];
+    }
+    if(!tcFilmsCharges(avant)) return propre;
+    var vues = {};
+    avant.forEach(function(f){ vues[tcFilmCle(f)] = 1; });
+    propre.forEach(function(f){ if(!vues[tcFilmCle(f)]) f.nouv = true; });
+    return propre;
+  }
+
   // ── SOUMISSION ────────────────────────────────────────────────
   async function mtSubmitTops(){
     if(!mtParsedFilms || !mtCurrentContributor) return;
@@ -7401,6 +7720,9 @@ function openFicheThematique(themeNom){
     var rawText = tcTexteAvecNC(document.getElementById('mt-tops-textarea').value.trim(), mtTexteNC('mt-nc'));
     var btn = document.getElementById('mt-btn-submit');
     btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>'+t('mt_envoi');
+
+    // Les lignes ajoutees par rapport au top publie, marquees avant l'envoi.
+    var mtFilmsMarques = await mtMarquerLignesAjoutees(cineaste, mtParsedFilms);
 
     // DÉDOUBLONNAGE : un seul top par (contributeur, cinéaste). Si une soumission
     // existe déjà pour ce cinéaste (quel que soit son statut), on met à jour cette
@@ -7431,7 +7753,7 @@ function openFicheThematique(themeNom){
     try {
       res = await tcWithRetryTimeout(function(){
         if(mtExisting){
-          var mergedJson = Object.assign({}, mtExisting.parsed_json, { cineaste: cineaste, films: mtParsedFilms });
+          var mergedJson = Object.assign({}, mtExisting.parsed_json, { cineaste: cineaste, films: mtFilmsMarques });
           if(mtExisting.status === 'approved') mergedJson.isModification = true;
           return sbMT.from('submissions')
             .update({ raw_text: rawText, parsed_json: mergedJson, status: 'pending', seen_at: null, submitted_at: new Date().toISOString() })
@@ -7441,7 +7763,7 @@ function openFicheThematique(themeNom){
         return sbMT.from('submissions').insert({
           contributor_id: mtCurrentContributor.id,
           raw_text: rawText,
-          parsed_json: { cineaste: cineaste, films: mtParsedFilms },
+          parsed_json: { cineaste: cineaste, films: mtFilmsMarques },
           status: 'pending'
         }).select('id');
       }, mtExisting ? {} : { retries: 0 });
@@ -7531,7 +7853,7 @@ function openFicheThematique(themeNom){
       cancelBtn.addEventListener('click', function(){ editZone.classList.remove('visible'); editBtn.textContent = t('mt_modifier'); ta.value = filmsText; });
       saveBtn.addEventListener('click', async function(){
         saveBtn.disabled = true; saveBtn.textContent = t('mt_enregistrement');
-        var newFilms = tcRelireTexteEdite(ta.value);
+        var newFilms = await mtMarquerLignesAjoutees(cineaste, tcRelireTexteEdite(ta.value));
         var newParsedJson = Object.assign({}, s.parsed_json, { films: newFilms });
         if(s.status === 'approved') newParsedJson.isModification = true;
         var r;

@@ -5528,10 +5528,35 @@ var ACT_SEPT_JOURS = 7 * ACT_JOUR;
 // des traits.
 var ACT_NB_SEMAINES = 26;
 
+// ── LES CINÉPHILES QUE CET ONGLET NE COMPTE PLUS ──────────────────────────
+//
+// Karine Cnudde est décédée. Son compte, ses 553 tops de cnudde.json, sa fiche
+// de cinéphile et ses commentaires restent en place, intacts : le site garde
+// ce qu'elle a écrit. Mais cet onglet-ci mesure QUI VIENT ET CE QU'IL FAIT —
+// « vue cette semaine », « endormie », « jamais venue », une frise de six mois
+// à remplir. Ces questions-là ne se posent plus. L'y laisser, c'est faire
+// glisser son nom de semaine en semaine vers « endormi » puis vers rien.
+//
+// Le retrait se fait ICI, à l'entrée des données, et non à l'affichage : les
+// quatre vues de l'onglet — bandeau, frise, classement, tableau — lisent toutes
+// ACT_ETAT.lignes, donc une seule ligne de filtre les sert toutes, et le
+// « sur N inscrits » du bandeau tombe juste du même coup.
+//
+// Le nom est comparé sans casse ni accents : display_name est saisi par la
+// personne, et rien ne garantit la graphie.
+var ACT_RETIRES = ['karine cnudde'];
+
+function actRetire(nomAffiche){
+  var n = normStr(String(nomAffiche || '')).trim();
+  return ACT_RETIRES.indexOf(n) !== -1;
+}
+
 // Les compteurs bruts de la base, plus ce qui se calcule ici : le total de
 // chaque famille, sa part pondérée dans le score, et le score lui-même.
 function activiteNormaliser(brut){
-  return (brut || []).map(function(r){
+  return (brut || []).filter(function(r){
+    return !actRetire(r && r.display_name);
+  }).map(function(r){
     var o = {
       contributor_id:  r.contributor_id,
       display_name:    r.display_name || '—',
