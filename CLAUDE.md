@@ -155,6 +155,47 @@ Les deux bornes sont celles d'événements datés : le terminus de Bordwell, Sta
 - **Animation de studio** : un réalisateur d'animation pour une major reçoit la période du circuit dominant **en plus** de la catégorie d'animation — **sauf si toute son œuvre est animée**. Une filmographie qui ne compte aucun film en prises de vues réelles porte `CINEMA D'ANIMATION` et **aucune période**. La raison vaut partout ailleurs : une période ne se gagne que si elle apprend quelque chose que la catégorie ne dit pas déjà. Dans une carrière mixte, elle dit que l'autre part de l'œuvre s'est faite en prises de vues réelles, sous le régime de sa fenêtre ; dans une œuvre entièrement animée, elle ne dit plus que des dates — et une étiquette qui se déduit des dates n'apprend rien, la ligne affichée sous le nom la donnant déjà. Le cas est celui de la troisième situation de « Quand aucune période ne convient » : l'absence de période est ici la forme de la table, non une lacune de saisie.
 - **Catégorie qui précise un circuit** : elle s'ajoute à la catégorie plus large au lieu de la remplacer. Ainsi `RACE FILMS` va avec `CINEMA INDEPENDANT AMERICAIN`, comme un mouvement né dans un circuit (`MUMBLECORE`) n'exclut pas la catégorie de ce circuit.
 
+## Les deux périodes françaises
+
+`CINEMA FRANCAIS CLASSIQUE` (1930–1958) et `CINEMA FRANCAIS MODERNE` (depuis 1959) se succèdent sans trou ni chevauchement et couvrent à elles deux toute la carrière française d'après le muet. `CINEMA FRANCAIS CONTEMPORAIN` (1985 →) a été supprimée : la France ne compte donc plus que deux fenêtres, et le plafond de deux périodes par pays y est satisfait sans écrêtage. `CINEMA INDEPENDANT FRANCAIS` ouvre quatre ans avant la fenêtre moderne, en 1955 : le chevauchement avec la fin de la fenêtre classique est voulu, une catégorie traversant les bornes de période par construction.
+
+## Le cinéma indépendant français
+
+`CINEMA INDEPENDANT FRANCAIS` est une `categorie` : son critère est donc le circuit de production et de distribution. Faute de studio intégré depuis les années 1930, ce circuit ne se lit pas comme aux États-Unis, et les clauses suivantes disent comment.
+
+**1. Le circuit dominant français, nommé.** Il se reconnaît à deux marques, et **l'une suffit** :
+
+- un **apport de diffuseur** au financement — préachat ou coproduction d'une chaîne ;
+- une **sortie nationale ordinaire** — distribution par un acteur intégré (Gaumont, Pathé, UGC, StudioCanal et les distributeurs de même échelle) ou un nombre de copies de l'ordre de la centaine.
+
+**Le soutien public n'est pas un apport de diffuseur.** Avance sur recettes, soutien automatique, aides régionales, GREC, SOFICA : aucun n'écarte de la catégorie. Cette production est indépendante des diffuseurs, non de l'État.
+
+**2. Le critère est la conjonction, jamais un seul terme.** Budget bas **et** sortie limitée. Ni le budget seul — un film pauvre sorti à deux cents copies relève du circuit dominant —, ni la sortie seule — un film préacheté sorti à trente copies aussi. Ni la société du cinéaste, ni la qualité du financier, conformément à la règle générale de l'axe.
+
+**3. Le marqueur change avec l'époque, le critère non.** Trois lectures successives de la même conjonction :
+
+| Fenêtre | Comment la conjonction se lit |
+|---|---|
+| 1955–1968 | 16 mm, salles du réseau art et essai naissant, films non sortis |
+| 1969–1990 | GREC, autoproduction, sorties de quelques salles, films restés inexploités |
+| depuis 1991 | absence de diffuseur au financement, sortie de cinq à quarante copies chez un distributeur indépendant |
+
+Le seuil de copies est un **indice, jamais un couperet** : c'est une convention professionnelle de 1991 appliquée en arrière, et elle ne vaut pas contre la conjonction.
+
+**4. Le centre de gravité décide seul, et il commande la période.** Trois cas, trois fiches :
+
+- **œuvre entièrement en circuit parallèle** : catégorie de plein droit, et **aucune période**. C'est la raison du `CINEMA D'ANIMATION` — une période ne se gagne que si elle apprend quelque chose que la catégorie ne dit pas déjà ; ici elle ne dirait que des dates, la ligne affichée sous le nom les donnant déjà.
+- **centre parallèle, incursions dans le circuit dominant** : catégorie + `CINEMA FRANCAIS MODERNE`.
+- **centre dominant, passage parallèle substantiel**, répété et délibéré : catégorie + période, **jamais la catégorie seule**.
+
+**5. La frontière avec les catégories de circuit voisines : la sortie commerciale.** `CINEMA EXPERIMENTAL` et `CINEMA MILITANT` sont eux aussi des catégories de circuit. Une œuvre qui n'a **jamais** connu d'exploitation en salle commerciale — coopérative, galerie, ciné-club, projection militante — relève d'elles **seules**. Une œuvre qui connaît une sortie commerciale à budget bas et à faible nombre de copies relève de la présente catégorie, **en plus** d'elles si le circuit antérieur est établi. Une carrière peut ainsi traverser deux circuits parallèles successifs et porter les deux étiquettes. **Cette clause est bornée au cas français** : l'étendre aux autres circuits indépendants est une décision à prendre à part.
+
+**6. Ce qui ne vaut pas.** Fonder une société, un festival, un fonds ou une association : cela concerne les films des autres. Être distribué par une filiale spécialisée. Avoir fait peu d'entrées. Et surtout **une réputation d'auteur** : le critère est industriel et biographique, jamais évaluatif, et cette catégorie y est particulièrement exposée, « indépendant » étant en français un mot d'éloge autant qu'un fait de production.
+
+**7. Le circuit se vérifie à chaque fiche.** La base ne conserve pas la vérification, comme elle ne conserve pas le décompte de l'axe `periode`. **Un rattachement déjà saisi ne fait donc jamais autorité sur un cas voisin** : le bloc `DIAGONALE` a été rattaché sur l'économie de Diagonale, ce qui ne dit rien de la carrière de chacun hors de Diagonale.
+
+**Ce que la chronologie ne peut pas faire.** Une fiche ne se complète pas en égrenant les phases d'une carrière : `rang` dit déjà la chronologie, et une étiquette caractérise au lieu d'énumérer. Une succession de phases est un **résultat** possible, jamais une méthode — voir le cas GARREL dans `JURISPRUDENCE.md`, où la lecture chronologique a masqué trente ans de circuit dominant.
+
 ## Canons
 
 - **`NOUVEL HOLLYWOOD`** : seul le noyau qui fait consensus dans la littérature est retenu (Elsaesser, Horwath et King, *The Last Great American Picture Show* ; Biskind ; BFI). Les précurseurs (Peckinpah, Siegel, Aldrich) n'en sont pas membres, pas plus que les membres disputés (Forman, Milius, Beatty, Fonda, Nicholson). Ce qui établit une appartenance dans ce canon est un **traitement suivi** dans la littérature, non une mention en présentation.
@@ -170,6 +211,8 @@ Tranchées, avec leurs mesures consignées dans `JURISPRUDENCE.md`. Ne pas les r
 | Renommer la fenêtre médiane | non | un terme couvrant 1961–1974 et rien d'autre |
 | Seuil de durée pour la seconde période | retiré | une bande vide vérifiée sur toutes les fiches |
 | Clause de motif pour la seconde période | retirée | — |
+| Ouvrir `CINEMA INDEPENDANT FRANCAIS` en 1959 | non, 1955 | un événement français daté du circuit parallèle, côté sortie, entre 1943 et 1955 |
+| Scinder cette catégorie en deux fenêtres de marqueur | non | — |
 
 # Entorses nommées
 

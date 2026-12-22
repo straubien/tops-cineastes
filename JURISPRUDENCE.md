@@ -68,6 +68,47 @@ Les deux motifs gardent un emploi au-delà de deux périodes : une carrière tr�
 
 ---
 
+---
+
+# La refonte française
+
+## La suppression de la fenêtre contemporaine
+
+`CINEMA FRANCAIS CONTEMPORAIN` (1985 →) a été supprimée et `CINEMA FRANCAIS MODERNE`, fermée en 1984, rouverte sans borne de fin à partir de 1959. La France passe ainsi de trois fenêtres à deux, et **le troisième angle mort cesse de la concerner** : le plafond de deux périodes par pays n'y commande plus aucun écrêtage.
+
+La fenêtre contemporaine était vide et la moderne ne portait que douze fiches : la refonte n'a donc retiré aucun rattachement. Elle en a rendu possibles soixante-cinq, la moderne passant à soixante-dix-sept.
+
+**Effet de bord à connaître** : tant que la période reste inégalement distribuée dans la cohorte de la `NOUVELLE VAGUE FRANCAISE` — Varda, Godard et Rivette l'ont, Rohmer, Truffaut, Chabrol, Demy et Rozier non —, une fiche portant une catégorie sans période ne se distingue pas d'une fiche dont la période a été oubliée. La clause 4 du cinéma indépendant français ne se lit donc pas encore sur les fiches.
+
+## La borne de 1955
+
+`CINEMA INDEPENDANT FRANCAIS` ouvrait en 1959. La borne a été portée à **décembre 1955, adoption des statuts de l'AFCAE et adhésion de cinq salles** — Studio des Ursulines, Studio des Agriculteurs, Studio Parnasse, Cardinet, Studio de l'Étoile.
+
+Trois tests ont servi à la mesure : la borne doit être un **événement daté du circuit** et non une date empruntée à un autre axe ; elle ne doit pas **séparer le noyau documenté** ; elle ne doit pas **redoubler** `CINEMA D'AVANT-GARDE` (1921–1943) ni `CINEMA EXPERIMENTAL` (1943 →).
+
+| Borne | Événement daté | Pourquoi elle tombe |
+|---|---|---|
+| **1955** | statuts de l'AFCAE, cinq salles | **retenue** — passe les trois tests |
+| 1959 | avance sur recettes ; statut fiscal des salles d'art et essai | les deux événements datent **l'institutionnalisation du système**, soit la constitution d'un dedans, quand la catégorie nomme un dehors ; et la règle de l'entrée tient le soutien public pour indifférent |
+| 1962 | 9 janvier 1962, première commission de classement CNC | date l'**absorption** du réseau parallèle dans le système réglementé, donc à contresens |
+| 1969 | création du GREC avec le CNC | coupe Hanoun 1958–1968, Moullet, Rozier, Eustache |
+| 1985 | lancement de Canal+, le préachat devient la norme | **ampute les deux tiers du noyau** |
+| 1991 | fondation de l'ACID | ampute presque tout |
+
+**Ce que la mesure établit, et qui vaut au-delà de la France** : les deux dernières bornes correspondent exactement aux deux marqueurs que l'entrée se donne, et ce sont les deux pires. Le marqueur « sans apport de diffuseur » est daté du milieu des années 1980 alors que **le circuit qu'il décrit est plus vieux que lui**. Un marqueur ne date donc pas le circuit qu'il sert à reconnaître — c'est la troisième clause du cinéma indépendant français, et elle est née de cette mesure.
+
+**Pour rouvrir : exhiber un événement français daté du circuit parallèle, côté sortie, entre 1943 et 1955.**
+
+## Le peuplement, de zéro à trente
+
+La catégorie ne portait **aucune** fiche, pour une médiane de table de sept. Les périodes françaises voisines étaient dans le même état — contemporaine à zéro, `JEUNE CINEMA FRANCAIS` à zéro —, de sorte que **rien ne décrivait le cinéma français d'après 1958**.
+
+Le gisement le plus net fut le bloc `DIAGONALE` : sept fiches ne portant que ce collectif et aucune période, quand Diagonale est un mode de production documenté — Vecchiali y produit et distribue ses films et ceux de Treilhou, Biette et Guiguet, les finance lui-même et adosse la société à une activité de traiteur destinée à éponger les pertes. Le `collectif` dit qui a travaillé avec qui, la `categorie` dit dans quel circuit : les deux axes ne font pas doublon, et c'est le cas d'école de cette non-redondance.
+
+**Risque surveillé** : les six premières fiches saisies étaient toutes des noms canoniques — Rivette, Varda, Mocky, Godard, Cavalier, Doillon. Une catégorie ainsi peuplée se lirait comme un label de prestige, ce que la clause 6 interdit. Le peuplement a donc été pondéré vers les artisans, pour qui ce circuit est l'œuvre entière et non une parenthèse.
+
+**Points restés ouverts** : DOILLON, dont la conjonction budget bas + sortie limitée n'est pas établie, et qui ne tombe que sur preuve positive ; ROZIER, absent alors que la clause 4 le place au deuxième cas aussi nettement que Vecchiali.
+
 # Angles morts nommés
 
 ## Un régime de transition dans la fenêtre classique, et c'est le cas général
@@ -90,7 +131,7 @@ Le financement film par film d'un cinéaste-producteur distribué par une major 
 
 Le plafond suppose que deux périodes suffisent à couvrir une carrière entière dans un pays. C'est vrai à Hollywood, où la fenêtre classique fait quarante-quatre ans et la contemporaine est ouverte. Ce ne l'est pas partout, et l'**URSS** en est le cas net : cinq fenêtres — `CINEMA MUET SOVIETIQUE`, `REALISME SOCIALISTE`, `CINEMA DU DEGEL`, `CINEMA DE LA STAGNATION`, `CINEMA DE LA PERESTROIKA` —, dont trois de quatorze à dix-neuf ans. Une carrière de quarante ans y traverse trois ou quatre fenêtres sans rien devoir à une anomalie.
 
-Ce n'est pas un défaut de découpage : les fenêtres soviétiques sont substantielles et épousent des régimes politiques réels. C'est un conflit entre le plafond et une périodisation plus fine que l'hollywoodienne. Concerne GERASIMOV, KHEIFITS et RAIZMAN (réalisme socialiste + dégel + stagnation), DANELIYA et RYAZANOV (dégel + stagnation + perestroïka). La France court le même risque avec ses trois fenêtres, sans qu'aucune fiche le réalise à ce jour.
+Ce n'est pas un défaut de découpage : les fenêtres soviétiques sont substantielles et épousent des régimes politiques réels. C'est un conflit entre le plafond et une périodisation plus fine que l'hollywoodienne. Concerne GERASIMOV, KHEIFITS et RAIZMAN (réalisme socialiste + dégel + stagnation), DANELIYA et RYAZANOV (dégel + stagnation + perestroïka). La France a couru le même risque avec ses trois fenêtres ; **il est levé** depuis la suppression de `CINEMA FRANCAIS CONTEMPORAIN`, qui la ramène à deux — voir « La refonte française » ci-dessous. Aucune fiche française n'avait au demeurant réalisé le risque.
 
 **La scission des pays règle d'elle-même les ruptures d'État.** L'Allemagne échappe au conflit parce que le Troisième Reich est un `pays` distinct (`dr`) de la République (`de`), et la Russie (`ru`) distincte de l'URSS (`su`) : un changement de régime qui est aussi un changement d'État ouvre un second compte au lieu de saturer le premier. JACOBY porte ainsi trois périodes allemandes sans dépasser le plafond, deux sur `de` et une sur `dr`, et KONCHALOVSKY quatre sans le dépasser non plus. Effet voulu, à ne pas défaire.
 
@@ -111,6 +152,7 @@ Chaque entrée est écrite à son **état actuel**, sans l'historique des trois 
 | LUCAS | 2 périodes `us`, **point ouvert** | le filtre de maturité |
 | EDWARDS | 2 périodes `us` | que le silence d'une source ne retire rien |
 | PENN | 2 périodes `us` | que le volume ne décide pas seul |
+| GARREL | 4 étiquettes sur 3 axes | que la chronologie n'est pas une méthode |
 
 ## KUBRICK, Stanley
 
@@ -169,6 +211,21 @@ C'est aussi la fiche qui a montré que la bande vide invoquée par le seuil de q
 **Ce que le cas teste.** Le volume brut lui donnerait la période ouverte si l'on comptait sans filtre — *Missouri Breaks*, *Georgia*, *Target*, *Froid comme la mort*. Ce résultat serait faux pour une raison précise : sa pleine maturité est *Bonnie and Clyde*, *Alice's Restaurant* et *Little Big Man*, et les films postérieurs à 1975 sont une extinction. C'est exactement ce que le filtre de maturité retranche. Depuis la fusion, le volume donne le bon résultat à lui seul ; mais c'est un hasard de décompte, et le cas garde sa valeur démonstrative — sans le filtre, la raison du rattachement serait fausse là même où son résultat est juste.
 
 **Patron perdu.** Sa phase du début des années 1960 précédait *Bonnie and Clyde* (1967), qui ouvrait à la fois son rattachement de période et son appartenance au `NOUVEL HOLLYWOOD` : les deux courants portaient la même date d'entrée sans faire doublon, et le cas servait de patron pour tout membre du mouvement doté d'une phase antérieure à 1967. La fenêtre s'ouvrant désormais en 1961, sa période commence avec *Miracle en Alabama* (1962) : la coïncidence disparaît, et elle est à chercher ailleurs pour les autres membres.
+
+
+## GARREL, Philippe
+
+Quatre régimes successifs, et la fiche n'en portait que trois.
+
+- **1964–1978** — underground et `GROUPE ZANZIBAR`, films sans exploitation commerciale : `CINEMA EXPERIMENTAL`.
+- **1979–1991** — Zeugma Films, sa propre structure, micro-budgets, sorties de quelques salles, de *L'Enfant secret* (tourné 1979, sorti 1982, Prix Jean Vigo) à *J'entends plus la guitare*. Cinq films, répétés et délibérés : passage substantiel, donc `CINEMA INDEPENDANT FRANCAIS`.
+- **1993–2023** — Maïa, Rectangle, SBS ; *Les Amants réguliers* est une coproduction Arte France, *La Jalousie* est devisée à 2,4 M€ avec ventes Wild Bunch ; compétitions de Venise et de Berlin, sorties de distributeur d'art et essai établi. Une douzaine de films, trente ans : `CINEMA FRANCAIS MODERNE`.
+
+**Ce que le cas teste.** La fiche avait été composée en suivant la succession des phases, et la succession se lisait comme achevée après la troisième. **Le motif chronologique n'a donc pas sur-inclus, il a sous-inclus** : un test qui ne sait pas dire non ne sait pas non plus dire « ce n'est pas fini ». Le test du circuit, lui, demande film par film qui a financé et qui a distribué ; posé sur *Les Amants réguliers*, il répond « Arte France » en une ligne.
+
+**Ce que le cas n'interdit pas.** Une fiche peut parfaitement porter plusieurs circuits successifs, et celle-ci en porte trois à bon droit. La succession est un **résultat** — ici elle est vraie parce que chacun des trois circuits est substantiel. Elle n'est jamais la **méthode** qui l'établit : prise comme méthode, elle donne raison sur Garrel par chance et tort ailleurs. C'est le patron du cas PENN, « sans le filtre, la raison du rattachement serait fausse là même où son résultat est juste », appliqué cette fois à l'axe `categorie`.
+
+**Ce que le cas a produit** : la clause 5 du cinéma indépendant français. `CINEMA EXPERIMENTAL` étant lui aussi une catégorie de circuit, il fallait dire ce qui le sépare de la catégorie française, et c'est l'exploitation en salle commerciale. Garrel a les deux circuits ; Lowder, Beauvais, Lebrat, Marti et Rousset n'ont que le premier, leurs films passant par Light Cone et le Collectif Jeune Cinéma sans jamais connaître de sortie.
 
 ---
 
