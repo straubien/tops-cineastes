@@ -1,6 +1,6 @@
 {
   "contributeur": "MATHIEU MUZARD",
-  "version": "8.1",
+  "version": "8.2",
   "tops": [
     {
       "cineaste": "ABULADZE, Tengiz",
@@ -492,6 +492,16 @@
           "rang": 4,
           "titre": "Les orgueilleux",
           "annee": 1953
+        }
+      ]
+    },
+    {
+      "cineaste": "ALLEN, Irwin",
+      "films": [
+        {
+          "rang": 1,
+          "titre": "Le monde perdu",
+          "annee": 1960
         }
       ]
     },
@@ -2338,6 +2348,17 @@
           "rang": 3,
           "titre": "Blindman, le justicier aveugle",
           "annee": 1971
+        }
+      ]
+    },
+    {
+      "cineaste": "BALIKCI, Asen",
+      "films": [
+        {
+          "rang": 1,
+          "titre": "Netsilik",
+          "annee": 1968,
+          "note": "réal. Quentin Brown"
         }
       ]
     },
@@ -8458,6 +8479,11 @@
           "rang": 3,
           "titre": "Vilnius",
           "annee": 2000
+        },
+        {
+          "rang": 4,
+          "titre": "Un amour (roman)",
+          "annee": 2014
         }
       ]
     },
@@ -8893,6 +8919,16 @@
       ]
     },
     {
+      "cineaste": "COTTINELLI TELMO, José",
+      "films": [
+        {
+          "rang": 1,
+          "titre": "A canção de Lisboa",
+          "annee": 1933
+        }
+      ]
+    },
+    {
       "cineaste": "COURANT, Gérard",
       "films": [
         {
@@ -9109,23 +9145,23 @@
       "films": [
         {
           "rang": 1,
+          "titre": "Frissons",
+          "annee": 1975
+        },
+        {
+          "rang": 2,
+          "titre": "Rage",
+          "annee": 1977
+        },
+        {
+          "rang": 3,
           "titre": "Crimes of the future",
           "annee": 1970
         },
         {
-          "rang": 2,
+          "rang": 4,
           "titre": "Stereo",
           "annee": 1969
-        },
-        {
-          "rang": 3,
-          "titre": "Dead zone",
-          "annee": 1984
-        },
-        {
-          "rang": 4,
-          "titre": "Frissons",
-          "annee": 1974
         },
         {
           "rang": 5,
@@ -9139,13 +9175,13 @@
         },
         {
           "rang": 7,
-          "titre": "Rage",
-          "annee": 1976
+          "titre": "Scanners",
+          "annee": 1980
         },
         {
           "rang": 8,
-          "titre": "Scanners",
-          "annee": 1980
+          "titre": "Dead zone",
+          "annee": 1984
         },
         {
           "rang": 9,
@@ -9362,6 +9398,16 @@
           "rang": 1,
           "titre": "L'annonce faite à Marie",
           "annee": 1991
+        }
+      ]
+    },
+    {
+      "cineaste": "CURTIS, Edward S.",
+      "films": [
+        {
+          "rang": 1,
+          "titre": "In the land of the head hunters",
+          "annee": 1914
         }
       ]
     },
@@ -11871,8 +11917,12 @@
         {
           "rang": 1,
           "titre": "Crisis",
-          "annee": 1963,
-          "note": "2. Primary (1960)"
+          "annee": 1963
+        },
+        {
+          "rang": 2,
+          "titre": "Primary",
+          "annee": 1960
         }
       ]
     },
@@ -16380,8 +16430,22 @@
         {
           "rang": 1,
           "titre": "De Boma à Tsahela",
-          "annee": 1926,
-          "note": "2. Avec les hommes de l’eau (1938)3. Or (1938)4. Fonctionnement d’une bourse de travail (1926)"
+          "annee": 1926
+        },
+        {
+          "rang": 2,
+          "titre": "Avec les hommes de l’eau",
+          "annee": 1938
+        },
+        {
+          "rang": 3,
+          "titre": "Or",
+          "annee": 1938
+        },
+        {
+          "rang": 4,
+          "titre": "Fonctionnement d’une bourse de travail",
+          "annee": 1926
         }
       ]
     },
@@ -26438,7 +26502,7 @@
           "rang": 1,
           "titre": "Kashima paradise",
           "annee": 1973,
-          "note": "co-réal Bénie Deswarte"
+          "note": "co-réal. Bénie Deswarte"
         },
         {
           "rang": 2,
@@ -26701,6 +26765,11 @@
           "rang": 2,
           "titre": "Quatre garçons dans le vent",
           "annee": 1964
+        },
+        {
+          "rang": 3,
+          "titre": "La rose et la flèche",
+          "annee": 1976
         }
       ]
     },
@@ -29604,18 +29673,28 @@
         },
         {
           "rang": 4,
-          "titre": "Tatouage",
+          "titre": "L'école militaire de Nakano",
           "annee": 1966
         },
         {
           "rang": 5,
+          "titre": "Tatouage",
+          "annee": 1966
+        },
+        {
+          "rang": 6,
           "titre": "La bête aveugle",
           "annee": 1969
         },
         {
-          "rang": 6,
+          "rang": 7,
           "titre": "Passion",
           "annee": 1964
+        },
+        {
+          "rang": 8,
+          "titre": "Femme de champion",
+          "annee": 1959
         }
       ]
     },
@@ -33441,6 +33520,16 @@
       ]
     },
     {
+      "cineaste": "MUKAI, Kan",
+      "films": [
+        {
+          "rang": 1,
+          "titre": "Deux femmes dans l'enfer du vice",
+          "annee": 1969
+        }
+      ]
+    },
+    {
       "cineaste": "MULCAHY, Russell",
       "films": [
         {
@@ -35652,6 +35741,16 @@
           "rang": 9,
           "titre": "Les gens de la rizière",
           "annee": 1994
+        }
+      ]
+    },
+    {
+      "cineaste": "PANIJEL, Jacques",
+      "films": [
+        {
+          "rang": 1,
+          "titre": "Octobre à Paris",
+          "annee": 1962
         }
       ]
     },
@@ -42331,7 +42430,7 @@
         {
           "rang": 1,
           "titre": "Récréations",
-          "annee": 1998
+          "annee": 1992
         },
         {
           "rang": 2,
@@ -43077,6 +43176,11 @@
       "films": [
         {
           "rang": 1,
+          "titre": "Typhoon club",
+          "annee": 1985
+        },
+        {
+          "rang": 2,
           "titre": "Sailor suit and machine gun",
           "annee": 1981,
           "note": "complete version"
@@ -43196,19 +43300,18 @@
         },
         {
           "rang": 14,
-          "titre": "1941",
-          "annee": 1979,
-          "note": "director's cut"
-        },
-        {
-          "rang": 15,
           "titre": "Minority report",
           "annee": 2002
         },
         {
-          "rang": 16,
+          "rang": 15,
           "titre": "Arrête-moi si tu peux",
           "annee": 2002
+        },
+        {
+          "rang": 16,
+          "titre": "Munich",
+          "annee": 2005
         },
         {
           "rang": 17,
@@ -43227,18 +43330,39 @@
         },
         {
           "rang": 20,
+          "titre": "La guerre des mondes",
+          "annee": 2005
+        },
+        {
+          "rang": 21,
           "titre": "Le terminal",
           "annee": 2004
         },
         {
-          "rang": 21,
+          "rang": 22,
+          "titre": "1941",
+          "annee": 1979,
+          "note": "director's cut"
+        },
+        {
+          "rang": 23,
           "titre": "Amistad",
           "annee": 1997
         },
         {
-          "rang": 22,
+          "rang": 24,
           "titre": "La liste de Schindler",
           "annee": 1993
+        },
+        {
+          "rang": 25,
+          "titre": "Indiana Jones et le royaume du crâne de cristal",
+          "annee": 2008
+        },
+        {
+          "rang": 26,
+          "titre": "Les aventures de Tintin: Le secret de la Licorne",
+          "annee": 2011
         }
       ]
     },
@@ -44620,6 +44744,36 @@
           "rang": 17,
           "titre": "Ca commence aujourd'hui",
           "annee": 1999
+        },
+        {
+          "rang": 18,
+          "titre": "Voyage à travers le cinéma français",
+          "annee": 2016
+        },
+        {
+          "rang": 19,
+          "titre": "Laissez-passer",
+          "annee": 2002
+        },
+        {
+          "rang": 20,
+          "titre": "Holy Lola",
+          "annee": 2004
+        },
+        {
+          "rang": 21,
+          "titre": "La princesse de Montpensier",
+          "annee": 2010
+        },
+        {
+          "rang": 22,
+          "titre": "Dans la brume électrique",
+          "annee": 2009
+        },
+        {
+          "rang": 23,
+          "titre": "Quai d'Orsay",
+          "annee": 2013
         }
       ]
     },
@@ -46125,6 +46279,21 @@
           "rang": 10,
           "titre": "Les fiancés du pont Mac Donald",
           "annee": 1961
+        }
+      ]
+    },
+    {
+      "cineaste": "VAS, Robert",
+      "films": [
+        {
+          "rang": 1,
+          "titre": "Refuge England",
+          "annee": 1959
+        },
+        {
+          "rang": 2,
+          "titre": "The vanishing street",
+          "annee": 1962
         }
       ]
     },
@@ -47973,6 +48142,16 @@
           "rang": 4,
           "titre": "Un flic sur le toit",
           "annee": 1976
+        }
+      ]
+    },
+    {
+      "cineaste": "WIEDERHORN, Ken",
+      "films": [
+        {
+          "rang": 1,
+          "titre": "Le commando des morts-vivants",
+          "annee": 1977
         }
       ]
     },
