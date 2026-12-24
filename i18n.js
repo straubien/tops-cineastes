@@ -100,7 +100,7 @@ var TC_TRANSLATIONS = {
     err_generique_detail: function(m){ return "Une erreur est survenue : " + m; },
     // Textes et attributs du HTML (A-095 a A-098)
     nav_admin: "Admin",
-    retour_contributeurs_txt: "← Contributeurs",
+    retour_contributeurs_txt: "← Cinéphiles",
     aria_mode_sombre: "Activer/désactiver le mode sombre",
     aria_retour_accueil: "Retour à l'accueil",
     titre_remonter: "Remonter en haut",
@@ -961,7 +961,7 @@ var TC_TRANSLATIONS = {
     err_non_autorise: "Action not allowed.",
     err_generique_detail: function(m){ return "Something went wrong: " + m; },
     nav_admin: "Admin",
-    retour_contributeurs_txt: "← Contributors",
+    retour_contributeurs_txt: "← Cinephiles",
     aria_mode_sombre: "Toggle dark mode",
     aria_retour_accueil: "Back to home",
     titre_remonter: "Back to top",

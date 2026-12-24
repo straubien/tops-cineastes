@@ -1296,6 +1296,47 @@ html.tc-mur-perso .splash-mur > i { --a: none; --b: none; }
   color: var(--bg);
 }
 
+/* ── L'EN-TÊTE NE DÉBORDE JAMAIS ─────────────────────────────────────────
+   Le retour à la ligne n'existait que sous 760 px. Entre 760 et 1 140 px —
+   et jusqu'à 1 280 px au moins pour un cinéphile connecté, qui a trois
+   entrées de plus —, la barre sortait de l'écran : « Se connecter », le mode
+   sombre et la langue étaient hors d'atteinte.
+
+   Deux temps : on resserre d'abord les blocs, puis, si cela ne suffit pas,
+   la barre passe entière sous le logo. Aucune largeur n'est à deviner : c'est
+   la place réelle qui décide, en français comme en anglais.
+
+   « header.header » et non « .header » : l'espace contributeur et le
+   back-office ont leur propre en-tête, dans un <div>, et ne sont pas visés. */
+header.header .header-inner { flex-wrap: wrap; row-gap: 0.4rem; }
+header.header .logo { flex-shrink: 0; white-space: nowrap; }
+header.header .nav {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  margin-left: auto;
+}
+header.header .nav a { white-space: nowrap; }
+@media (min-width: 761px) and (max-width: 1240px) {
+  header.header .nav a { font-size: 16px; letter-spacing: 0.05em; padding-left: 11px; padding-right: 11px; }
+}
+@media (min-width: 761px) and (max-width: 1560px) {
+  header.header .nav:has(#nav-user-wrap.connected) a { font-size: 16px; letter-spacing: 0.05em; padding-left: 11px; padding-right: 11px; }
+}
+
+@media (min-width: 761px) and (max-width: 1000px) {
+  header.header .nav:has(#nav-user-wrap.connected) a { font-size: 15px; letter-spacing: 0.02em; padding-left: 7px; padding-right: 7px; }
+}
+
+/* ── LA PAGE NE SE DÉCALE PLUS ───────────────────────────────────────────
+   Une page courte n'a pas de barre de défilement, une page longue en a une :
+   le menu sautait donc de 15 px d'un onglet à l'autre. Sa place est réservée
+   en permanence. La classe « tc-entre » est posée par enterSite (index.js),
+   pour que l'écran d'accueil garde, lui, toute la largeur ; « tc-fiche-ouverte »
+   l'est par tcOuvrirOverlay, qui compense la largeur pendant qu'une fiche est
+   ouverte. Sans effet là où la barre flotte au-dessus de la page (téléphones). */
+html.tc-entre { scrollbar-gutter: stable; }
+html.tc-entre.tc-fiche-ouverte { scrollbar-gutter: auto; }
+
 /* Suppression des anciens séparateurs · */
 .nav-sep { display: none; }
 
@@ -2089,7 +2130,7 @@ html.tc-mur-perso .splash-mur > i { --a: none; --b: none; }
   overflow: hidden;
 }
 .stat-hero-item:nth-child(1) { background: var(--noir); }
-.stat-hero-item:nth-child(2) { background: var(--rouge); padding-top: 2.4rem; }
+.stat-hero-item:nth-child(2) { background: var(--rouge); }
 .stat-hero-item:nth-child(3) { background: var(--bg-card); border: 1px solid var(--border); }
 /* Petit carré accent sur chaque bloc */
 .stat-hero-item::before {
@@ -2980,7 +3021,6 @@ html.tc-mur-perso .splash-mur > i { --a: none; --b: none; }
 
   /* Stats */
   .stats-hero { grid-template-columns: 1fr; gap: 2px; }
-  .stat-hero-item:nth-child(2) { padding-top: 1.6rem; }
   .stat-hero-value { font-size: 44px; }
   .stats-secondary { flex-direction: column; gap: 2px; }
   .ranking-tab-btn { padding: 0.7rem 1rem; font-size: 14px; }
@@ -3048,7 +3088,14 @@ html.tc-mur-perso .splash-mur > i { --a: none; --b: none; }
   }
 
   /* 3. Alpha-bar — scrollable */
+  /* Une barre qui défile ne se centre pas : elle débordait des DEUX côtés, et
+     ce qui dépasse à gauche est inatteignable — les lettres A à D étaient
+     hors d'écran. Les deux marges automatiques la centrent quand elle tient,
+     et s'annulent d'elles-mêmes quand elle ne tient pas. */
+  .alpha-col:first-child { margin-left: auto; }
+  .alpha-col:last-child { margin-right: auto; }
   .alpha-bar {
+    justify-content: flex-start;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
     flex-wrap: nowrap;
@@ -3096,7 +3143,26 @@ html.tc-mur-perso .splash-mur > i { --a: none; --b: none; }
   }
 }
 
+/* Le bouton flottant de retour aux cinéphiles n'a sa place que dans une marge :
+   au-dessous de cette largeur il recouvrait le texte du profil. La flèche du
+   carré rouge, en tête de profil, mène au même endroit. */
+@media (max-width: 1280px) {
+  .bottom-nav { display: none !important; }
+}
+
+/* Très petits téléphones */
+@media (max-width: 380px) {
+  /* « !important » : la taille de ce titre est écrite dans index.html */
+  #page-contributeurs .list-letter { font-size: 38px !important; }
+  /* « Télécharger en Word » passait par-dessus le bandeau rouge */
+  .profil-header .profil-liste-tops-btn { font-size: 11px; letter-spacing: 0.08em; padding: 7px 10px; }
+}
+
 @media (max-width: 480px) {
+
+  /* « Cinéphiles » et « Comparer » tiennent sur une ligne, sans se toucher */
+  #page-contributeurs .list-header { flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+  #contrib-compare-btn { font-size: 14px; letter-spacing: 0.08em; padding: 11px 14px; min-height: 44px; }
 
   /* Nav — encore plus compact */
   .nav a {

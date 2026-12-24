@@ -1824,6 +1824,8 @@ function tcMurFinAttenteReseau(){
 function enterSite(){
   document.getElementById('splash').classList.add('hidden');
   document.getElementById('main-wrapper').classList.add('visible');
+  // Reserve la place de la barre de defilement (cf. « tc-entre », style.css).
+  document.documentElement.classList.add('tc-entre');
   sessionStorage.setItem('tc-entered','1');
   // L'adresse prime sur la derniere page visitee : ouvrir un lien
   // « #statistiques » dans un onglet neuf doit mener aux Statistiques (A-107).
@@ -3551,7 +3553,18 @@ function tcOuvrirOverlay(titre, adresse, etat){
       }
     }catch(e){ _tcFicheEtape = false; }
   }
-  document.body.style.overflow = 'hidden';
+  // Masquer le defilement de la page retire sa barre : sans compensation, tout
+  // l'arriere-plan glissait de 15 px derriere le voile. On mesure la largeur
+  // reelle avant et apres, plutot que de la supposer. Rien a refaire si une
+  // fiche etait deja ouverte (retour d'une fiche a la precedente).
+  if(document.body.style.overflow !== 'hidden'){
+    var _racine = document.documentElement;
+    var _avant = document.body.getBoundingClientRect().width;
+    _racine.classList.add('tc-fiche-ouverte');
+    document.body.style.overflow = 'hidden';
+    var _gagne = document.body.getBoundingClientRect().width - _avant;
+    if(_gagne > 0) document.body.style.paddingRight = _gagne + 'px';
+  }
   // Met l'arriere-plan en sommeil : ni cliquable, ni tabulable, ni lu par
   // les lecteurs d'ecran — sauf la fiche elle-meme, qui est un frere.
   tcFondInerte(true);
@@ -3574,6 +3587,8 @@ function tcFermerOverlay(){
     ov.removeAttribute('aria-label');
   }
   document.body.style.overflow = '';
+  document.body.style.paddingRight = '';
+  document.documentElement.classList.remove('tc-fiche-ouverte');
   tcFondInerte(false);
   tcTitre(tcLibellePage(sessionStorage.getItem('tc-page') || 'index'));
   if(_lastFocused && _lastFocused.focus){ try{ _lastFocused.focus(); }catch(e){} }
