@@ -2855,6 +2855,14 @@ function tcResoudreCineaste(saisie){
   //    echoue sur "Jean-Marie STRAUB & Daniele HUILLET" (prenoms en trop).
   var duo = tcResoudreCineasteDuo(saisie, true);
   if(duo) return duo;
+  // Tout autre duo « NOM1 & NOM2 », cité avec ses prénoms et dans un ordre ou
+  // dans l'autre.
+  var court = tcDuoCourt(saisie);
+  if(court){
+    var envers = court.split(' & ').reverse().join(' & ');
+    var fiche = tcFicheParNom(court) || tcFicheParNom(envers);
+    if(fiche) return fiche.nom;
+  }
   var idx = tcIndexNoms();
   if(!idx) return null;
   var jetons = tcJetonsNom(saisie);
@@ -2906,13 +2914,28 @@ function tcPortraitMurHtml(nom,taille){
   return '<span class="mt-portrait" data-initiale="'+escapeHtml(String(nom).charAt(0).toUpperCase())+'">'
     +buildPhotoHtml(c&&c.photo_tmdb,'mt-photo',taille||185,nom)+'</span>';
 }
+// Le portrait d'un favori. Un duo n'y montre qu'UNE photo, la même que dans
+// « Mon profil » (cf. makeLocalAvatar, submit.js) : le portrait du dépôt du
+// premier membre, sinon du second, sinon la première photo TMDB.
+function tcPortraitFavoriHtml(saisie,cible,taille){
+  // Deux noms cités ensemble mais sans fiche commune : la photo du premier
+  // reconnu, comme dans « Mon profil ».
+  if(!cible){
+    var membres=saisie.split(/\s*[&\/]\s*/);
+    if(membres.length===2)cible=tcResoudreCineaste(membres[0])||tcResoudreCineaste(membres[1]);
+  }
+  if(!cible)return '<span class="mt-portrait" data-initiale="'+escapeHtml(tcInitialeSaisie(saisie))+'"></span>';
+  var duo=tcLocalPortraitDuoCandidates(cible);
+  if(!duo)return tcPortraitMurHtml(cible,taille);
+  var tmdb=tcPhotoTmdbUrl(cible,taille);
+  return '<span class="mt-portrait" data-initiale="'+escapeHtml(cible.charAt(0).toUpperCase())+'">'
+    +tcPortraitLocalHtml(duo[0].concat(duo[1],tmdb?[tmdb]:[]),'mt-photo')+'</span>';
+}
 // La saisie d'un cinéphile est libre : on montre la fiche reconnue, et à
 // défaut le nom tel qu'il l'a écrit, sans lien.
 function tcVignetteSaisieHtml(saisie,affiche,taille,meta){
   var cible=tcResoudreCineaste(saisie);
-  var nom=cible||String(affiche);
-  var dedans=(cible?tcPortraitMurHtml(cible,taille)
-      :'<span class="mt-portrait" data-initiale="'+escapeHtml(tcInitialeSaisie(saisie))+'"></span>')
+  var dedans=tcPortraitFavoriHtml(saisie,cible,taille)
     +'<span class="mt-vignette-nom">'+escapeHtml(affiche)+'</span>'
     +(meta?'<span class="mt-vignette-meta">'+meta+'</span>':'');
   if(!cible)return '<span class="mt-vignette is-sans-fiche">'+dedans+'</span>';
@@ -2968,10 +2991,11 @@ function renderProfilFavs(favs){
 }
 
 function normalizeAutreNom(n){
-  if(n.indexOf('STRAUB')!==-1&&n.indexOf('HUILLET')!==-1)return 'STRAUB/HUILLET';
-  if(n.indexOf('REIS')!==-1&&n.indexOf('CORDEIRO')!==-1)return 'REIS/CORDEIRO';
-  if(n.indexOf('POWELL')!==-1&&n.indexOf('PRESSBURGER')!==-1)return 'POWELL/PRESSBURGER';
-  return n;
+  var court=tcDuoCourt(n);
+  if(!court)return n;
+  // Les deux noms dans l'ordre de la fiche, quand elle existe.
+  var cible=tcResoudreCineaste(n);
+  return cible&&cible.indexOf(' & ')!==-1&&cible.indexOf(',')===-1?cible:court;
 }
 function formatAutreNom(n){
   n=normalizeAutreNom(n);
@@ -5920,9 +5944,7 @@ function tcContribVisagesHtml(name){
   var favs=(FAVORIS[name]||[]).slice(0,3);
   if(!favs.length)return '';
   return '<div class="contrib-visages" aria-hidden="true">'+favs.map(function(f){
-    var cible=tcResoudreCineaste(f);
-    return cible?tcPortraitMurHtml(cible,185)
-      :'<span class="mt-portrait" data-initiale="'+escapeHtml(tcInitialeSaisie(f))+'"></span>';
+    return tcPortraitFavoriHtml(f,tcResoudreCineaste(f),185);
   }).join('')+'</div>';
 }
 
@@ -6483,7 +6505,11 @@ function renderStatistiques(){
   document.getElementById('stats-hero').innerHTML=
     mkHero(totalC,t('stat_cin'),t('stat_en_activite',enA))
     +mkHero(tt,t('stat_tops_postes'),t('stat_moy',Math.round(tt/Math.max(totalContribs,1))))
-    +mkHero(totalContribs,t('stat_contrib'),t('stat_deces',dec));
+    +mkHero(totalContribs,t('stat_contrib'),t('stat_deces',dec))
+    +mkHero(st,t('stat_cin_sans_tops'),t('stat_sans_tops',st))
+    +mkHero(totalFilms,t('stat_films'),t('stat_films_sub'))
+    +mkHeroDouble(totalCategories,t('stat_categories'),totalCourants,t('stat_courants'),
+      statPctRattaches(cinRattaches,totalC),t('stat_rattaches'));
 
   var topsParCinephile=Object.keys(IMPORTED_COUNTS).map(function(k){return IMPORTED_COUNTS[k].tops;}).filter(function(n){return n>0;});
   var moyTops=0,medTops=0;
@@ -6494,13 +6520,8 @@ function renderStatistiques(){
     medTops=sortedTops.length%2!==0?sortedTops[mid]:(sortedTops[mid-1]+sortedTops[mid])/2;
   }
   document.getElementById('stats-secondary').innerHTML=
-    mkSecondary(totalFilms,t('stat_films'))
-    +mkSecondary(st,t('stat_cin_sans_tops'))
-    +mkSecondary(moyTops.toFixed(1),t('stat_tops_moyenne'))
-    +mkSecondary(medTops.toFixed(1),t('stat_tops_mediane'))
-    +mkSecondary(totalCategories,t('stat_categories'))
-    +mkSecondary(totalCourants,t('stat_courants'))
-    +mkSecondary(statPctRattaches(cinRattaches,totalC),t('stat_rattaches'));
+    mkSecondary(moyTops.toFixed(1),t('stat_tops_moyenne'))
+    +mkSecondary(medTops.toFixed(1),t('stat_tops_mediane'));
 
   // Le brassage sert à départager au hasard les cinéastes à égalité de tops :
   // le classement change donc d'un passage à l'autre, et c'est voulu. Mais on
@@ -6517,16 +6538,21 @@ function renderStatistiques(){
     .slice(0,7);
 
   var rankEl=document.getElementById('ranking-cineastes');
-  rankEl.className='ranking-mur';
-  rankEl.innerHTML=ranked.map(function(c,i){
-    return '<button type="button" class="mt-vignette" data-action="portrait-fiche" data-cineaste="'+escapeHtml(c.nom)+'">'
-      +'<span class="ranking-cadre">'+tcPortraitMurHtml(c.nom,i?185:500)
-        +'<span class="ranking-rank'+(i<2?' top3':'')+'">'+(i+1)+'</span></span>'
-      +'<span class="mt-vignette-nom">'+formatNomQualifie(c.nom)+'</span>'
-      +'<span class="mt-vignette-meta">'+(cinTopCount[c.nom]||0)+' '+t('tops_in_ranking')+'</span>'
-    +'</button>';
-  }).join('');
-  tcCablerPortraits(rankEl);
+  rankEl.innerHTML='';
+  ranked.forEach(function(c,i){
+    var nb=cinTopCount[c.nom]||0;
+    var rankClass=i<2?'ranking-rank top3':'ranking-rank';
+    var row=document.createElement('div');
+    row.className='ranking-row clickable';
+    row.innerHTML='<div class="'+rankClass+'">'+(i+1)+'</div>'
+      +'<div class="ranking-name">'+formatNomQualifie(c.nom)+'</div>'
+      +'<div class="ranking-value">'+nb+' '+t('tops_in_ranking')+'</div>';
+    row.setAttribute('role','button');
+    row.setAttribute('tabindex','0');
+    row.addEventListener('click',function(){openFiche(c);});
+    row.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();openFiche(c);}});
+    rankEl.appendChild(row);
+  });
 
   // La frise n'est PLUS fabriquée ici. Les trois classements de cette page
   // sont des onglets : un seul est affiché, et c'est « Cinéastes » au

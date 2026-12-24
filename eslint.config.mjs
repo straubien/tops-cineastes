@@ -37,7 +37,7 @@ const globauxDuProjet = {
   escapeHtml: 'readonly', toTitleCase: 'readonly', getInitiales: 'readonly',
   formatContribName: 'readonly', formatContribNamePlain: 'readonly', getAvatarFilename: 'readonly',
   normStr: 'readonly', tcLocalPortraitPath: 'readonly', tcLocalPortraitCandidates: 'readonly',
-  tcLocalPortraitDuoCandidates: 'readonly', tcDuoMembres: 'readonly',
+  tcLocalPortraitDuoCandidates: 'readonly', tcDuoMembres: 'readonly', tcDuoCourt: 'readonly',
   tcComposerDuo: 'readonly',
   TC_RE_SUFFIXE_HOMONYME: 'readonly', tcNomNu: 'readonly',
   tcSuffixeHomonyme: 'readonly', tcComparerNoms: 'readonly',

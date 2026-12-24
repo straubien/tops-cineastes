@@ -100,7 +100,7 @@ function tcLocalPortraitCandidates(nom){
   // Les mots en capitales forment le patronyme — plus le « Jr. » / « Sr. » qui
   // s'y rattache, sans quoi un fils ne se distingue pas de son père (voir
   // TC_RE_SUFFIXE_FILIATION, au-dessus de cette fonction).
-  var parts=clean.split(' ').filter(function(w){return (w.length>=2&&w===w.toUpperCase())||TC_RE_SUFFIXE_FILIATION.test(w);});
+  var parts=clean.split(' ').filter(function(w){return (/\p{L}{2}/u.test(w)&&w===w.toUpperCase())||TC_RE_SUFFIXE_FILIATION.test(w);});
   var surnameUpper=parts.length?parts.join(' '):clean.trim().toUpperCase();
   if(!surnameUpper) return [];
   var surnameTitled=titleCase(surnameUpper);
@@ -227,6 +227,19 @@ function tcComposerDuo(nom1, prenom1, nom2, prenom2){
     return { nom: nom1, prenom: prenom1 + ' & ' + prenom2 };
   }
   return { nom: nom1 + ' & ' + nom2, prenom: '' };
+}
+
+// Un cinéphile écrit ses duos librement : « Jean-Marie STRAUB & Danièle
+// HUILLET », « STRAUB/HUILLET ». Rend « STRAUB & HUILLET », la forme de
+// l'index, ou null si l'on ne reconnaît pas deux noms de famille en capitales
+// (« Joel & Ethan COEN » n'en a qu'un : il s'affiche tel quel).
+function tcDuoCourt(saisie){
+  var membres = String(saisie || '').split(/\s*[&\/]\s*/);
+  if(membres.length !== 2) return null;
+  var noms = membres.map(function(m){
+    return m.replace(/,.*$/, '').split(/\s+/).filter(function(w){ return /\p{L}{2}/u.test(w) && w === w.toUpperCase(); }).join(' ');
+  });
+  return noms[0] && noms[1] ? noms[0] + ' & ' + noms[1] : null;
 }
 
 // Chemins candidats des portraits locaux des deux membres d'un duo : un

@@ -56,7 +56,8 @@ function cinNomPrenomVariant(raw){
   var words = raw.split(' ');
   var upperWords = [], lowerWords = [];
   words.forEach(function(w){
-    if(w.length >= 2 && w === w.toUpperCase()) upperWords.push(w); else lowerWords.push(w);
+    // « J. » est une initiale, pas un nom de famille.
+    if(/\p{L}{2}/u.test(w) && w === w.toUpperCase()) upperWords.push(w); else lowerWords.push(w);
   });
   if(!upperWords.length || !lowerWords.length) return null;
   return upperWords.join(' ') + ', ' + lowerWords.join(' ');
@@ -74,7 +75,12 @@ function firstDuoName(raw){
   return raw.split(sep)[0].trim();
 }
 function lookupPhoto(nom){
-  if(/straub/i.test(nom) && /huillet/i.test(nom)) return PHOTOS_TMDB['STRAUB & HUILLET'];
+  // Un duo cité avec ses prénoms, dans un ordre ou dans l'autre.
+  var duo = tcDuoCourt(nom);
+  if(duo){
+    var photoDuo = PHOTOS_TMDB_NORM[normStr(duo)] || PHOTOS_TMDB_NORM[normStr(duo.split(' & ').reverse().join(' & '))];
+    if(photoDuo) return photoDuo;
+  }
   var variant = cinNomPrenomVariant(nom);
   var direct = PHOTOS_TMDB[nom] || PHOTOS_TMDB_NORM[normStr(nom)]
     || (variant && (PHOTOS_TMDB[variant] || PHOTOS_TMDB_NORM[normStr(variant)]));
@@ -474,10 +480,15 @@ function closeEdit(section){
 // Un portrait et son nom : la même vignette en lecture et en modification.
 function creerVignette(n, favoris){
   var clean=n.replace(/,.*$/,'');
-  var parts=clean.split(' ').filter(function(w){return w.length>=2&&w===w.toUpperCase();});
-  var nom=parts.length?parts.join(' '):clean.trim();
-  if(nom.indexOf('STRAUB')!==-1&&nom.indexOf('HUILLET')!==-1) nom='STRAUB/HUILLET';
-  if(nom.indexOf('REIS')!==-1&&nom.indexOf('CORDEIRO')!==-1) nom='REIS/CORDEIRO';
+  var parts=clean.split(' ').filter(function(w){return /\p{L}{2}/u.test(w)&&w===w.toUpperCase();});
+  // Un duo garde ses deux noms ; le frère ou la sœur d'un même nom, ses prénoms.
+  var duo=tcDuoCourt(n);
+  if(duo){
+    // Les deux noms dans l'ordre de la fiche, quand elle existe.
+    var envers=duo.split(' & ').reverse().join(' & ');
+    if(cineastesIndex.indexOf(envers)!==-1) duo=envers;
+  }
+  var nom=/[&\/]/.test(n)?(duo||formatChipCineaste(n)):(parts.length?parts.join(' '):clean.trim());
   var item = document.createElement('div');
   item.className = 'sp-view-item';
   item.title = formatChipCineaste(n);
