@@ -758,6 +758,57 @@ body {
   .courant-row.expanded.desc-ouverte > .courant-row-desc { display: grid; grid-template-columns: 1fr; }
 }
 
+/* ── ASSOCIATIONS CATÉGORIE / COURANTS ──────────────────────────────────── */
+.courant-assoc-row {
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr) 140px;
+  gap: 18px;
+  align-items: start;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--rouge);
+  padding: 14px 16px;
+  margin-bottom: 10px;
+}
+.courant-assoc-dates { font-size: 16px; font-style: italic; color: var(--brun-pale); margin-top: 2px; }
+.courant-assoc-puces { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 10px; }
+.courant-assoc-puces .courant-slot-vide { padding: 3px 0; }
+.courant-assoc-puce {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 10px;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--or);
+  background: var(--bg);
+  font-family: var(--font-names);
+  font-size: 15px;
+  line-height: 1.2;
+}
+.courant-assoc-puce button {
+  align-self: stretch;
+  min-width: 32px;
+  min-height: 32px;
+  border: none;
+  background: none;
+  color: var(--rouge-texte);
+  font-size: 13px;
+  cursor: pointer;
+}
+.courant-assoc-puce button:hover { background: var(--rouge); color: #fff; }
+.courant-assoc-flag { width: 18px; height: 18px; object-fit: contain; vertical-align: -3px; flex-shrink: 0; }
+.courant-assoc-row .autocomplete-input { font-size: 17px; padding: 8px 12px; }
+/* Un nom et ses dates tiennent sur une ligne, ou se coupent entre les deux. */
+.courant-assoc-row .autocomplete-item em { white-space: nowrap; color: var(--brun-pale); font-size: 16px; }
+.courant-assoc-rien { padding: 9px 16px; font-size: 17px; font-style: italic; color: var(--brun-pale); }
+.courant-assoc-row > .btn-primary { font-size: 13px; letter-spacing: 0.1em; padding: 10px 12px; border-radius: 0; box-shadow: none; }
+.courant-assoc-row > .btn-primary:hover:not(:disabled) { transform: none; box-shadow: none; }
+.courant-assoc-row > .btn-primary:disabled { opacity: 0.35; cursor: default; }
+@media (max-width: 900px) {
+  .courant-assoc-row { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .courant-assoc-puce button { min-width: 44px; min-height: 44px; }
+}
+
 /* ── RATTACHEMENTS D'UNE FICHE CINÉASTE ─────────────────────────────────
    Une ligne par rattachement : son rang, le courant qui l'occupe, et les
    trois boutons qui l'échangent avec son voisin ou le retirent. Il n'y a plus

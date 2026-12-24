@@ -5812,7 +5812,7 @@ function applyActuFilterSelection(){
 // "vivant" vaut false. D'un duo, seule paraît la personne disparue cette
 // année-là, avec son nom, ses dates et sa photo ; son clic ouvre la fiche du
 // duo, puisqu'il n'y en a qu'une.
-var HOMMAGES_ANNEES=6;       // l'année en cours et les cinq précédentes
+var HOMMAGES_ANNEES=11;      // l'année en cours et les dix précédentes
 var HOMMAGES_YEAR=null;      // null : le visiteur n'a pas encore choisi
 var HOMMAGES_LISTE=[];
 // Un duo saisi « NOM1 & NOM2 » n'a pas de prénoms en base. On les écrit ici
@@ -5821,7 +5821,7 @@ var HOMMAGES_LISTE=[];
 var HOMMAGES_NOMS_COMPLETS={
   'ABRAHAMS & ZUCKER':['ABRAHAMS, Jim',null],
   'ALOV & NAUMOV':[null,'NAUMOV, Vladimir'],
-  'GIANIKIAN & RICCI LUCCHI':['GIANIKIAN, Yervant',null],
+  'GIANIKIAN & RICCI LUCCHI':['GIANIKIAN, Yervant','RICCI LUCCHI, Angela'],
   'HUMBERT & PENZEL':[null,'PENZEL, Werner'],
   'STRAUB & HUILLET':['STRAUB, Jean-Marie',null]
 };
@@ -5890,6 +5890,14 @@ function tcHommagesDecouvrir(container){
     guetteur.observe(el);
   });
 }
+// Le prénom, puis le nom au-dessous, sans virgule. Un nom d'une seule pièce
+// (« MARC'O ») tient sur une ligne.
+function tcHommageNomHtml(nom){
+  nom=tcNomNu(nom);
+  var i=nom.indexOf(','),prenom=i===-1?'':nom.slice(i+1).trim();
+  return (prenom?'<span class="hommage-prenom">'+escapeHtml(prenom)+'</span> ':'')
+    +'<b>'+escapeHtml(i===-1?nom:nom.slice(0,i).trim())+'</b>';
+}
 function renderHommages(){
   var container=document.getElementById('hommages-diapo');
   if(!container)return;
@@ -5906,7 +5914,7 @@ function renderHommages(){
       +'<span class="hommage-cadre" data-initiale="'+escapeHtml(h.nom.charAt(0).toUpperCase())+'">'
         +h.photo
       +'</span>'
-      +'<span class="hommage-nom">'+formatNom(h.nom)+'</span>'
+      +'<span class="hommage-nom">'+tcHommageNomHtml(h.nom)+'</span>'
       +'<span class="hommage-dates">'+escapeHtml(h.dates)+'</span>'
     +'</button>';
   }).join('');
@@ -5938,15 +5946,6 @@ function renderHommages(){
 // Les pastilles « en ligne », elles, continuent d'être rafraîchies : c'est
 // la seule chose qui change d'une minute à l'autre.
 var _tcContribSignature=null;
-// Les visages de ses cinéastes favoris, sous le nom du cinéphile. Trois au
-// plus, et rien du tout pour qui n'en a pas renseigné.
-function tcContribVisagesHtml(name){
-  var favs=(FAVORIS[name]||[]).slice(0,3);
-  if(!favs.length)return '';
-  return '<div class="contrib-visages" aria-hidden="true">'+favs.map(function(f){
-    return tcPortraitFavoriHtml(f,tcResoudreCineaste(f),185);
-  }).join('')+'</div>';
-}
 
 function renderContributeurs(){
   if(!DATA)return;
@@ -5964,15 +5963,22 @@ function renderContributeurs(){
   var signature=(document.documentElement.getAttribute('lang')||'fr')+'|'
     +_contribs.map(function(c){
       var imp=IMPORTED_COUNTS[c.name]||{tops:0,films:0};
-      return c.name+':'+imp.tops+':'+imp.films+':'+(c.is_admin?1:0)+':'+(AVATAR_URLS[c.name]||'')+':'+(FAVORIS[c.name]||[]).slice(0,3).join(',');
+      return c.name+':'+imp.tops+':'+imp.films+':'+(c.is_admin?1:0)+':'+(AVATAR_URLS[c.name]||'');
     }).join('|');
-  if(signature===_tcContribSignature&&list.children.length===_contribs.length){
+  if(signature===_tcContribSignature&&list.querySelectorAll('.contrib-bubble').length===_contribs.length){
     tcRefreshOnlineBadges();
     return;
   }
   _tcContribSignature=signature;
 
+  // Deux groupes, chacun dans l'ordre des tops : d'abord ceux qui ont mis un
+  // avatar, en grand ; puis les autres, en tuiles plus compactes.
   list.innerHTML='';
+  var groupes=[true,false].map(function(avecAvatar){
+    var g=document.createElement('div');
+    g.className='contrib-groupe'+(avecAvatar?' is-avatars':'');
+    return g;
+  });
   _contribs.forEach(function(c){
     var ratio=c.tops/maxTops;
     var tier=ratio>0.75?4:ratio>0.5?3:ratio>0.25?2:1;
@@ -5986,24 +5992,17 @@ function renderContributeurs(){
     var avatarHtml='<div class="contrib-avatar-wrap"><div class="contrib-avatar-placeholder" id="'+avId+'">'+initiales+'</div><span class="online-dot" style="display:none"></span></div>';
     var imp=IMPORTED_COUNTS[c.name]||{tops:0,films:0};
     div.innerHTML='<div class="contrib-bubble-band"></div>'
-      +'<div class="contrib-bubble-body">'
-      +'<div class="contrib-bubble-content">'
-      +'<div class="contrib-card-name">'+formatContribName(c.name)+'</div>'
-      +'<div class="contrib-card-stat">'
-      +'<span class="contrib-card-stat-num">'+imp.tops+'</span>'
-      +'<span class="contrib-card-stat-label">'+t('card_tops',imp.tops)+'</span>'
-      +'</div>'
-      +(c.is_admin?'<div class="contrib-admin-badge">Admin</div>':'')
-      +'</div>'
       +avatarHtml
-      +'</div>'
-      +tcContribVisagesHtml(c.name);
-    tcCablerPortraits(div);
+      +'<div class="contrib-card-texte">'
+      +'<div class="contrib-card-name">'+formatContribName(c.name)+'</div>'
+      +'<div class="contrib-card-stat">'+imp.tops+' '+t('card_tops',imp.tops)+'</div>'
+      +(c.is_admin?'<div class="contrib-admin-badge">Admin</div>':'')
+      +'</div>';
 
     tcRendreActivable(div, function(){
       navigateProfil(div.getAttribute('data-name'));
     }, formatContribNamePlain(c.name));
-    list.appendChild(div);
+    groupes[AVATAR_URLS[c.name]?0:1].appendChild(div);
     // Charger la photo depuis Supabase si disponible
     if(AVATAR_URLS[c.name]){
       (function(id,url,name){
@@ -6023,6 +6022,7 @@ function renderContributeurs(){
       })(avId,AVATAR_URLS[c.name],c.name);
     }
   });
+  groupes.forEach(function(g){ if(g.children.length)list.appendChild(g); });
   tcRefreshOnlineBadges();
 }
 function openContribDetail(name){
@@ -6369,49 +6369,40 @@ function tcFriseEchelle(keys){
 // L'échelle reste visible en descendant, juste sous l'en-tête du site.
 function tcFriseMesurerEntete(){
   var el=document.getElementById('ranking-durees'),h=document.querySelector('.header');
-  if(el&&h)el.style.setProperty('--frise-haut',h.offsetHeight+'px');
+  if(el&&h)el.parentNode.style.setProperty('--frise-haut',h.offsetHeight+'px');
 }
 // L'en-tête change de hauteur (police chargée, passage sur deux lignes) : on suit.
 window.addEventListener('resize',tcFriseMesurerEntete,{passive:true});
 if(window.ResizeObserver&&document.querySelector('.header'))new window.ResizeObserver(tcFriseMesurerEntete).observe(document.querySelector('.header'));
-function renderCourantDurees(el,keys){
-  if(!el)return;
-  var langue=document.documentElement.getAttribute('lang')||'fr';
-  var signature=langue+'|'+FRISE_FAMILLE+'|'+keys.join(',');
-  document.querySelectorAll('#frise-toggle [data-mode]').forEach(function(b){
-    var actif=b.getAttribute('data-mode')===FRISE_FAMILLE;
-    b.classList.toggle('active',actif);b.setAttribute('aria-pressed',actif?'true':'false');
-  });
-  if(signature===_tcDureesSignature&&el.children.length)return;
-  _tcDureesSignature=signature;
-  var ech=tcFriseEchelle(keys),reperes='',grille='';
+// Une entrée : son nom, sa barre, ses dates. Commune aux deux frises en barres.
+function tcFriseLigneHtml(k,ech){
+  var r=(_TC_COURANTS_CACHE&&_TC_COURANTS_CACHE[k])||{};
+  var estCategorie=tcCourantType(Number(k))==='categorie';
+  var famille=escapeHtml(t(estCategorie?'ranking_famille_categorie':'ranking_famille_courant'));
+  var barre='',annees='';
+  if(r.annee_debut){
+    // La dernière année compte en entier : 1959–1963 dure cinq ans.
+    var x1=ech.pos(r.annee_debut),x2=r.annee_fin?ech.pos(r.annee_fin+1):100;
+    annees=r.annee_fin?tcCourantYears(Number(k)):t('frise_depuis',r.annee_debut);
+    // Les dates se posent après la barre ; à défaut avant ; à défaut dedans.
+    var cote=x2<78?'apres':(x1>22?'avant':'dedans');
+    barre='<span class="frise-barre'+(r.annee_fin?'':' is-ouverte')+'" style="left:'+x1.toFixed(2)+'%;width:'+(x2-x1).toFixed(2)+'%"></span>'
+      +'<span class="frise-dates is-'+cote+'" style="'+(cote==='avant'?'right:'+(100-x1).toFixed(2)+'%':'left:'+(cote==='apres'?x2:x1).toFixed(2)+'%')+'">'+annees+'</span>';
+  }
+  return '<button type="button" class="frise-ligne'+(estCategorie?' is-categorie':'')+'" data-courant="'+escapeHtml(String(k))+'">'
+    +'<span class="frise-nom">'+tcCourantFlagHtml(Number(k),'frise-flag')+'<span>'+escapeHtml(tcCourantLabel(Number(k)))+'</span><span class="sr-only"> ('+famille+')</span></span>'
+    +'<span class="frise-annees">'+annees+'</span>'
+    +'<span class="frise-piste">'+barre+'</span>'
+  +'</button>';
+}
+// L'axe des années, la grille et les lignes, avec un seul écouteur de clic.
+function tcFrisePoser(el,ech,html){
+  var reperes='',grille='';
   for(var y=ech.debut;y<ech.fin;y+=10){
     var p=ech.pos(y).toFixed(2);
     reperes+='<span class="frise-an'+(y%20?' is-impair':'')+'" style="left:'+p+'%">'+y+'</span>';
     grille+='<i style="left:'+p+'%"></i>';
   }
-  var html=keys.filter(function(k){
-    return FRISE_FAMILLE==='tout'||(tcCourantType(Number(k))==='categorie')===(FRISE_FAMILLE==='categorie');
-  }).map(function(k){
-    var r=(_TC_COURANTS_CACHE&&_TC_COURANTS_CACHE[k])||{};
-    var estCategorie=tcCourantType(Number(k))==='categorie';
-    var famille=escapeHtml(t(estCategorie?'ranking_famille_categorie':'ranking_famille_courant'));
-    var barre='',annees='';
-    if(r.annee_debut){
-      // La dernière année compte en entier : 1959–1963 dure cinq ans.
-      var x1=ech.pos(r.annee_debut),x2=r.annee_fin?ech.pos(r.annee_fin+1):100;
-      annees=r.annee_fin?tcCourantYears(Number(k)):t('frise_depuis',r.annee_debut);
-      // Les dates se posent après la barre ; à défaut avant ; à défaut dedans.
-      var cote=x2<78?'apres':(x1>22?'avant':'dedans');
-      barre='<span class="frise-barre'+(r.annee_fin?'':' is-ouverte')+'" style="left:'+x1.toFixed(2)+'%;width:'+(x2-x1).toFixed(2)+'%"></span>'
-        +'<span class="frise-dates is-'+cote+'" style="'+(cote==='avant'?'right:'+(100-x1).toFixed(2)+'%':'left:'+(cote==='apres'?x2:x1).toFixed(2)+'%')+'">'+annees+'</span>';
-    }
-    return '<button type="button" class="frise-ligne'+(estCategorie?' is-categorie':'')+'" data-courant="'+escapeHtml(String(k))+'">'
-      +'<span class="frise-nom">'+tcCourantFlagHtml(Number(k),'frise-flag')+'<span>'+escapeHtml(tcCourantLabel(Number(k)))+'</span><span class="sr-only"> ('+famille+')</span></span>'
-      +'<span class="frise-annees">'+annees+'</span>'
-      +'<span class="frise-piste">'+barre+'</span>'
-    +'</button>';
-  }).join('');
   el.className='frise';
   tcFriseMesurerEntete();
   el.innerHTML='<div class="frise-axe" aria-hidden="true"><div class="frise-reperes">'+reperes+'</div></div>'
@@ -6425,19 +6416,86 @@ function renderCourantDurees(el,keys){
   }
 }
 
+function renderCourantDurees(el,keys){
+  if(!el)return;
+  var langue=document.documentElement.getAttribute('lang')||'fr';
+  var signature=langue+'|'+FRISE_FAMILLE+'|'+keys.join(',');
+  document.querySelectorAll('#frise-toggle [data-mode]').forEach(function(b){
+    var actif=b.getAttribute('data-mode')===FRISE_FAMILLE;
+    b.classList.toggle('active',actif);b.setAttribute('aria-pressed',actif?'true':'false');
+  });
+  if(signature===_tcDureesSignature&&el.children.length)return;
+  _tcDureesSignature=signature;
+  var ech=tcFriseEchelle(keys);
+  tcFrisePoser(el,ech,keys.filter(function(k){
+    return FRISE_FAMILLE==='tout'||(tcCourantType(Number(k))==='categorie')===(FRISE_FAMILLE==='categorie');
+  }).map(function(k){
+    return tcFriseLigneHtml(k,ech);
+  }).join(''));
+}
+
+// ── LA TROISIÈME LECTURE : LES ASSOCIATIONS ───────────────────────────
+// Chaque catégorie, puis les courants que l'administration lui a associés
+// (colonne courants.associes, onglet « Associations » du back-office), sur la
+// même échelle de temps que la chronologie. Le voile rouge derrière un groupe
+// est la durée de la catégorie : on lit d'un coup d'œil quels courants
+// tiennent dedans et lesquels la précèdent.
+//
+// `keys` est la liste déjà filtrée des entrées visibles : une entrée sensible,
+// sans cinéaste ou supprimée du catalogue ne paraît donc pas ici non plus.
+// Une catégorie sans courant associé n'est pas montrée.
+function tcFriseAssociations(keys){
+  return keys.filter(function(k){return tcCourantType(Number(k))==='categorie';}).map(function(k){
+    var r=(_TC_COURANTS_CACHE&&_TC_COURANTS_CACHE[k])||{};
+    var lies={};
+    (r.associes||[]).forEach(function(id){lies[Number(id)]=true;});
+    // On parcourt `keys` et non `associes` : l'ordre reste le chronologique.
+    return {categorie:k,courants:keys.filter(function(c){
+      return lies[Number(c)]&&tcCourantType(Number(c))!=='categorie';
+    })};
+  }).filter(function(g){return g.courants.length;});
+}
+var _tcAssociationsSignature=null;
+function renderCourantAssociations(el,groupes,keys){
+  if(!el)return;
+  var langue=document.documentElement.getAttribute('lang')||'fr';
+  var signature=langue+'|'+keys.join(',')+'|'+JSON.stringify(groupes);
+  if(signature===_tcAssociationsSignature&&el.children.length)return;
+  _tcAssociationsSignature=signature;
+  var ech=tcFriseEchelle(keys);
+  tcFrisePoser(el,ech,groupes.map(function(g){
+    var r=(_TC_COURANTS_CACHE&&_TC_COURANTS_CACHE[g.categorie])||{},voile='';
+    if(r.annee_debut){
+      var x1=ech.pos(r.annee_debut),x2=r.annee_fin?ech.pos(r.annee_fin+1):100;
+      voile='<div class="frise-voile" aria-hidden="true"><i style="left:'+x1.toFixed(2)+'%;width:'+(x2-x1).toFixed(2)+'%"></i></div>';
+    }
+    return '<div class="frise-groupe" role="group" aria-label="'+escapeHtml(tcCourantLabel(Number(g.categorie)))+'">'+voile
+      +tcFriseLigneHtml(g.categorie,ech)
+      +g.courants.map(function(k){return tcFriseLigneHtml(k,ech);}).join('')
+    +'</div>';
+  }).join(''));
+}
+
 var _tcDureesSignature=null;
-var FRISE_VUE='frise';   // 'frise' (en miroir) | 'durees' (barres)
+var FRISE_VUE='frise';   // 'frise' (en miroir) | 'durees' (barres) | 'associations'
 function tcFriseAfficher(){
   var frise=document.getElementById('ranking-courants'),durees=document.getElementById('ranking-durees');
-  var enDurees=FRISE_VUE==='durees',filtre=document.getElementById('frise-toggle');
+  var associations=document.getElementById('ranking-associations'),groupes=tcFriseAssociations(_tcFriseKeys);
+  // Le bouton n'existe que s'il y a quelque chose à montrer derrière.
+  var bouton=document.querySelector('#frise-vue [data-mode="associations"]');
+  if(bouton)bouton.hidden=!groupes.length;
+  if(FRISE_VUE==='associations'&&!groupes.length)FRISE_VUE='frise';
+  var enDurees=FRISE_VUE==='durees',enAssociations=FRISE_VUE==='associations',filtre=document.getElementById('frise-toggle');
   document.querySelectorAll('#frise-vue [data-mode]').forEach(function(b){
     var actif=b.getAttribute('data-mode')===FRISE_VUE;
     b.classList.toggle('active',actif);b.setAttribute('aria-pressed',actif?'true':'false');
   });
-  if(frise)frise.hidden=enDurees;
+  if(frise)frise.hidden=enDurees||enAssociations;
+  if(associations)associations.hidden=!enAssociations;
   if(durees)durees.hidden=!enDurees;
   if(filtre)filtre.hidden=!enDurees;
   if(enDurees)renderCourantDurees(durees,_tcFriseKeys);
+  else if(enAssociations)renderCourantAssociations(associations,groupes,_tcFriseKeys);
   else renderCourantTimeline(frise,_tcFriseKeys);
 }
 
@@ -7633,7 +7691,7 @@ document.addEventListener('click',function(e){
       renderCourantDetailList();
       break;
     case 'frise-vue':
-      FRISE_VUE=el.getAttribute('data-mode')==='durees'?'durees':'frise';
+      FRISE_VUE=el.getAttribute('data-mode')||'frise';
       applyRankingSelection();
       break;
     case 'frise-famille':

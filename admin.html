@@ -90,6 +90,7 @@
       <button class="tab" data-tab="thematiques">Tops thématiques</button>
       <button class="tab" data-tab="courants">Courants</button>
       <button class="tab" data-tab="courants-gestion">Gestion des courants</button>
+      <button class="tab" data-tab="courants-associations">Associations</button>
       <button class="tab" data-tab="courants-types">Types d'entrée</button>
       <button class="tab" data-tab="statistiques">Statistiques</button>
       <button class="tab" data-tab="activite">Activité</button>
@@ -437,6 +438,19 @@
         <span>Type</span><span>Drapeau</span><span>Nom (français)</span><span>Nom (anglais)</span><span>Pays</span><span>Début</span><span>Fin</span><span>Sensible</span><span></span>
       </div>
       <div id="courant-gestion-list"></div>
+    </div>
+
+    <!-- ── ASSOCIATIONS : une catégorie, ses courants (troisième frise) ── -->
+    <div class="tab-panel" id="panel-courants-associations">
+      <div class="section-title">Associer les catégories aux courants</div>
+      <div style="font-size:13px;color:var(--brun-pale);margin-bottom:1rem;">
+        Chaque catégorie peut être associée à un ou plusieurs courants, et un même courant peut l'être à plusieurs
+        catégories. Ces associations dessinent la frise <strong>Associations</strong> de la page
+        <em>Statistiques</em>. Elles ne modifient aucune fiche de cinéaste.<br>
+        Une catégorie sans courant associé n'apparaît pas dans cette frise.
+      </div>
+      <div id="courant-assoc-error" style="display:none;color:#fff;background:var(--rouge);padding:10px 16px;margin:1rem 0;font-size:15px;"></div>
+      <div id="courant-assoc-list"></div>
     </div>
 
     <!-- ── TAB 10 : LES TYPES D'ENTRÉE (courant, catégorie, école, collectif…) ── -->

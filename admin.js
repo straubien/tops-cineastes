@@ -312,6 +312,7 @@ document.querySelectorAll('.tab').forEach(function(tab){
     // ses sélecteurs. Les deux lectures partent en parallèle, et chacune
     // redessine ce qui la concerne quand elle revient.
     if(tab.getAttribute('data-tab') === 'courants-gestion'){ loadCourantTypes(); loadCourantCatalogue(); }
+    if(tab.getAttribute('data-tab') === 'courants-associations') loadCourantAssociations();
     // Onglet « Types d'entrée » : il ne lit que sa propre table.
     if(tab.getAttribute('data-tab') === 'courants-types') loadCourantTypes();
     // Vrai = ouverture de l'onglet : les filtres et les paliers repartent à
@@ -5115,6 +5116,209 @@ async function addCourantToCatalogue(){
 
 var _courantGestionBtnAdd = document.getElementById('courant-gestion-btn-add');
 if(_courantGestionBtnAdd) _courantGestionBtnAdd.addEventListener('click', addCourantToCatalogue);
+
+// ── ASSOCIATIONS : UNE CATÉGORIE, SES COURANTS ────────────────────────────
+// Chaque catégorie du catalogue peut être associée à un ou plusieurs courants.
+// Le lien vit sur la ligne de la catégorie (courants.associes, une liste
+// d'identifiants) : il suit donc les droits d'écriture du catalogue, et le
+// site public le reçoit avec le catalogue, sans lecture de plus. C'est lui
+// que dessine la troisième frise des Statistiques.
+//
+// CE N'EST PAS UN RATTACHEMENT : aucune fiche de cinéaste n'est touchée, dans
+// un sens ni dans l'autre.
+var _assocRows = [];
+
+async function loadCourantAssociations(){
+  var listEl = document.getElementById('courant-assoc-list');
+  var errEl = document.getElementById('courant-assoc-error');
+  if(!listEl) return;
+  // Des modifications en cours ne sont jamais écrasées par un simple
+  // aller-retour entre deux onglets du back-office.
+  if(listEl.querySelector('.is-modifiee')) return;
+  listEl.innerHTML = '<div class="empty-state">Chargement…</div>';
+  if(errEl) errEl.style.display = 'none';
+  var res;
+  try {
+    res = await tcWithRetryTimeout(function(){
+      return sb.from('courants')
+        .select('id, nom_fr, pays, annee_debut, annee_fin, type, associes')
+        .order('nom_fr', { ascending: true });
+    });
+  } catch(err){ res = { error: err }; }
+  if(res.error){
+    listEl.innerHTML = '';
+    if(res.error.code === '42703' && errEl){
+      errEl.textContent = 'La base ne connaît pas encore les associations : exécutez d\'abord le script associations.sql dans Supabase.';
+      errEl.style.display = 'block';
+    } else {
+      admErreur(errEl, res.error, 'chargement');
+    }
+    return;
+  }
+  _assocRows = res.data || [];
+  listEl.innerHTML = '';
+  _assocRows.filter(function(r){ return tcCourantTypeFamille(r.type) === 'categorie'; })
+    .forEach(function(r){ listEl.appendChild(courantAssocLigne(r)); });
+  if(!listEl.children.length) listEl.innerHTML = '<div class="empty-state">Aucune catégorie dans le catalogue.</div>';
+}
+
+function courantAssocDates(row){
+  if(!row.annee_debut) return '';
+  return row.annee_fin ? row.annee_debut + '–' + row.annee_fin : 'depuis ' + row.annee_debut;
+}
+
+function courantAssocPlat(s){
+  return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+}
+
+function courantAssocLigne(row){
+  var courants = _assocRows.filter(function(r){ return tcCourantTypeFamille(r.type) !== 'categorie'; })
+    .sort(function(a, b){ return (a.annee_debut || 9999) - (b.annee_debut || 9999); });
+  // Un courant supprimé du catalogue, ou devenu une catégorie, n'est plus
+  // proposé : il disparaît aussi de la liste au prochain enregistrement.
+  var garder = function(ids){
+    var voulus = (ids || []).map(Number);
+    return courants.map(function(c){ return Number(c.id); }).filter(function(id){ return voulus.indexOf(id) !== -1; });
+  };
+  var enBase = garder(row.associes), choix = enBase.slice();
+
+  var ligne = document.createElement('div');
+  ligne.className = 'courant-assoc-row';
+  var tete = document.createElement('div');
+  tete.className = 'courant-assoc-tete';
+  tete.innerHTML = '<div class="courant-row-nom-fr">' + escapeHtml(row.nom_fr) + '</div>'
+    + '<div class="courant-assoc-dates">' + courantAssocDates(row) + '</div>';
+
+  var corps = document.createElement('div');
+  corps.className = 'courant-assoc-corps';
+  var puces = document.createElement('div');
+  puces.className = 'courant-assoc-puces';
+  var champWrap = document.createElement('div');
+  champWrap.className = 'autocomplete-wrap';
+  var champ = document.createElement('input');
+  champ.type = 'text';
+  champ.className = 'autocomplete-input';
+  champ.placeholder = 'Ajouter un courant…';
+  champ.autocomplete = 'off';
+  champ.setAttribute('aria-label', 'Ajouter un courant à ' + row.nom_fr);
+  var menu = document.createElement('div');
+  menu.className = 'autocomplete-dropdown';
+  champWrap.appendChild(champ);
+  champWrap.appendChild(menu);
+  corps.appendChild(puces);
+  corps.appendChild(champWrap);
+
+  var bouton = document.createElement('button');
+  bouton.type = 'button';
+  bouton.className = 'btn-primary';
+  bouton.textContent = 'Enregistrer';
+
+  var dessiner = function(){
+    puces.innerHTML = '';
+    courants.filter(function(c){ return choix.indexOf(Number(c.id)) !== -1; }).forEach(function(c){
+      var puce = document.createElement('span');
+      puce.className = 'courant-assoc-puce';
+      puce.innerHTML = tcFlagHtml(c.pays, 'courant-assoc-flag') + '<span>' + escapeHtml(c.nom_fr) + '</span>';
+      var x = document.createElement('button');
+      x.type = 'button';
+      x.textContent = '✕';
+      x.setAttribute('aria-label', 'Retirer ' + c.nom_fr);
+      x.addEventListener('click', function(){
+        choix = choix.filter(function(id){ return id !== Number(c.id); });
+        dessiner();
+        champ.focus({ preventScroll: true });
+        fermer();
+      });
+      puce.appendChild(x);
+      puces.appendChild(puce);
+    });
+    if(!choix.length) puces.innerHTML = '<span class="courant-slot-vide">Aucun courant associé</span>';
+    var modifiee = choix.slice().sort().join() !== enBase.slice().sort().join();
+    ligne.classList.toggle('is-modifiee', modifiee);
+    bouton.disabled = !modifiee;
+  };
+
+  var actif = -1;
+  var fermer = function(){ menu.classList.remove('visible'); actif = -1; };
+  var ouvrir = function(){
+    var mots = courantAssocPlat(champ.value).split(/\s+/).filter(Boolean);
+    var trouves = courants.filter(function(c){
+      var nom = courantAssocPlat(c.nom_fr);
+      return choix.indexOf(Number(c.id)) === -1 && mots.every(function(m){ return nom.indexOf(m) !== -1; });
+    });
+    menu.innerHTML = trouves.length
+      ? trouves.map(function(c){
+          return '<div class="autocomplete-item" data-id="' + Number(c.id) + '">' + tcFlagHtml(c.pays, 'courant-assoc-flag')
+            + ' ' + escapeHtml(c.nom_fr) + ' <em>' + courantAssocDates(c) + '</em></div>';
+        }).join('')
+      : '<div class="courant-assoc-rien">Aucun courant ne correspond.</div>';
+    actif = -1;
+    menu.scrollTop = 0;
+    menu.classList.add('visible');
+  };
+  var ajouter = function(item){
+    choix.push(Number(item.getAttribute('data-id')));
+    champ.value = '';
+    dessiner();
+    ouvrir();
+  };
+  champ.addEventListener('focus', ouvrir);
+  champ.addEventListener('click', ouvrir);
+  champ.addEventListener('input', ouvrir);
+  champ.addEventListener('blur', fermer);
+  // mousedown retenu : sans cela, le champ perd le focus et le menu se ferme
+  // avant que le clic n'arrive.
+  menu.addEventListener('mousedown', function(ev){ ev.preventDefault(); });
+  menu.addEventListener('click', function(ev){
+    var item = ev.target.closest('.autocomplete-item');
+    if(item) ajouter(item);
+  });
+  champ.addEventListener('keydown', function(ev){
+    var items = menu.querySelectorAll('.autocomplete-item');
+    if(ev.key === 'Escape'){ fermer(); return; }
+    if(ev.key === 'Enter'){
+      ev.preventDefault();
+      var cible = items[actif] || (items.length === 1 ? items[0] : null);
+      if(cible && menu.classList.contains('visible')) ajouter(cible);
+      return;
+    }
+    if((ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp') || !items.length) return;
+    ev.preventDefault();
+    if(items[actif]) items[actif].classList.remove('selected');
+    actif = (actif + (ev.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+    items[actif].classList.add('selected');
+    items[actif].scrollIntoView({ block: 'nearest' });
+  });
+
+  bouton.addEventListener('click', async function(){
+    var envoi = garder(choix);
+    bouton.disabled = true;
+    var res;
+    try {
+      res = await tcWithRetryTimeout(function(){
+        return sb.from('courants').update({ associes: envoi }).eq('id', row.id).select('id');
+      });
+    } catch(err){ res = { error: err }; }
+    if(res.error || !res.data || !res.data.length){
+      if(res.error) admErreur(null, res.error);
+      else showAdminNotice('L\'enregistrement n\'a pas abouti — vérifiez les droits de la table courants.', false);
+      dessiner();
+      return;
+    }
+    enBase = envoi;
+    row.associes = envoi;
+    dessiner();
+    showAdminNotice('« ' + row.nom_fr + ' » : ' + (envoi.length
+      ? envoi.length + (envoi.length > 1 ? ' courants associés.' : ' courant associé.')
+      : 'plus aucun courant associé.'), true);
+  });
+
+  ligne.appendChild(tete);
+  ligne.appendChild(corps);
+  ligne.appendChild(bouton);
+  dessiner();
+  return ligne;
+}
 
 // ── Catégories et courants d'une fiche cinéaste ───────────────────────────
 // Une ligne par rattachement, AUTANT QU'IL EN FAUT. Les quatre emplacements

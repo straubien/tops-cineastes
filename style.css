@@ -3940,6 +3940,7 @@ li.tc-nc-sep:not(:first-child) { border-top: 0.5px solid var(--border-dark,#d0c8
   margin-top: 1rem;
   overflow-wrap: break-word;
 }
+.hommage-prenom, .hommage-nom b { display: block; }
 .hommage-dates {
   display: block;
   font-family: var(--font-names);
@@ -4947,7 +4948,7 @@ li.tc-nc-sep:not(:first-child) { border-top: 0.5px solid var(--border-dark,#d0c8
 /* Le bouton de bascule, commun aux deux lectures */
 .frise-commandes { display: flex; flex-wrap: wrap; gap: 10px 16px; margin-bottom: 1.2rem; }
 .frise-commandes .ranking-toggle { margin: 0; }
-.frise-commandes [hidden], #ranking-courants[hidden], #ranking-durees[hidden] { display: none; }
+.frise-commandes [hidden], #ranking-courants[hidden], #ranking-durees[hidden], #ranking-associations[hidden] { display: none; }
 .frise-axe { position: sticky; top: var(--frise-haut, 0px); z-index: 3; height: 34px; padding-left: calc(var(--frise-nom) + 16px); background: var(--bg); border-bottom: 1px solid var(--noir); }
 .frise-reperes, .frise-corps { position: relative; }
 .frise-reperes { height: 100%; }
@@ -4982,12 +4983,24 @@ li.tc-nc-sep:not(:first-child) { border-top: 0.5px solid var(--border-dark,#d0c8
   .frise-barre { top: 0; height: 9px; }
   .frise-dates { display: none; }
 }
+/* ── LES ASSOCIATIONS : une catégorie, puis ses courants ── */
+.frise-groupe { position: relative; padding: 6px 0; }
+.frise-groupe + .frise-groupe { margin-top: 26px; }
+.frise-groupe .is-categorie .frise-nom { font-size: 21px; color: var(--rouge-texte); }
+.frise-voile { position: absolute; top: 0; bottom: 0; right: 0; left: calc(var(--frise-nom) + 16px); pointer-events: none; }
+.frise-voile i { position: absolute; top: 0; bottom: 0; background: rgba(163, 48, 37, 0.08); }
+.dark .frise-voile i { background: rgba(200, 80, 66, 0.16); }
+@media (max-width: 760px) {
+  .frise-voile { left: 0; }
+  .frise-groupe .is-categorie .frise-nom { font-size: 19px; }
+}
+
 /* Les deux couleurs s'expliquent sur les boutons mêmes */
 #frise-toggle [data-mode="courant"]::before, #frise-toggle [data-mode="categorie"]::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 7px; background: var(--or); }
 #frise-toggle [data-mode="categorie"]::before { background: var(--rouge); }
 #frise-toggle .active[data-mode]::before { background: currentColor; }
 
-/* ── PORTRAITS PARTAGÉS : profil public, courants, cinéphiles ── */
+/* ── PORTRAITS PARTAGÉS : profil public, courants, comparateur ── */
 .mt-vignette.is-sans-fiche { cursor: default; }
 .mt-vignette.is-sans-fiche:hover .mt-vignette-nom { text-decoration: none; }
 
@@ -4999,10 +5012,14 @@ li.tc-nc-sep:not(:first-child) { border-top: 0.5px solid var(--border-dark,#d0c8
 #page-profil .profil-block { text-align: left; }
 #pf-onglets .mt-tab-btn[hidden] { display: none; }
 #page-profil .profil-section-title { border-top: none; padding: 0 0 0.7rem; margin-bottom: 1.4rem; letter-spacing: 0.16em; }
-#page-profil .profil-favs-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 200px)); gap: 28px; justify-content: start; }
+#page-profil .profil-favs-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 28px; }
+#page-profil .profil-favs-grid .mt-vignette { width: 200px; }
+#page-profil .profil-favs-grid .mt-vignette, #page-profil .profil-autres-grid .mt-vignette { text-align: center; }
+#profil-autres-cineaste-block { text-align: center; }
 #page-profil .profil-favs-grid .mt-vignette-nom { font-size: 19px; margin-top: 10px; }
 #page-profil .profil-favs-grid .mt-portrait::before { font-size: 64px; }
-#page-profil .profil-autres-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 1.6rem 1.1rem; max-width: none; margin-bottom: 1rem; }
+#page-profil .profil-autres-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.6rem 1.1rem; max-width: none; margin-bottom: 1rem; }
+#page-profil .profil-autres-grid .mt-vignette { width: 132px; }
 .pf-panneau.pf-colonnes.active { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 3rem; }
 #page-profil .profil-films-list { grid-template-columns: minmax(0, 1fr); max-width: none; }
 #page-profil .profil-film-item { padding: 10px 0; border-bottom: 1px solid var(--border-dim); }
@@ -5031,12 +5048,6 @@ li.tc-nc-sep:not(:first-child) { border-top: 0.5px solid var(--border-dark,#d0c8
 .courant-mur .mt-portrait { background: var(--bg-subtle); }
 
 
-/* Cinéphiles */
-.contrib-bubble { display: flex; flex-direction: column; }
-.contrib-bubble-body { flex: 1; }
-.contrib-visages { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; }
-.contrib-visages .mt-portrait { aspect-ratio: 1; }
-.contrib-visages .mt-portrait::before { font-size: 34px; }
 
 /* Comparateur */
 .compare-header { border-bottom: none; padding-bottom: 0; margin-bottom: 1.8rem; }
@@ -5085,9 +5096,11 @@ li.tc-nc-sep:not(:first-child) { border-top: 0.5px solid var(--border-dark,#d0c8
 }
 @media (max-width: 600px) {
   #page-profil .profil-avatar { width: 76px; height: 76px; }
-  #page-profil .profil-favs-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  #page-profil .profil-favs-grid { gap: 12px; }
+  #page-profil .profil-favs-grid .mt-vignette { width: calc((100% - 24px) / 3); }
   #page-profil .profil-favs-grid .mt-vignette-nom { font-size: 15px; }
-  #page-profil .profil-autres-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.1rem 0.6rem; }
+  #page-profil .profil-autres-grid { gap: 1.1rem 0.6rem; }
+  #page-profil .profil-autres-grid .mt-vignette { width: calc((100% - 1.2rem) / 3); }
   #page-profil .profil-autres-grid .mt-vignette-nom { font-size: min(12.5px, 3.2vw); }
   #page-profil .profil-presentation-text { font-size: 20px; }
   .courant-mur { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.4rem 0.8rem; padding: 0.6rem 1.2rem 2rem; }
@@ -5102,7 +5115,6 @@ li.tc-nc-sep:not(:first-child) { border-top: 0.5px solid var(--border-dark,#d0c8
   .pp-hbar-row { grid-template-columns: 112px 1fr 34px; }
   .pp-tile { padding-left: 4px; padding-right: 4px; }
   .pp-tile-num { font-size: 28px; }
-  .contrib-visages .mt-portrait { aspect-ratio: 4 / 3; }
 }
 @media (max-width: 760px) {
   .cmp-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -5121,3 +5133,42 @@ li.tc-nc-sep:not(:first-child) { border-top: 0.5px solid var(--border-dark,#d0c8
 #mt-prev-suite { margin-top: 1.8rem; }
 #mt-prev-suite[hidden] { display: none; }
 #mt-prev-suite:disabled { cursor: default; opacity: 0.6; }
+
+/* ── CINÉPHILES : les avatars en grand, puis les autres ─────────────── */
+.contrib-list { display: block; }
+.contrib-groupe { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.5rem 1.3rem; }
+.contrib-groupe.is-avatars { gap: 2.1rem 1.3rem; }
+.contrib-groupe.is-avatars + .contrib-groupe { margin-top: 2.6rem; padding-top: 2.2rem; border-top: 1px solid var(--border-dark); }
+.contrib-bubble { background: none; overflow: visible; }
+.contrib-bubble:hover { background: none; box-shadow: none; transform: none; }
+.contrib-bubble:hover .contrib-card-name { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.contrib-bubble .contrib-card-stat { display: block; font-family: var(--font); font-size: 16px; font-style: italic; color: var(--brun-pale); }
+.contrib-bubble .contrib-card-name { overflow-wrap: break-word; }
+.contrib-avatar, .contrib-avatar-placeholder { width: 100%; height: 100%; }
+.contrib-avatar { object-position: 50% 30%; }
+/* Les initiales gravées, sur le même fond que « Mes tops » */
+.contrib-avatar-placeholder { background: var(--bg-subtle); color: var(--brun-pale); font-family: var(--font-display); font-weight: 400; letter-spacing: 0.02em; transition: color 0.15s, background 0.15s; }
+.contrib-bubble:hover .contrib-avatar-placeholder { background: var(--rouge); color: #f0ece3; }
+
+.is-avatars .contrib-avatar-wrap { width: 100%; height: auto; aspect-ratio: 1; }
+.is-avatars .contrib-avatar-placeholder { font-size: 64px; }
+.is-avatars .online-dot { right: 8px; bottom: 8px; }
+.is-avatars .contrib-card-name { font-size: 23px; margin: 10px 0 2px; }
+
+.contrib-groupe:not(.is-avatars) .contrib-bubble { display: flex; align-items: center; gap: 12px; }
+.contrib-groupe:not(.is-avatars) .contrib-bubble-band { display: none; }
+.contrib-groupe:not(.is-avatars) .contrib-avatar-placeholder { font-size: 23px; }
+.contrib-groupe:not(.is-avatars) .contrib-card-name { font-size: 17px; margin: 0; }
+.contrib-groupe:not(.is-avatars) .contrib-card-stat { font-size: 15px; }
+.contrib-card-texte { min-width: 0; }
+@media (max-width: 760px) {
+  .contrib-groupe { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.1rem 0.8rem; }
+  .contrib-groupe.is-avatars { gap: 1.5rem 0.8rem; }
+  .contrib-avatar, .contrib-avatar-placeholder { width: 100%; height: 100%; }
+  .contrib-groupe:not(.is-avatars) .contrib-bubble { gap: 9px; }
+  .contrib-groupe:not(.is-avatars) .contrib-avatar-wrap { width: 48px; height: 48px; }
+  .contrib-groupe:not(.is-avatars) .contrib-avatar-placeholder { font-size: 19px; }
+  .contrib-groupe:not(.is-avatars) .contrib-card-name { font-size: 15px; }
+  .contrib-groupe:not(.is-avatars) .contrib-card-stat { font-size: 14px; }
+  .is-avatars .contrib-card-name { font-size: 20px; }
+}

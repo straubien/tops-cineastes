@@ -539,8 +539,17 @@ function tcLireReperes(sbClient){
 // de langue en cours de session reste correct sans recharger les données.
 var _TC_COURANTS_CACHE = null;
 
+// `associes` : les courants associés à une catégorie (associations.sql). Tant
+// que la colonne n'existe pas en base, on relit sans elle — le catalogue ne
+// doit pas disparaître du site parce que le script n'est pas encore passé.
+var _TC_SANS_ASSOCIES = false;
 function tcLoadCourants(sbClient){
-  return sbClient.from('courants').select('id, nom_fr, nom_en, pays, annee_debut, annee_fin, type, adulte').then(function(res){
+  var colonnes = 'id, nom_fr, nom_en, pays, annee_debut, annee_fin, type, adulte';
+  return sbClient.from('courants').select(colonnes + (_TC_SANS_ASSOCIES ? '' : ', associes')).then(function(res){
+    if(res && res.error && res.error.code === '42703' && !_TC_SANS_ASSOCIES){
+      _TC_SANS_ASSOCIES = true;
+      return tcLoadCourants(sbClient);
+    }
     // Le garde-fou de loadData (« results[3] vaut null si le fetch a échoué »)
     // ne pouvait pas fonctionner : sur res.error on retournait [], qui est
     // truthy. Le repli sur l'ancien catalogue n'était jamais atteint.
