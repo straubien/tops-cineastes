@@ -363,12 +363,127 @@
         <input type="text" placeholder="Rechercher un cinéaste…" id="search-input" aria-label="Rechercher un cinéaste" data-i18n-aria="search_placeholder" data-i18n-ph="search_placeholder">
       </div>
       <div class="filter-bar" id="filter-bar">
+        <button type="button" class="filter-btn rav-bascule" id="rav-bascule" aria-expanded="false" aria-controls="rav-panneau"><span data-i18n="rav_titre">Recherche avancée</span><span id="rav-bascule-nb"></span></button>
         <button class="filter-btn" id="filter-sans-tops" data-i18n="filter_sans_tops">Cinéastes sans aucun top</button>
         <button class="filter-btn" id="filter-non-couvert" style="display:none" data-i18n="filter_non_couvert">Cinéastes sans top importé</button>
+      </div>
+      <!-- RECHERCHE AVANCÉE (cf. « LA RECHERCHE AVANCÉE DE L'INDEX » dans index.js) -->
+      <div class="rav-panneau" id="rav-panneau" role="group" data-i18n-aria="rav_titre" aria-label="Recherche avancée" hidden>
+        <div class="rav-grille">
+          <section class="rav-bloc">
+            <div class="mt-block-header"><div class="mt-block-step">1</div><div class="mt-block-title" data-i18n="rav_bloc_cineaste">Le cinéaste</div></div>
+            <div class="rav-champ" data-rav-multi="pays">
+              <label class="rav-label" for="rav-pays" data-i18n="rav_pays">Pays de carrière</label>
+              <div class="rav-saisie">
+                <input type="text" class="rav-input" id="rav-pays" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="rav-pays-options" autocomplete="off" placeholder="Choisir un ou plusieurs pays…" data-i18n-ph="rav_ph_pays">
+                <div class="rav-options" id="rav-pays-options" role="listbox" aria-multiselectable="true" data-i18n-aria="rav_pays" aria-label="Pays de carrière"></div>
+              </div>
+              <div class="rav-jetons"></div>
+              <div class="rav-mode" hidden><button type="button" data-tous="0" data-i18n="rav_un">au moins un</button><button type="button" data-tous="1" data-i18n="rav_chacun">tous à la fois</button></div>
+            </div>
+            <div class="rav-champ rav-bornes" role="group" aria-labelledby="rav-n-titre">
+              <span class="rav-label" id="rav-n-titre" data-i18n="rav_naissance">Naissance</span>
+              <span class="rav-mot" id="rav-nMin-mot" data-i18n="rav_de">de</span>
+              <input type="text" inputmode="numeric" class="rav-input" id="rav-nMin" maxlength="4" autocomplete="off" aria-labelledby="rav-n-titre rav-nMin-mot">
+              <span class="rav-mot" id="rav-nMax-mot" data-i18n="rav_a">à</span>
+              <input type="text" inputmode="numeric" class="rav-input" id="rav-nMax" maxlength="4" autocomplete="off" aria-labelledby="rav-n-titre rav-nMax-mot">
+            </div>
+            <div class="rav-champ rav-bornes" role="group" aria-labelledby="rav-d-titre">
+              <span class="rav-label" id="rav-d-titre" data-i18n="rav_deces">Décès</span>
+              <span class="rav-mot" id="rav-dMin-mot" data-i18n="rav_de">de</span>
+              <input type="text" inputmode="numeric" class="rav-input" id="rav-dMin" maxlength="4" autocomplete="off" aria-labelledby="rav-d-titre rav-dMin-mot">
+              <span class="rav-mot" id="rav-dMax-mot" data-i18n="rav_a">à</span>
+              <input type="text" inputmode="numeric" class="rav-input" id="rav-dMax" maxlength="4" autocomplete="off" aria-labelledby="rav-d-titre rav-dMax-mot">
+            </div>
+            <div class="rav-champ rav-bornes" role="group" aria-labelledby="rav-a-titre">
+              <span class="rav-label" id="rav-a-titre" data-i18n="rav_age">Âge</span>
+              <span class="rav-mot" id="rav-aMin-mot" data-i18n="rav_de">de</span>
+              <input type="text" inputmode="numeric" class="rav-input" id="rav-aMin" maxlength="3" autocomplete="off" aria-labelledby="rav-a-titre rav-aMin-mot">
+              <span class="rav-mot" id="rav-aMax-mot" data-i18n="rav_a">à</span>
+              <input type="text" inputmode="numeric" class="rav-input" id="rav-aMax" maxlength="3" autocomplete="off" aria-labelledby="rav-a-titre rav-aMax-mot">
+            </div>
+            <div class="rav-note" data-i18n="rav_age_note">Âge à ce jour, ou au moment du décès.</div>
+            <div class="rav-champ" id="rav-champ-etat" role="group" aria-labelledby="rav-etat-titre">
+              <span class="rav-label" id="rav-etat-titre" data-i18n="rav_t_etat">Situation</span>
+              <div class="rav-choix"><button type="button" data-rav-choix="etat" data-valeur="" aria-pressed="true" data-i18n="rav_tous">Tous</button><button type="button" data-rav-choix="etat" data-valeur="vivant" aria-pressed="false" data-i18n="rav_vivant">En activité</button><button type="button" data-rav-choix="etat" data-valeur="disparu" aria-pressed="false" data-i18n="rav_disparu">Disparu</button></div>
+            </div>
+            <div class="rav-champ" id="rav-champ-forme" role="group" aria-labelledby="rav-forme-titre">
+              <span class="rav-label" id="rav-forme-titre" data-i18n="rav_t_forme">Travaille</span>
+              <div class="rav-choix"><button type="button" data-rav-choix="forme" data-valeur="" aria-pressed="true" data-i18n="rav_tous">Tous</button><button type="button" data-rav-choix="forme" data-valeur="seul" aria-pressed="false" data-i18n="rav_seul">Seul</button><button type="button" data-rav-choix="forme" data-valeur="duo" aria-pressed="false" data-i18n="rav_duo">En duo</button></div>
+            </div>
+          </section>
+          <section class="rav-bloc">
+            <div class="mt-block-header"><div class="mt-block-step">2</div><div class="mt-block-title" data-i18n="rav_bloc_cinema">Son cinéma</div></div>
+            <div class="rav-champ" data-rav-multi="cour">
+              <label class="rav-label" for="rav-cour" data-i18n="rav_courants">Courants et catégories</label>
+              <div class="rav-saisie">
+                <input type="text" class="rav-input" id="rav-cour" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="rav-cour-options" autocomplete="off" placeholder="Mouvement, école, période, studio…" data-i18n-ph="rav_ph_cour">
+                <div class="rav-options" id="rav-cour-options" role="listbox" aria-multiselectable="true" data-i18n-aria="rav_courants" aria-label="Courants et catégories"></div>
+              </div>
+              <div class="rav-jetons"></div>
+              <div class="rav-mode" hidden><button type="button" data-tous="0" data-i18n="rav_un">au moins un</button><button type="button" data-tous="1" data-i18n="rav_chacun">tous à la fois</button></div>
+            </div>
+            <div class="rav-champ">
+              <label class="rav-label" for="rav-film" data-i18n="rav_film">Un film cité dans un top</label>
+              <input type="text" class="rav-input" id="rav-film" autocomplete="off" placeholder="Titre du film…" data-i18n-ph="rav_film_ph">
+              <div class="rav-note" id="rav-film-etat" role="status"></div>
+            </div>
+            <div class="mt-block-header rav-suite"><div class="mt-block-step">3</div><div class="mt-block-title" data-i18n="rav_bloc_tops">Ses tops</div></div>
+            <div class="rav-champ rav-bornes" role="group" aria-labelledby="rav-t-titre">
+              <span class="rav-label" id="rav-t-titre" data-i18n="rav_nb_tops">Nombre de tops</span>
+              <span class="rav-mot" id="rav-tMin-mot" data-i18n="rav_de">de</span>
+              <input type="text" inputmode="numeric" class="rav-input" id="rav-tMin" maxlength="3" autocomplete="off" aria-labelledby="rav-t-titre rav-tMin-mot">
+              <span class="rav-mot" id="rav-tMax-mot" data-i18n="rav_a">à</span>
+              <input type="text" inputmode="numeric" class="rav-input" id="rav-tMax" maxlength="3" autocomplete="off" aria-labelledby="rav-t-titre rav-tMax-mot">
+            </div>
+            <div class="rav-champ" data-rav-multi="par">
+              <label class="rav-label" for="rav-par" data-i18n="rav_par">Classé par</label>
+              <div class="rav-saisie">
+                <input type="text" class="rav-input" id="rav-par" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="rav-par-options" autocomplete="off" placeholder="Choisir un cinéphile…" data-i18n-ph="rav_ph_cinephile">
+                <div class="rav-options" id="rav-par-options" role="listbox" aria-multiselectable="true" data-i18n-aria="rav_par" aria-label="Classé par"></div>
+              </div>
+              <div class="rav-jetons"></div>
+              <div class="rav-mode" hidden><button type="button" data-tous="0" data-i18n="rav_un">au moins un</button><button type="button" data-tous="1" data-i18n="rav_chacun">tous à la fois</button></div>
+            </div>
+            <div class="rav-champ" data-rav-multi="sauf">
+              <label class="rav-label" for="rav-sauf" data-i18n="rav_sauf">Pas classé par</label>
+              <div class="rav-saisie">
+                <input type="text" class="rav-input" id="rav-sauf" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="rav-sauf-options" autocomplete="off" placeholder="Choisir un cinéphile…" data-i18n-ph="rav_ph_cinephile">
+                <div class="rav-options" id="rav-sauf-options" role="listbox" aria-multiselectable="true" data-i18n-aria="rav_sauf" aria-label="Pas classé par"></div>
+              </div>
+              <div class="rav-jetons"></div>
+            </div>
+            <div class="rav-champ" data-rav-multi="fav">
+              <label class="rav-label" for="rav-fav" data-i18n="rav_fav">Parmi les favoris de</label>
+              <div class="rav-saisie">
+                <input type="text" class="rav-input" id="rav-fav" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="rav-fav-options" autocomplete="off" placeholder="Choisir un cinéphile…" data-i18n-ph="rav_ph_cinephile">
+                <div class="rav-options" id="rav-fav-options" role="listbox" aria-multiselectable="true" data-i18n-aria="rav_fav" aria-label="Parmi les favoris de"></div>
+              </div>
+              <div class="rav-jetons"></div>
+              <div class="rav-mode" hidden><button type="button" data-tous="0" data-i18n="rav_un">au moins un</button><button type="button" data-tous="1" data-i18n="rav_chacun">tous à la fois</button></div>
+            </div>
+            <div class="rav-champ" id="rav-champ-miens" role="group" aria-labelledby="rav-miens-titre" hidden>
+              <span class="rav-label" id="rav-miens-titre" data-i18n="rav_t_miens">Mes tops</span>
+              <div class="rav-choix"><button type="button" data-rav-choix="miens" data-valeur="" aria-pressed="true" data-i18n="rav_tous">Tous</button><button type="button" data-rav-choix="miens" data-valeur="oui" aria-pressed="false" data-i18n="rav_miens_oui">Dans mes tops</button><button type="button" data-rav-choix="miens" data-valeur="non" aria-pressed="false" data-i18n="rav_miens_non">Pas dans mes tops</button></div>
+            </div>
+          </section>
+        </div>
+        <div class="rav-actions">
+          <button type="button" class="btn-primary" id="rav-voir" hidden></button>
+          <button type="button" class="btn-secondary" id="rav-effacer" data-rav-effacer data-i18n="rav_effacer" hidden>Tout effacer</button>
+        </div>
+      </div>
+      <div class="rav-resume" id="rav-resume" hidden>
+        <div class="rav-jetons" id="rav-resume-liste"></div>
+        <button type="button" class="rav-lien" data-rav-effacer data-i18n="rav_effacer">Tout effacer</button>
       </div>
       <div id="data-load-warning" style="display:none;color:#fff;background:#A33025;padding:10px 16px;margin-bottom:1rem;font-size:14px;border-radius:4px;"></div>
       <div class="alpha-bar" id="alpha-bar" role="group" data-i18n-aria="alpha_barre" aria-label="Filtrer par lettre — utilisez les flèches"></div>
       <div class="list-count-bar">
+        <div class="rav-outils" id="rav-outils" hidden>
+          <div class="rav-outil" role="group" aria-labelledby="rav-tri-titre"><span class="rav-mot" id="rav-tri-titre" data-i18n="rav_trier">Trier par</span><button type="button" data-rav-tri="nom" data-i18n="rav_tri_nom">nom</button><button type="button" data-rav-tri="naissance" data-i18n="rav_tri_naissance">naissance</button><button type="button" data-rav-tri="deces" data-i18n="rav_tri_deces">décès</button><button type="button" data-rav-tri="tops" data-i18n="rav_tri_tops">tops</button></div>
+          <div class="rav-outil" role="group" aria-labelledby="rav-vue-titre"><span class="rav-mot" id="rav-vue-titre" data-i18n="rav_voir_en">Voir en</span><button type="button" data-rav-vue="liste" data-i18n="rav_vue_liste">liste</button><button type="button" data-rav-vue="portraits" data-i18n="rav_vue_portraits">portraits</button></div>
+        </div>
         <div class="list-count" id="list-count"></div>
       </div>
       <div class="cineaste-list" id="cineaste-list"></div>
@@ -936,7 +1051,19 @@
         <div id="ranking-films-contrib"></div>
       </div>
       <div class="ranking-panel" id="ranking-panel-courants">
+        <div class="frise-commandes">
+          <div class="ranking-toggle" id="frise-vue">
+            <button type="button" class="ranking-toggle-btn active" data-action="frise-vue" data-mode="frise" aria-pressed="true" data-i18n="frise_vue_frise">Frise</button>
+            <button type="button" class="ranking-toggle-btn" data-action="frise-vue" data-mode="durees" aria-pressed="false" data-i18n="frise_vue_durees">Durées</button>
+          </div>
+          <div class="ranking-toggle" id="frise-toggle" hidden>
+            <button type="button" class="ranking-toggle-btn active" data-action="frise-famille" data-mode="tout" data-i18n="frise_tout">Tout</button>
+            <button type="button" class="ranking-toggle-btn" data-action="frise-famille" data-mode="courant" data-i18n="stat_courants">Courants</button>
+            <button type="button" class="ranking-toggle-btn" data-action="frise-famille" data-mode="categorie" data-i18n="stat_categories">Catégories</button>
+          </div>
+        </div>
         <div id="ranking-courants"></div>
+        <div id="ranking-durees" hidden></div>
       </div>
     </div>
   </main>

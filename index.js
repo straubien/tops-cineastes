@@ -260,6 +260,608 @@ var activeFilter=null; // null | 'sans-tops' | 'non-couvert'
 var currentUserJsonName=null;
 var currentUserContribId=null; // id (contributors.id) du cinéphile connecté
 var currentUserIsAdmin=false;
+
+// ══════════════════════════════════════════════════════════════
+// LA RECHERCHE AVANCÉE DE L'INDEX
+// ══════════════════════════════════════════════════════════════
+// Un panneau de filtres sous le champ de recherche. Tant qu'aucun critère
+// n'est posé, l'Index fonctionne exactement comme avant : une lettre, une
+// liste. Dès qu'il y en a un, tcRavRendre prend la main sur l'affichage de la
+// liste (cf. les renvois en tête de selectLetter, filterList et applyFilter),
+// et le champ de recherche, la barre des lettres et les deux boutons « sans
+// top » RESTREIGNENT la sélection au lieu de la remplacer.
+//
+// Tout se calcule sur DATA, déjà en mémoire : aucune requête, sauf pour le
+// critère « film », qui a besoin des listes de films (cf. tcRavLireFilms).
+//
+// CE BLOC DOIT RESTER AVANT loadData() : avec un cache local, la première
+// liste est dessinée dès cet appel, et elle consulte RAV.
+var RAV_VIDE={
+  pays:[],paysTous:false,   // codes pays ; « Tous » : chacun d'eux, et non l'un d'eux
+  cour:[],courTous:false,   // id du catalogue, « type:ecole », ou « sans »
+  par:[],parTous:false,     // json_name des cinéphiles qui l'ont classé
+  sauf:[],                  // json_name de ceux qui ne l'ont pas classé
+  fav:[],favTous:false,     // json_name de ceux qui le comptent dans leurs favoris
+  nMin:null,nMax:null,      // naissance
+  dMin:null,dMax:null,      // décès
+  aMin:null,aMax:null,      // âge, à ce jour ou au décès
+  tMin:null,tMax:null,      // nombre de tops
+  etat:'',                  // '' | 'vivant' | 'disparu'
+  forme:'',                 // '' | 'seul' | 'duo'
+  miens:'',                 // '' | 'oui' | 'non' : dans les tops du cinéphile connecté
+  film:'',
+  lettre:'',                // une lettre choisie dans la barre, à l'intérieur de la sélection
+  tri:'nom',inverse:false,
+  vue:'liste',              // 'liste' | 'portraits'
+  ouvert:false              // le panneau est-il déplié ?
+};
+var RAV_MULTIS=['pays','cour','par','sauf','fav'];
+var RAV_BORNES=['nMin','nMax','dMin','dMax','aMin','aMax','tMin','tMax'];
+var RAV=(function(){
+  var o=JSON.parse(JSON.stringify(RAV_VIDE));
+  try{
+    var lu=JSON.parse(sessionStorage.getItem('tc-recherche')||'null');
+    // Seules les valeurs de la forme attendue sont reprises.
+    if(lu)Object.keys(o).forEach(function(k){
+      if(RAV_BORNES.indexOf(k)!==-1){ if(typeof lu[k]==='number')o[k]=lu[k]; }
+      else if(Array.isArray(o[k])===Array.isArray(lu[k])&&typeof lu[k]===typeof o[k])o[k]=lu[k];
+    });
+  }catch(e){}
+  return o;
+})();
+function tcRavMemoriser(){ try{ sessionStorage.setItem('tc-recherche',JSON.stringify(RAV)); }catch(e){} }
+
+function tcRavNbCriteres(){
+  var n=0;
+  RAV_MULTIS.forEach(function(k){ n+=RAV[k].length; });
+  [['nMin','nMax'],['dMin','dMax'],['aMin','aMax'],['tMin','tMax']].forEach(function(p){
+    if(RAV[p[0]]!==null||RAV[p[1]]!==null)n++;
+  });
+  ['etat','forme','film'].forEach(function(k){ if(RAV[k])n++; });
+  if(RAV.miens&&currentUserJsonName)n++;
+  return n;
+}
+// Un tri qui n'est pas celui de l'Index suffit à ouvrir une sélection : c'est
+// alors l'index entier, rangé autrement.
+function tcRavActif(){ return tcRavNbCriteres()>0||RAV.tri!=='nom'||RAV.inverse; }
+function tcRavOutilsVisibles(){ return RAV.ouvert||tcRavActif(); }
+
+// ── Les personnes : un duo en compte deux ───────────────────────
+// Les critères de dates se jugent personne par personne. Un duo est retenu dès
+// que L'UN de ses membres les remplit TOUS : « disparu, né avant 1900 » ne
+// doit pas prendre la naissance de l'un et le décès de l'autre.
+function tcRavPersonnes(c){
+  function champ(v,i){ return Array.isArray(v)?v[i]:v; }
+  return (c.duo&&Array.isArray(c.naissance)?[0,1]:[0]).map(function(i){
+    var n=tcAnneeNombre(champ(c.naissance,i)),deces=champ(c.deces,i),d=tcAnneeNombre(deces);
+    // Un décès renseigné l'emporte, même sans année (« ? », « après 1986 »).
+    var mort=!!deces||champ(c.vivant,i)===false,vivant=!mort&&champ(c.vivant,i)===true;
+    return {n:n,d:d,mort:mort,vivant:vivant,
+      age:n===null?null:(d!==null?d-n:(vivant?new Date().getFullYear()-n:null))};
+  });
+}
+function tcRavEntre(v,min,max){
+  if(min===null&&max===null)return true;
+  if(v===null)return false;
+  // Bornes saisies à l'envers : on les remet dans l'ordre.
+  if(min!==null&&max!==null&&min>max){ var x=min;min=max;max=x; }
+  return (min===null||v>=min)&&(max===null||v<=max);
+}
+
+// ── Les favoris déclarés, ramenés aux noms de l'index ───────────
+var _tcRavFavoris=null;
+function tcRavFavorisDe(nom){
+  var etat=(DATA?DATA.cineastes.length:0)+'|'+CONTRIB_DATA.length;
+  if(!_tcRavFavoris||_tcRavFavoris.etat!==etat)_tcRavFavoris={etat:etat,par:{}};
+  if(!_tcRavFavoris.par[nom]){
+    var noms=new Set(),c=CONTRIB_DATA.find(function(x){return x.json_name===nom;});
+    if(c)(c.cineaste_coeur||[]).concat(c.cineaste_autres||[]).forEach(function(brut){
+      var trouve=typeof brut==='string'?tcResoudreCineaste(brut):null;
+      if(trouve)noms.add(trouve);
+    });
+    _tcRavFavoris.par[nom]=noms;
+  }
+  return _tcRavFavoris.par[nom];
+}
+
+// ── Les films ───────────────────────────────────────────────────
+// Le site ne lit au départ que le NOMBRE de films de chaque top. Les titres ne
+// sont donc demandés à la base que si quelqu'un cherche un film, une seule
+// fois par visite. Les deux collections JSON, déjà en mémoire, répondent en
+// attendant.
+var _tcRavFilms=null;          // nom → [{cle,titre,annee}]
+var _tcRavFilmsLecture=false;  // une lecture est en cours
+var _tcRavFilmsEchec=false;
+var _tcRavFilmsLus={};         // json_name déjà demandés
+function tcRavCleTitre(s){
+  return normStr(String(s||'')).replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+}
+function tcRavIndexFilms(){
+  if(_tcRavFilms)return _tcRavFilms;
+  var idx=new Map();
+  function ajouter(tops){
+    if(tops)Object.keys(tops).forEach(function(nom){
+      if(!tcFilmsCharges(tops[nom])||!tops[nom].length)return;
+      if(!idx.has(nom))idx.set(nom,new Map());
+      var titres=idx.get(nom);
+      tops[nom].forEach(function(f){
+        var cle=f&&tcRavCleTitre(f.titre);
+        if(!cle)return;
+        var deja=titres.get(cle);
+        if(!deja)titres.set(cle,{titre:f.titre,annee:f.annee||null});
+        else if(!deja.annee&&f.annee)deja.annee=f.annee;
+      });
+    });
+  }
+  ajouter(MUZARD_DATA);ajouter(CNUDDE_DATA);
+  Object.keys(SUPABASE_TOPS).forEach(function(n){ ajouter(SUPABASE_TOPS[n]); });
+  _tcRavFilms=idx;
+  return idx;
+}
+function tcRavLireFilms(){
+  if(_tcRavFilmsLecture||_tcRavFilmsEchec)return;
+  var file=Object.keys(SUPABASE_TOPS).filter(function(n){ return !_tcRavFilmsLus[n]&&!tcFilmsCinephileCharges(n); });
+  if(!file.length)return;
+  _tcRavFilmsLecture=true;
+  function suivant(){
+    var n=file.shift();
+    if(!n)return Promise.resolve();
+    return tcChargerFilmsDuCinephile(n).then(function(){ _tcRavFilmsLus[n]=true; },function(){ _tcRavFilmsEchec=true; }).then(suivant);
+  }
+  Promise.all([suivant(),suivant(),suivant(),suivant()]).then(function(){
+    _tcRavFilmsLecture=false;_tcRavFilms=null;
+    if(RAV.film&&document.getElementById('page-index').classList.contains('visible'))tcRavRendre();
+  });
+}
+// Le film d'un cinéaste qui répond à la saisie, ou null. En dessous de trois
+// caractères, seul un titre identique convient (« M », « If… ») ; au-delà, le
+// texte cherché doit commencer un mot du titre.
+function tcRavFilmTrouve(c,cle){
+  var titres=tcRavIndexFilms().get(c.nom);
+  if(!titres||!cle)return null;
+  if(titres.has(cle))return titres.get(cle);
+  if(cle.length<3)return null;
+  var trouve=null;
+  titres.forEach(function(f,k){ if(!trouve&&(' '+k).indexOf(' '+cle)!==-1)trouve=f; });
+  return trouve;
+}
+
+// ── Les critères ────────────────────────────────────────────────
+// Les valeurs qu'un cinéaste porte pour chaque critère à choix multiple.
+function tcRavValeurs(champ,c){
+  if(champ==='pays')return [c.pays,c.pays2,c.pays3].filter(Boolean);
+  if(champ==='cour'){
+    var ids=tcCourantIds(c);
+    // Une fiche dont le seul rattachement est masqué (contenu sensible) n'est
+    // pas « sans courant » : elle ne sort alors sous aucune valeur.
+    if(!ids.length)return (c.courants||[]).some(Boolean)?[]:['sans'];
+    var vals=ids.map(String);
+    ids.forEach(function(id){
+      var v='type:'+tcCourantTypeCle(id);
+      if(vals.indexOf(v)===-1)vals.push(v);
+    });
+    return vals;
+  }
+  if(champ==='fav')return CONTRIB_DATA.filter(function(x){ return x.json_name&&tcRavFavorisDe(x.json_name).has(c.nom); })
+    .map(function(x){ return x.json_name; });
+  return c.tops_contributeurs||[];
+}
+function tcRavMultiOk(champ,c){
+  var choix=RAV[champ];
+  if(!choix.length)return true;
+  if(champ==='fav'){
+    var f=function(n){ return tcRavFavorisDe(n).has(c.nom); };
+    return RAV.favTous?choix.every(f):choix.some(f);
+  }
+  var vals=tcRavValeurs(champ,c),a=function(v){ return vals.indexOf(v)!==-1; };
+  if(champ==='sauf')return !choix.some(a);
+  return RAV[champ+'Tous']?choix.every(a):choix.some(a);
+}
+// La sélection. « sauf » : le critère à ignorer, pour compter ce que chacune
+// de ses valeurs donnerait. La lettre n'est pas appliquée ici.
+function tcRavFiltrer(sauf){
+  if(!DATA)return [];
+  var q=normStr(document.getElementById('search-input').value.trim());
+  var film=tcRavCleTitre(RAV.film);
+  var couverts=activeFilter==='non-couvert'?getCoveredCineastes():null;
+  var dates=RAV.etat||['nMin','nMax','dMin','dMax','aMin','aMax'].some(function(k){ return RAV[k]!==null; });
+  return DATA.cineastes.filter(function(c){
+    var tops=c.tops_contributeurs||[];
+    if(q&&normStr(c.nom).indexOf(q)===-1)return false;
+    if(activeFilter==='sans-tops'&&tops.length)return false;
+    if(couverts&&couverts.has(c.nom))return false;
+    if(RAV.forme&&(RAV.forme==='duo')!==!!c.duo)return false;
+    if(!tcRavEntre(tops.length,RAV.tMin,RAV.tMax))return false;
+    if(RAV.miens&&currentUserJsonName&&(RAV.miens==='oui')!==(tops.indexOf(currentUserJsonName)!==-1))return false;
+    if(dates&&!tcRavPersonnes(c).some(function(p){
+      return (!RAV.etat||(RAV.etat==='vivant'?p.vivant:p.mort))
+        &&tcRavEntre(p.n,RAV.nMin,RAV.nMax)&&tcRavEntre(p.d,RAV.dMin,RAV.dMax)&&tcRavEntre(p.age,RAV.aMin,RAV.aMax);
+    }))return false;
+    for(var i=0;i<RAV_MULTIS.length;i++)if(RAV_MULTIS[i]!==sauf&&!tcRavMultiOk(RAV_MULTIS[i],c))return false;
+    return !film||!!tcRavFilmTrouve(c,film);
+  });
+}
+function tcRavTrier(items){
+  var sens=RAV.inverse?-1:1;
+  if(RAV.tri==='nom'){
+    var q=normStr(document.getElementById('search-input').value.trim());
+    if(q&&!RAV.inverse)return tcTrierParRecherche(items,q);
+    return items.sort(function(a,b){ return sens*tcComparerNoms(a.nom,b.nom); });
+  }
+  var cle=function(c){
+    if(RAV.tri==='tops')return (c.tops_contributeurs||[]).length;
+    var ans=tcRavPersonnes(c).map(function(p){ return RAV.tri==='naissance'?p.n:p.d; }).filter(function(v){ return v!==null; });
+    return ans.length?ans[0]:null;
+  };
+  // Naissance : du plus ancien au plus récent. Décès et tops : l'inverse.
+  if(RAV.tri!=='naissance')sens=-sens;
+  return items.map(function(c){ return {c:c,v:cle(c)}; }).sort(function(a,b){
+    if(a.v!==b.v){
+      if(a.v===null)return 1;   // sans date : toujours à la fin
+      if(b.v===null)return -1;
+      return sens*(a.v-b.v);
+    }
+    return tcComparerNoms(a.c.nom,b.c.nom);
+  }).map(function(x){ return x.c; });
+}
+
+// ── L'affichage de la sélection ─────────────────────────────────
+function tcRavRendre(){
+  if(!DATA)return;
+  if(RAV.film)tcRavLireFilms();
+  var items=tcRavFiltrer(),initiales={};
+  items.forEach(function(c){ initiales[c.nom.charAt(0).toUpperCase()]=true; });
+  if(RAV.lettre&&!initiales[RAV.lettre])RAV.lettre='';
+  if(RAV.lettre)items=items.filter(function(c){ return c.nom.charAt(0).toUpperCase()===RAV.lettre; });
+  document.querySelectorAll('#alpha-bar .alpha-col').forEach(function(col){
+    var l=col.querySelector('.alpha-char').textContent;
+    col.classList.toggle('active',l===RAV.lettre);
+    col.classList.toggle('rav-sans',!initiales[l]);
+  });
+  renderList(tcRavTrier(items));
+  tcRavMajInterface(items.length);
+  tcRavMemoriser();
+}
+// Un critère vient de changer. Le dernier retiré, on revient à la lettre où
+// l'on était, ou à la recherche en cours.
+function tcRavAppliquer(){
+  if(tcRavActif()){ tcRavRendre(); return; }
+  RAV.lettre='';
+  document.querySelectorAll('#alpha-bar .rav-sans').forEach(function(col){ col.classList.remove('rav-sans'); });
+  if(DATA)filterList();
+  tcRavMajInterface();
+  tcRavMemoriser();
+}
+function tcRavChoisirLettre(l){
+  if(!tcRavActif()){ selectLetter(l); return; }
+  RAV.lettre=RAV.lettre===l?'':l;
+  tcRavRendre();
+}
+function tcRavEffacer(){
+  var garder={ouvert:RAV.ouvert,vue:RAV.vue};
+  RAV=JSON.parse(JSON.stringify(RAV_VIDE));
+  RAV.ouvert=garder.ouvert;RAV.vue=garder.vue;
+  activeFilter=null;updateFilterBtns();
+  document.getElementById('search-input').value='';
+  tcRavAppliquer();
+}
+
+// ── Les libellés ────────────────────────────────────────────────
+var _tcRavPaysEn=null;
+function tcRavPaysLabel(code){
+  if(tcLocale()==='fr-FR')return tcCountryLabel(code);
+  var anciens={cs:'Czechoslovakia',dd:'East Germany',dr:'Third Reich',su:'USSR',yu:'Yugoslavia'};
+  if(anciens[code])return anciens[code];
+  try{
+    if(!_tcRavPaysEn)_tcRavPaysEn=new Intl.DisplayNames(['en'],{type:'region'});
+    return _tcRavPaysEn.of(code.toUpperCase());
+  }catch(e){ return tcCountryLabel(code); }
+}
+function tcRavPersonne(nom){
+  var p=nom.trim().split(' ');
+  return p.length===1?p[0]:p.slice(0,-1).map(toTitleCase).join(' ')+' '+p[p.length-1];
+}
+function tcRavLabel(champ,v){
+  if(champ==='pays')return tcRavPaysLabel(v);
+  if(champ==='cour'){
+    if(v==='sans')return t('rav_sans_courant');
+    if(v.indexOf('type:')===0)return t('rav_type',tcCourantTypeLabel(v.slice(5)));
+    return tcCourantLabel(v)||'?';
+  }
+  return tcRavPersonne(v);
+}
+function tcRavIntervalle(min,max){
+  if(min!==null&&max!==null)return min===max?String(min):Math.min(min,max)+'–'+Math.max(min,max);
+  return min!==null?t('rav_des',min):t('rav_jusqua',max);
+}
+// Les critères en cours, en étiquettes : { texte, retirer }.
+function tcRavEtiquettes(){
+  var l=[];
+  RAV_MULTIS.forEach(function(champ){
+    RAV[champ].forEach(function(v){
+      var nom=tcRavLabel(champ,v);
+      if(champ==='par')nom=t('rav_e_par',nom);
+      else if(champ==='sauf')nom=t('rav_e_sauf',nom);
+      else if(champ==='fav')nom=t('rav_e_fav',nom);
+      l.push({texte:nom,
+        retirer:function(){ tcRavBasculer(champ,v); }});
+    });
+  });
+  [['n','rav_naissance'],['d','rav_deces'],['a','rav_age'],['t','rav_nb_tops']].forEach(function(p){
+    var min=RAV[p[0]+'Min'],max=RAV[p[0]+'Max'];
+    if(min!==null||max!==null)l.push({texte:t('rav_deux_points',[t(p[1]),tcRavIntervalle(min,max)]),
+      retirer:function(){ RAV[p[0]+'Min']=RAV[p[0]+'Max']=null;tcRavAppliquer(); }});
+  });
+  [['etat','vivant','rav_vivant'],['etat','disparu','rav_disparu'],['forme','seul','rav_seul'],['forme','duo','rav_duo'],
+   ['miens','oui','rav_miens_oui'],['miens','non','rav_miens_non']].forEach(function(p){
+    if(RAV[p[0]]===p[1]&&(p[0]!=='miens'||currentUserJsonName))l.push({texte:t(p[2]),
+      retirer:function(){ RAV[p[0]]='';tcRavAppliquer(); }});
+  });
+  if(RAV.film)l.push({texte:t('rav_e_film',RAV.film),retirer:function(){ RAV.film='';tcRavAppliquer(); }});
+  return l;
+}
+function tcRavBoutonEtiquette(e){
+  var b=document.createElement('button');
+  b.type='button';b.className='rav-etiquette';
+  b.setAttribute('aria-label',t('rav_retirer',e.texte));
+  b.appendChild(document.createTextNode(e.texte));
+  b.addEventListener('click',e.retirer);
+  return b;
+}
+// Une rangée d'étiquettes redessinée perd le bouton qu'on vient d'actionner :
+// le clavier passe alors à celui qui a pris sa place.
+function tcRavRemplirEtiquettes(boite,liste,repli){
+  var rang=Array.prototype.indexOf.call(boite.children,document.activeElement);
+  boite.innerHTML='';
+  liste.forEach(function(e){ boite.appendChild(tcRavBoutonEtiquette(e)); });
+  if(rang===-1)return;
+  var suivant=boite.children[Math.min(rang,boite.children.length-1)]||repli;
+  if(suivant)suivant.focus({preventScroll:true});
+}
+
+// Remet le panneau, les étiquettes et les outils d'accord avec RAV.
+// « nb » : le nombre de cinéastes retenus, quand une sélection est affichée.
+function tcRavMajInterface(nb){
+  var panneau=document.getElementById('rav-panneau'),bascule=document.getElementById('rav-bascule');
+  if(!panneau||!bascule)return;
+  var n=tcRavNbCriteres(),actif=tcRavActif(),en=document.activeElement;
+  panneau.hidden=!RAV.ouvert;
+  bascule.setAttribute('aria-expanded',String(RAV.ouvert));
+  bascule.classList.toggle('active',RAV.ouvert||n>0);
+  document.getElementById('rav-bascule-nb').textContent=n?' ('+n+')':'';
+
+  RAV_BORNES.forEach(function(k){
+    var el=document.getElementById('rav-'+k);
+    if(el!==en)el.value=RAV[k]===null?'':RAV[k];
+  });
+  var film=document.getElementById('rav-film');
+  if(film!==en)film.value=RAV.film;
+  document.getElementById('rav-film-etat').textContent=
+    !RAV.film?'':(_tcRavFilmsLecture?t('rav_film_lecture'):(_tcRavFilmsEchec?t('rav_film_echec'):''));
+  panneau.querySelectorAll('[data-rav-choix]').forEach(function(b){
+    b.setAttribute('aria-pressed',String(RAV[b.getAttribute('data-rav-choix')]===b.getAttribute('data-valeur')));
+  });
+  document.getElementById('rav-champ-miens').hidden=!currentUserJsonName;
+  RAV_MULTIS.forEach(function(champ){
+    var boite=panneau.querySelector('[data-rav-multi="'+champ+'"]');
+    tcRavRemplirEtiquettes(boite.querySelector('.rav-jetons'),RAV[champ].map(function(v){
+      return {texte:tcRavLabel(champ,v),retirer:function(){ tcRavBasculer(champ,v); }};
+    }),boite.querySelector('input'));
+    var mode=boite.querySelector('.rav-mode');
+    if(mode){
+      mode.hidden=RAV[champ].length<2;
+      mode.querySelectorAll('button').forEach(function(b){
+        b.setAttribute('aria-pressed',String(RAV[champ+'Tous']===(b.getAttribute('data-tous')==='1')));
+      });
+    }
+  });
+
+  // Panneau replié : les critères restent lisibles, et retirables, au-dessus de la liste.
+  var resume=document.getElementById('rav-resume');
+  resume.hidden=RAV.ouvert||!n;
+  tcRavRemplirEtiquettes(document.getElementById('rav-resume-liste'),resume.hidden?[]:tcRavEtiquettes(),bascule);
+  document.getElementById('rav-effacer').hidden=!actif;
+  var voir=document.getElementById('rav-voir');
+  voir.hidden=!actif||!nb;
+  if(nb)voir.textContent=t('rav_voir',nb);
+
+  var outils=document.getElementById('rav-outils');
+  outils.hidden=!tcRavOutilsVisibles();
+  outils.querySelectorAll('[data-rav-tri]').forEach(function(b){
+    var choisi=b.getAttribute('data-rav-tri')===RAV.tri;
+    b.setAttribute('aria-pressed',String(choisi));
+    b.classList.toggle('rav-inverse',choisi&&RAV.inverse);
+  });
+  outils.querySelectorAll('[data-rav-vue]').forEach(function(b){
+    b.setAttribute('aria-pressed',String(b.getAttribute('data-rav-vue')===RAV.vue));
+  });
+}
+
+// ── Les champs à choix multiple ─────────────────────────────────
+function tcRavBasculer(champ,v){
+  var i=RAV[champ].indexOf(v);
+  if(i===-1)RAV[champ].push(v);else RAV[champ].splice(i,1);
+  tcRavAppliquer();
+}
+// Les valeurs proposées, chacune avec le nombre de cinéastes qu'elle donnerait
+// compte tenu des AUTRES critères. Une valeur qui ne mènerait à rien n'est pas
+// proposée.
+function tcRavOptions(champ){
+  var base=tcRavFiltrer(champ),nb={};
+  if(RAV[champ+'Tous'])base=base.filter(function(c){ return tcRavMultiOk(champ,c); });
+  if(champ==='sauf'||champ==='par'||champ==='fav'){
+    CONTRIB_DATA.forEach(function(x){ if(x.json_name)nb[x.json_name]=0; });
+  }
+  if(champ==='fav')Object.keys(nb).forEach(function(n){
+    var favs=tcRavFavorisDe(n);
+    nb[n]=base.filter(function(c){ return favs.has(c.nom); }).length;
+  });
+  else base.forEach(function(c){ tcRavValeurs(champ,c).forEach(function(v){ nb[v]=(nb[v]||0)+1; }); });
+  if(champ==='sauf')Object.keys(nb).forEach(function(n){ nb[n]=base.length-nb[n]; });
+  var opts=Object.keys(nb).filter(function(v){ return nb[v]>0||RAV[champ].indexOf(v)!==-1; }).map(function(v){
+    return {v:v,nb:nb[v],label:tcRavLabel(champ,v)};
+  });
+  opts.sort(function(a,b){ return a.label.localeCompare(b.label,tcLocale()); });
+  if(champ!=='cour')return opts;
+  // Le catalogue se range par type : l'intitulé du type, lui-même cochable,
+  // puis ses entrées.
+  var sortie=[];
+  tcCourantTypesListe().forEach(function(type){
+    var tete=opts.find(function(o){ return o.v==='type:'+type.cle; });
+    if(!tete)return;
+    tete.groupe=true;
+    sortie.push(tete);
+    opts.forEach(function(o){ if(/^\d+$/.test(o.v)&&tcCourantTypeCle(Number(o.v))===type.cle)sortie.push(o); });
+  });
+  return opts.filter(function(o){ return o.v==='sans'; }).concat(sortie);
+}
+function tcRavBrancherMulti(boite){
+  var champ=boite.getAttribute('data-rav-multi');
+  var saisie=boite.querySelector('input'),liste=boite.querySelector('.rav-options');
+  var actif=-1,ouverte=false;
+  function lignes(){ return liste.querySelectorAll('.rav-option'); }
+  function marquer(i){
+    var l=lignes();
+    actif=l.length?Math.max(0,Math.min(i,l.length-1)):-1;
+    l.forEach(function(el,k){ el.classList.toggle('selected',k===actif); });
+    if(actif===-1){ saisie.removeAttribute('aria-activedescendant');return; }
+    saisie.setAttribute('aria-activedescendant',l[actif].id);
+    l[actif].scrollIntoView({block:'nearest'});
+  }
+  function fermer(){
+    ouverte=false;actif=-1;
+    liste.classList.remove('visible');liste.innerHTML='';
+    saisie.setAttribute('aria-expanded','false');saisie.removeAttribute('aria-activedescendant');
+  }
+  function ouvrir(){
+    if(!DATA)return;
+    var q=normStr(saisie.value.trim()),haut=liste.scrollTop;
+    var opts=tcRavOptions(champ).filter(function(o){ return !q||normStr(o.label).indexOf(q)!==-1; });
+    liste.innerHTML='';
+    opts.forEach(function(o,i){
+      var el=document.createElement('div'),coche=RAV[champ].indexOf(o.v)!==-1;
+      el.className='rav-option'+(o.groupe?' rav-option-type':'');
+      el.id=liste.id+'-'+i;
+      el.setAttribute('role','option');el.setAttribute('aria-selected',String(coche));
+      el.innerHTML='<span class="rav-case"></span>'+(champ==='pays'?tcFlagHtml(o.v,'rav-drapeau'):'')
+        +'<span class="rav-option-nom">'+escapeHtml(o.label)+'</span><span class="rav-option-nb">'+o.nb+'</span>';
+      // « mousedown » empêché : le champ garde le clavier, la liste reste ouverte.
+      el.addEventListener('mousedown',function(e){ e.preventDefault(); });
+      el.addEventListener('click',function(){ choisir(o.v,i); });
+      liste.appendChild(el);
+    });
+    if(!opts.length)liste.innerHTML='<div class="rav-option-vide">'+escapeHtml(t('aucun_resultat'))+'</div>';
+    ouverte=true;
+    liste.classList.add('visible');liste.scrollTop=haut;
+    saisie.setAttribute('aria-expanded','true');
+  }
+  function choisir(v,i){
+    var cherchait=!!saisie.value;
+    saisie.value='';
+    tcRavBasculer(champ,v);
+    ouvrir();
+    // La liste vient de changer : on retrouve la valeur choisie où qu'elle soit.
+    if(cherchait)i=tcRavOptions(champ).findIndex(function(o){ return o.v===v; });
+    marquer(i);
+  }
+  saisie.addEventListener('focus',ouvrir);
+  saisie.addEventListener('click',function(){ if(!ouverte)ouvrir(); });
+  saisie.addEventListener('input',function(){ ouvrir();marquer(saisie.value?0:-1); });
+  saisie.addEventListener('blur',function(){ saisie.value='';fermer(); });
+  saisie.addEventListener('keydown',function(e){
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+      e.preventDefault();
+      if(!ouverte)ouvrir();
+      marquer(actif+(e.key==='ArrowDown'?1:-1));
+    }else if(e.key==='Enter'){
+      e.preventDefault();
+      if(ouverte&&actif!==-1)lignes()[actif].click();
+    }else if(e.key==='Escape'&&ouverte){
+      e.stopPropagation();fermer();
+    }
+  });
+  boite.querySelectorAll('.rav-mode button').forEach(function(b){
+    b.addEventListener('click',function(){ RAV[champ+'Tous']=b.getAttribute('data-tous')==='1';tcRavAppliquer(); });
+  });
+}
+
+// ── Le portrait d'une sélection affichée en mur ─────────────────
+function tcRavVignette(c){
+  var b=document.createElement('button');
+  b.type='button';b.className='mt-vignette';
+  var nb=(c.tops_contributeurs||[]).length,film=RAV.film?tcRavFilmTrouve(c,tcRavCleTitre(RAV.film)):null;
+  b.innerHTML='<span class="mt-portrait" data-initiale="'+escapeHtml(c.nom.charAt(0).toUpperCase())+'">'
+      +buildPhotoHtml(c.photo_tmdb,'mt-photo',185,c.nom)+'</span>'
+    +'<span class="mt-vignette-nom">'+formatNom(c.nom)+'</span>'
+    +'<span class="mt-vignette-meta"><span>'+escapeHtml(formatDates(c))+'</span><span>'+escapeHtml(t('rav_n_tops',nb))+'</span>'
+      +(film?'<i>'+escapeHtml(film.titre)+'</i>':'')+'</span>';
+  wirePortraitFallbacks(b);
+  // Une photo TMDB qui ne répond pas laisse voir l'initiale.
+  b.querySelectorAll('img.mt-photo:not(.photo-portrait-fallback)').forEach(function(img){
+    img.addEventListener('error',function(){
+      var vide=document.createElement('span');
+      vide.className='mt-photo mt-photo-empty';
+      img.replaceWith(vide);
+    });
+  });
+  b.addEventListener('click',function(){ openFiche(c); });
+  return b;
+}
+
+function tcRavBrancher(){
+  var panneau=document.getElementById('rav-panneau');
+  if(!panneau)return;
+  function basculer(ouvert){ RAV.ouvert=ouvert;tcRavAppliquer(); }
+  document.getElementById('rav-bascule').addEventListener('click',function(){ basculer(!RAV.ouvert); });
+  document.getElementById('rav-voir').addEventListener('click',function(){
+    basculer(false);
+    document.getElementById('rav-bascule').focus({preventScroll:true});
+    document.getElementById('rav-resume').scrollIntoView({block:'start'});
+  });
+  document.querySelectorAll('[data-rav-effacer]').forEach(function(b){ b.addEventListener('click',tcRavEffacer); });
+  RAV_MULTIS.forEach(function(champ){ tcRavBrancherMulti(panneau.querySelector('[data-rav-multi="'+champ+'"]')); });
+  panneau.querySelectorAll('[data-rav-choix]').forEach(function(b){
+    b.addEventListener('click',function(){ RAV[b.getAttribute('data-rav-choix')]=b.getAttribute('data-valeur');tcRavAppliquer(); });
+  });
+  RAV_BORNES.forEach(function(k){
+    var el=document.getElementById('rav-'+k),annee=k.charAt(0)==='n'||k.charAt(0)==='d',minuteur;
+    function lire(){
+      clearTimeout(minuteur);
+      var s=el.value.trim(),v=/^\d+$/.test(s)?Number(s):null;
+      // Une année à moitié tapée (« 19 ») ne filtre pas encore.
+      if(annee&&s.length<4)v=null;
+      if(v!==RAV[k]){ RAV[k]=v;tcRavAppliquer(); }
+    }
+    el.addEventListener('input',function(){
+      var net=el.value.replace(/\D/g,'');
+      if(net!==el.value)el.value=net;
+      clearTimeout(minuteur);minuteur=setTimeout(lire,250);
+    });
+    el.addEventListener('change',lire);
+  });
+  var film=document.getElementById('rav-film'),attente;
+  function lireFilm(){
+    clearTimeout(attente);
+    // Une ponctuation seule n'est pas un titre : elle ne trouverait rien.
+    var v=tcRavCleTitre(film.value)?film.value.trim():'';
+    if(v!==RAV.film){ RAV.film=v;_tcRavFilmsEchec=false;tcRavAppliquer(); }
+  }
+  film.addEventListener('input',function(){ clearTimeout(attente);attente=setTimeout(lireFilm,450); });
+  film.addEventListener('change',lireFilm);
+  document.querySelectorAll('[data-rav-tri]').forEach(function(b){
+    b.addEventListener('click',function(){
+      var tri=b.getAttribute('data-rav-tri');
+      RAV.inverse=RAV.tri===tri?!RAV.inverse:false;
+      RAV.tri=tri;
+      tcRavAppliquer();
+    });
+  });
+  document.querySelectorAll('[data-rav-vue]').forEach(function(b){
+    b.addEventListener('click',function(){ RAV.vue=b.getAttribute('data-rav-vue');tcRavAppliquer(); });
+  });
+  tcRavMajInterface();
+}
+
 function themePhotoPath(nom){
   if(!nom) return null;
   return 'themes/theme-' + nom + '.jpg';
@@ -724,6 +1326,33 @@ function tcLoadAllApprovedSubmissions(selectStr, offset, pageSize){
   });
 }
 
+// ── LISTES GARDÉES TANT QUE LEUR REPÈRE NE BOUGE PAS ─────────────────────
+// Le fil d'actualités relisait à chaque ouverture les soumissions approuvées
+// et les clés de tous les tops, que la page avait déjà reçues au chargement.
+// Chaque lecture est donc conservée avec le repère lu AVANT elle : si une
+// écriture survient entre les deux, le repère suivant diffère et on relit.
+// Repère inconnu (null) = on relit toujours, comme avant.
+var TC_REPERES_DEPART=Promise.resolve(null); // repères lus au chargement de la page
+var _tcListesGardees={};                     // nom -> { repere, promesse }
+
+function tcListeGardee(nom,repere,lire){
+  var g=_tcListesGardees[nom];
+  if(g&&repere&&g.repere===repere)return g.promesse;
+  var promesse=lire();
+  var entree={repere:repere,promesse:promesse};
+  _tcListesGardees[nom]=entree;
+  // Un échec ne se garde pas : la prochaine ouverture doit réessayer.
+  function oublier(){ if(_tcListesGardees[nom]===entree)delete _tcListesGardees[nom]; }
+  promesse.then(function(r){ if(r&&r.error)oublier(); },oublier);
+  return promesse;
+}
+
+function tcSoumissionsApprouvees(reperes){
+  return tcListeGardee('soumissions',reperes&&reperes.soumissions,function(){
+    return tcLoadAllApprovedSubmissions('id,contributor_id,status,submitted_at,reviewed_at,parsed_json,contributors(display_name)');
+  });
+}
+
 // Affiche (ou complète) l'avertissement de chargement partiel des données sur la
 // page Index. Réutilisé pour muzard/cnudde ET pour la table « tops » importés.
 function tcShowDataWarning(msg){
@@ -786,10 +1415,28 @@ function tcReadDataCache(){
     if(!obj)return null;
     var cineastes=tcCacheDecoder(obj.cineastes);
     if(!cineastes||!cineastes.length)return null;
-    return { cineastes:cineastes, courants:obj.courants };
+    return { cineastes:cineastes, courants:obj.courants, repere:obj.repere||null };
   }catch(e){return null;}
 }
-function tcWriteDataCache(cineastes,courants){
+// Repère sous lequel une liste de cinéastes est rangée dans le cache local. Les
+// colonnes en font partie : le jour où le site en lit une de plus, une copie
+// ancienne ne doit pas passer pour complète. Null si la lecture s'est faite
+// en mode de repli, donc sans toutes ses colonnes.
+function tcRepereCineastes(reperes){
+  if(!reperes||_TC_SANS_LIAISON||_TC_SANS_PAYS3)return null;
+  return TC_CINEASTES_COLONNES+'|'+reperes.cineastes;
+}
+
+// Les cinéastes de la copie locale, relus à neuf et sans leurs cinéphiles :
+// ceux-ci sont reconstitués à chaque chargement à partir des tops.
+function tcCineastesDuCache(){
+  var copie=tcReadDataCache();
+  if(!copie)return null;
+  copie.cineastes.forEach(function(c){ delete c.tops_contributeurs; });
+  return copie.cineastes;
+}
+
+function tcWriteDataCache(cineastes,courants,repere){
   // Ne JAMAIS mettre un résultat vide en cache : une panne écraserait alors la
   // dernière copie valide, et le visiteur perdrait aussi l'affichage instantané
   // au chargement suivant.
@@ -799,7 +1446,7 @@ function tcWriteDataCache(cineastes,courants){
   try{
     for(var _a=0;_a<TC_DATA_CACHE_ANCIENNES.length;_a++) localStorage.removeItem(TC_DATA_CACHE_ANCIENNES[_a]);
   }catch(_p){}
-  try{ localStorage.setItem(TC_DATA_CACHE_KEY, JSON.stringify({cineastes:tcCacheEncoder(cineastes),courants:courants})); }
+  try{ localStorage.setItem(TC_DATA_CACHE_KEY, JSON.stringify({cineastes:tcCacheEncoder(cineastes),courants:courants,repere:repere||null})); }
   catch(e){
     // Quota dépassé : l'affichage instantané cesse de fonctionner, et rien ne
     // le disait. On purge la clé (inutilisable) et on le journalise une fois.
@@ -978,10 +1625,22 @@ function loadData(){
   } else if(listEl){
     listEl.innerHTML='<div class="empty-msg">'+escapeHtml(tcTexte('chargement','Chargement…'))+'</div>';
   }
+  TC_REPERES_DEPART=tcLireReperes(TC_SB);
+  function lireCineastes(){
+    return tcWithRetryTimeout(function(){ return loadAllCineastes(0,1000); });
+  }
+  // Une copie locale datée d'un repère : on ne la retélécharge que si la base
+  // a changé depuis. Sinon, la lecture part tout de suite, comme avant.
+  var lectureCineastes=(cached&&cached.repere)
+    ? TC_REPERES_DEPART.then(function(r){
+        var copie=(r&&tcRepereCineastes(r)===cached.repere)?tcCineastesDuCache():null;
+        return copie||lireCineastes();
+      })
+    : lireCineastes();
   Promise.all([
     // La panne des cinéastes est capturée ici pour être TRAITÉE plus bas, et
     // non confondue avec un chargement réussi qui n'aurait rien retourné.
-    tcWithRetryTimeout(function(){ return loadAllCineastes(0,1000); }).catch(function(err){ return {tcEchec:err||new Error('cineastes')}; }),
+    lectureCineastes.catch(function(err){ return {tcEchec:err||new Error('cineastes')}; }),
     tcFetchWithTimeout('muzard.json').then(function(r){
       return Promise.resolve(r.json()).catch(function(err){
         tcSignalerJsonIllisible('muzard.json', err); return null;
@@ -1035,7 +1694,12 @@ function loadData(){
   }
 
   tcApplyLoadedData(cineastes,courants,muzard,cnudde,true);
-  tcWriteDataCache(cineastes,courants);
+  TC_REPERES_DEPART.then(function(r){
+    tcWriteDataCache(cineastes,courants,tcRepereCineastes(r));
+    // Point de départ des relectures. Courants non reçus : on ne le pose pas,
+    // pour que la première relecture aille les rechercher.
+    if(results[3]&&_tcRevisiteRepere===null)_tcRevisiteRepere=tcRepereRevisite(r);
+  });
   // Détection des mises à jour JSON pour Actualités : tâche de fond purement
   // accessoire, donc placée APRÈS le rendu des données, pour qu'un incident
   // ici ne puisse jamais empêcher l'affichage du site.
@@ -1085,6 +1749,13 @@ loadData();
 var TC_REVISITE_MS = 60000;
 var _tcRevisiteEnCours = false;
 var _tcRevisiteEmpreinte = null;
+var _tcRevisiteRepere = null;
+
+// Ce que la relecture surveille : les cinéastes, leurs rattachements et le
+// catalogue des courants. Null = inconnu, donc relire.
+function tcRepereRevisite(reperes){
+  return reperes ? reperes.cineastes + '|' + reperes.courants : null;
+}
 
 // Empreinte des colonnes chargées — TC_CINEASTES_COLONNES, donc exactement ce
 // que le site affiche : la liste est lue à la source pour que l'ajout d'une
@@ -1142,12 +1813,22 @@ function tcRevisiterDonnees(){
   // L'état de départ est pris ici, et non au chargement : à la première
   // relecture, DATA porte déjà la réponse réseau définitive.
   if(_tcRevisiteEmpreinte === null) _tcRevisiteEmpreinte = tcEmpreinteCineastes(DATA.cineastes);
-  Promise.all([
-    tcWithRetryTimeout(function(){ return loadAllCineastes(0,1000); }).catch(function(){ return null; }),
-    tcWithRetryTimeout(function(){ return tcLoadCourants(TC_SB); }).catch(function(){ return null; })
-  ]).then(function(res){
+  // On demande d'abord si quelque chose a changé (cf. tcLireReperes) : dans
+  // l'immense majorité des cas la réponse est non, et rien n'est téléchargé.
+  var reperes = null;
+  tcLireReperes(TC_SB).then(function(r){
+    reperes = r;
+    if(r && tcRepereRevisite(r) === _tcRevisiteRepere) return null;
+    return Promise.all([
+      tcWithRetryTimeout(function(){ return loadAllCineastes(0,1000); }).catch(function(){ return null; }),
+      tcWithRetryTimeout(function(){ return tcLoadCourants(TC_SB); }).catch(function(){ return null; })
+    ]);
+  }).then(function(res){
+    if(!res) return;
     var frais = res[0], courants = res[1];
     if(!frais || !frais.length) return;
+    // Repère retenu seulement si les DEUX lectures ont abouti.
+    if(courants) _tcRevisiteRepere = tcRepereRevisite(reperes);
     if(courants && courants.length){
       DATA.courants = courants;
       var map = {};
@@ -1155,10 +1836,15 @@ function tcRevisiterDonnees(){
       _TC_COURANTS_CACHE = map;
     }
     var empreinte = tcEmpreinteCineastes(frais);
-    if(empreinte === _tcRevisiteEmpreinte) return;
+    if(empreinte === _tcRevisiteEmpreinte){
+      // Rien de visible n'a changé, mais le repère, lui, a bougé : la copie
+      // locale prend le nouveau, sinon la prochaine visite la croirait périmée.
+      if(reperes) tcWriteDataCache(DATA.cineastes, DATA.courants, tcRepereCineastes(reperes));
+      return;
+    }
     _tcRevisiteEmpreinte = empreinte;
     tcFusionnerCineastes(frais);
-    tcWriteDataCache(DATA.cineastes, DATA.courants);
+    tcWriteDataCache(DATA.cineastes, DATA.courants, tcRepereCineastes(reperes));
     tcMarquerListePerimee();
     buildAlpha();
     // La page affichée se redessine avec les nouvelles données. Pour l'Index,
@@ -2918,7 +3604,7 @@ function buildAlpha(){
     var col=document.createElement('div');
     col.className='alpha-col has-data'+(l===currentLetter?' active':'');
     col.innerHTML='<div class="alpha-char">'+l+'</div>';
-    tcRendreActivable(col, function(){ selectLetter(l); }, t('alpha_lettre', l));
+    tcRendreActivable(col, function(){ tcRavChoisirLettre(l); }, t('alpha_lettre', l));
     bar.appendChild(col);
   });
   // La barre ne compte que pour UN arret de tabulation ; on circule entre
@@ -2928,6 +3614,7 @@ function buildAlpha(){
 }
 
 function selectLetter(l){
+  if(tcRavActif()){ tcRavRendre(); return; }   // une sélection est affichée : elle le reste
   // Une autre lettre : la liste entre en fondu. La meme (rafraichissement des
   // comptes, recherche effacee) : rien ne bouge.
   if(l!==currentLetter){
@@ -2965,6 +3652,8 @@ var _tcListeReste = [];        // les cineastes pas encore poses
 var _tcListeObs = null;        // surveille la sentinelle de fin de liste
 
 function tcConstruireLigne(c){
+  if(tcRavOutilsVisibles()&&RAV.vue==='portraits')return tcRavVignette(c);
+  var film=RAV.film?tcRavFilmTrouve(c,tcRavCleTitre(RAV.film)):null;
   var nb=(c.tops_contributeurs||[]).length;
   var row=document.createElement('div');row.className='cineaste-row'+(nb>=9?' gold-row':'');
   var dates=formatDates(c);
@@ -2972,7 +3661,8 @@ function tcConstruireLigne(c){
   var photoHtml=buildPhotoHtml(c.photo_tmdb,'c-photo',92,c.nom);
   row.innerHTML='<div class="c-bar"></div>'
     +photoHtml
-    +'<div class="c-info"><span class="c-name">'+formatNom(c.nom,false)+'</span>'+datesHtml+'</div>'
+    +'<div class="c-info"><span class="c-name">'+formatNom(c.nom,false)+'</span>'+datesHtml
+      +(film?'<span class="c-film">'+escapeHtml(film.titre+(film.annee?' ('+film.annee+')':''))+'</span>':'')+'</div>'
     +'<div class="c-badge">'+nb+'</div>';
   wirePortraitFallbacks(row);
   // Clavier : sans role/tabindex/keydown, aucune de ces lignes n'etait
@@ -3047,6 +3737,7 @@ function renderList(items){
   tcArreterObservation();
   _tcListeReste=[];
   list.innerHTML='';
+  list.classList.toggle('rav-mur',tcRavOutilsVisibles()&&RAV.vue==='portraits'&&items.length>0);
   if(!items.length){
     list.innerHTML='<div class="empty-msg">'+t('aucun_resultat')+'</div>';
     count.textContent='';
@@ -3085,11 +3776,7 @@ function renderList(items){
   tcPoserTranche();
 }
 
-function filterList(){
-  var q=normStr(document.getElementById('search-input').value.trim());
-  if(!q){if(activeFilter)applyFilter();else selectLetter(currentLetter);return}
-  activeFilter=null;updateFilterBtns();
-  var r=DATA.cineastes.filter(function(c){return normStr(c.nom).indexOf(q)!==-1;});
+function tcTrierParRecherche(r,q){
   // Tri par nom de famille : les cinéastes dont le NOM (partie avant la virgule)
   // correspond au terme recherché passent en premier — une correspondance qui
   // débute le nom prime sur une correspondance ailleurs dans le nom, laquelle
@@ -3097,7 +3784,16 @@ function filterList(){
   // avant « BERNARD, Raymond ». Tri alphabétique à l'intérieur de chaque groupe.
   function tcLastName(nom){var base=nom.split('&')[0];var i=base.indexOf(',');return normStr((i!==-1?base.slice(0,i):base).trim());}
   function tcRank(nom){var ln=tcLastName(nom);var p=ln.indexOf(q);return p===0?0:(p!==-1?1:2);}
-  r.sort(function(a,b){var ra=tcRank(a.nom),rb=tcRank(b.nom);if(ra!==rb)return ra-rb;return tcComparerNoms(a.nom,b.nom);});
+  return r.sort(function(a,b){var ra=tcRank(a.nom),rb=tcRank(b.nom);if(ra!==rb)return ra-rb;return tcComparerNoms(a.nom,b.nom);});
+}
+
+function filterList(){
+  if(tcRavActif()){ tcRavRendre(); return; }
+  var q=normStr(document.getElementById('search-input').value.trim());
+  if(!q){if(activeFilter)applyFilter();else selectLetter(currentLetter);return}
+  activeFilter=null;updateFilterBtns();
+  var r=DATA.cineastes.filter(function(c){return normStr(c.nom).indexOf(q)!==-1;});
+  tcTrierParRecherche(r,q);
   document.querySelectorAll('.alpha-col').forEach(function(col){col.classList.remove('active')});
   renderList(r);
 }
@@ -3118,6 +3814,7 @@ function getCoveredCineastes(){
 
 function applyFilter(){
   if(!DATA)return;
+  if(tcRavActif()){ tcRavRendre(); return; }
   var items;
   if(activeFilter==='sans-tops'){
     items=DATA.cineastes.filter(function(c){return(c.tops_contributeurs||[]).length===0;});
@@ -3147,6 +3844,8 @@ function updateCurrentUser(){
     currentUserContribId=found.id;
     currentUserIsAdmin=!!found.is_admin;
     var f2=document.getElementById('filter-non-couvert');if(f2)f2.style.display='';
+    if(RAV.miens&&tcRavActif())tcMarquerListePerimee();
+    tcRavMajInterface();
     if(typeof tcInitNotifications==='function')tcInitNotifications();
   }
 }
@@ -4359,6 +5058,8 @@ function tcActuLoadLegacyTopsKeys(offset,pageSize){
     .order('id',{ascending:true})
     .range(offset,offset+pageSize-1)
     .then(function(res){
+      // Une liste incomplète ne doit pas être gardée pour entière.
+      if(res&&res.error)throw res.error;
       var rows=res.data||[];
       var keys=rows.filter(function(r){return r.contributor_id&&r.cineaste_nom;})
         .map(function(r){return tcActuTopKey(r.contributor_id,r.cineaste_nom);});
@@ -4563,11 +5264,14 @@ function renderActualites(){
   feed.innerHTML='<div class="empty-msg">'+t('actu_chargement')+'</div>';
   _actuTronque=false;
   tcActuMajBouton();
+  var reperes=tcLireReperes(TC_SB);
   Promise.all([
     tcActuLire(function(){ return TC_SB.from('cineaste_proposals').select('*').in('status',['pending','approved']).order('submitted_at',{ascending:false}); }),
-    tcLoadAllApprovedSubmissions('id,contributor_id,status,submitted_at,reviewed_at,parsed_json,contributors(display_name)').then(function(r){return r.data||[];}).catch(function(){return[];}),
+    reperes.then(tcSoumissionsApprouvees).then(function(r){return r.data||[];}).catch(function(){return[];}),
     tcActuLire(function(){ return TC_SB.from('comments').select('*').is('parent_comment_id',null).order('created_at',{ascending:false}); }),
-    tcActuLoadLegacyTopsKeys(0,1000).catch(function(){return[];}),
+    reperes.then(function(r){
+      return tcListeGardee('clesTops',r&&r.tops,function(){ return tcActuLoadLegacyTopsKeys(0,1000); });
+    }).catch(function(){return[];}),
     tcActuLireCourants(),
     tcActuLire(function(){ return TC_SB.from('json_updates').select('*').eq('announce',true).order('created_at',{ascending:false}); }),
     // Les empreintes connues, de la plus récente à la plus ancienne. On ne
@@ -5601,6 +6305,96 @@ function renderCourantTimeline(el,keys){
   }
 }
 
+// ── L'AUTRE LECTURE DE LA FRISE : LES DURÉES ──────────────────────────
+// La frise ci-dessus reste telle quelle et s'affiche en premier. Un bouton
+// permet de passer à celle-ci, dans son propre conteneur (#ranking-durees).
+// Chaque entrée est une barre posée sur une même échelle de temps : sa
+// longueur est sa durée. Une entrée sans année de fin court jusqu'à aujourd'hui.
+var FRISE_FAMILLE='tout';   // 'tout' | 'courant' | 'categorie'
+function tcFriseEchelle(keys){
+  var fin=new Date().getFullYear(),debut=fin;
+  keys.forEach(function(k){
+    var r=_TC_COURANTS_CACHE&&_TC_COURANTS_CACHE[k];
+    if(r&&r.annee_debut)debut=Math.min(debut,r.annee_debut);
+  });
+  debut=Math.floor(debut/10)*10;
+  return {debut:debut,fin:fin,pos:function(y){return Math.max(0,Math.min(100,(y-debut)/(fin-debut)*100));}};
+}
+// L'échelle reste visible en descendant, juste sous l'en-tête du site.
+function tcFriseMesurerEntete(){
+  var el=document.getElementById('ranking-durees'),h=document.querySelector('.header');
+  if(el&&h)el.style.setProperty('--frise-haut',h.offsetHeight+'px');
+}
+// L'en-tête change de hauteur (police chargée, passage sur deux lignes) : on suit.
+window.addEventListener('resize',tcFriseMesurerEntete,{passive:true});
+if(window.ResizeObserver&&document.querySelector('.header'))new window.ResizeObserver(tcFriseMesurerEntete).observe(document.querySelector('.header'));
+function renderCourantDurees(el,keys){
+  if(!el)return;
+  var langue=document.documentElement.getAttribute('lang')||'fr';
+  var signature=langue+'|'+FRISE_FAMILLE+'|'+keys.join(',');
+  document.querySelectorAll('#frise-toggle [data-mode]').forEach(function(b){
+    var actif=b.getAttribute('data-mode')===FRISE_FAMILLE;
+    b.classList.toggle('active',actif);b.setAttribute('aria-pressed',actif?'true':'false');
+  });
+  if(signature===_tcDureesSignature&&el.children.length)return;
+  _tcDureesSignature=signature;
+  var ech=tcFriseEchelle(keys),reperes='',grille='';
+  for(var y=ech.debut;y<ech.fin;y+=10){
+    var p=ech.pos(y).toFixed(2);
+    reperes+='<span class="frise-an'+(y%20?' is-impair':'')+'" style="left:'+p+'%">'+y+'</span>';
+    grille+='<i style="left:'+p+'%"></i>';
+  }
+  var html=keys.filter(function(k){
+    return FRISE_FAMILLE==='tout'||(tcCourantType(Number(k))==='categorie')===(FRISE_FAMILLE==='categorie');
+  }).map(function(k){
+    var r=(_TC_COURANTS_CACHE&&_TC_COURANTS_CACHE[k])||{};
+    var estCategorie=tcCourantType(Number(k))==='categorie';
+    var famille=escapeHtml(t(estCategorie?'ranking_famille_categorie':'ranking_famille_courant'));
+    var barre='',annees='';
+    if(r.annee_debut){
+      // La dernière année compte en entier : 1959–1963 dure cinq ans.
+      var x1=ech.pos(r.annee_debut),x2=r.annee_fin?ech.pos(r.annee_fin+1):100;
+      annees=r.annee_fin?tcCourantYears(Number(k)):t('frise_depuis',r.annee_debut);
+      // Les dates se posent après la barre ; à défaut avant ; à défaut dedans.
+      var cote=x2<78?'apres':(x1>22?'avant':'dedans');
+      barre='<span class="frise-barre'+(r.annee_fin?'':' is-ouverte')+'" style="left:'+x1.toFixed(2)+'%;width:'+(x2-x1).toFixed(2)+'%"></span>'
+        +'<span class="frise-dates is-'+cote+'" style="'+(cote==='avant'?'right:'+(100-x1).toFixed(2)+'%':'left:'+(cote==='apres'?x2:x1).toFixed(2)+'%')+'">'+annees+'</span>';
+    }
+    return '<button type="button" class="frise-ligne'+(estCategorie?' is-categorie':'')+'" data-courant="'+escapeHtml(String(k))+'">'
+      +'<span class="frise-nom">'+tcCourantFlagHtml(Number(k),'frise-flag')+'<span>'+escapeHtml(tcCourantLabel(Number(k)))+'</span><span class="sr-only"> ('+famille+')</span></span>'
+      +'<span class="frise-annees">'+annees+'</span>'
+      +'<span class="frise-piste">'+barre+'</span>'
+    +'</button>';
+  }).join('');
+  el.className='frise';
+  tcFriseMesurerEntete();
+  el.innerHTML='<div class="frise-axe" aria-hidden="true"><div class="frise-reperes">'+reperes+'</div></div>'
+    +'<div class="frise-corps"><div class="frise-grille" aria-hidden="true">'+grille+'</div>'+html+'</div>';
+  if(!el.getAttribute('data-clic-pose')){
+    el.setAttribute('data-clic-pose','1');
+    el.addEventListener('click',function(ev){
+      var ligne=ev.target.closest('.frise-ligne');
+      if(ligne)openCourantDetail(Number(ligne.getAttribute('data-courant')));
+    });
+  }
+}
+
+var _tcDureesSignature=null;
+var FRISE_VUE='frise';   // 'frise' (en miroir) | 'durees' (barres)
+function tcFriseAfficher(){
+  var frise=document.getElementById('ranking-courants'),durees=document.getElementById('ranking-durees');
+  var enDurees=FRISE_VUE==='durees',filtre=document.getElementById('frise-toggle');
+  document.querySelectorAll('#frise-vue [data-mode]').forEach(function(b){
+    var actif=b.getAttribute('data-mode')===FRISE_VUE;
+    b.classList.toggle('active',actif);b.setAttribute('aria-pressed',actif?'true':'false');
+  });
+  if(frise)frise.hidden=enDurees;
+  if(durees)durees.hidden=!enDurees;
+  if(filtre)filtre.hidden=!enDurees;
+  if(enDurees)renderCourantDurees(durees,_tcFriseKeys);
+  else renderCourantTimeline(frise,_tcFriseKeys);
+}
+
 function renderStatistiques(){
   if(!DATA)return;
   var totalC=DATA.cineastes.length;
@@ -5762,7 +6556,7 @@ function applyRankingSelection(){
   // L'onglet des courants vient de s'ouvrir : c'est maintenant, et
   // seulement maintenant, qu'on a besoin de la frise.
   if(RANKING_SELECTED==='courants'&&_tcFriseKeys){
-    renderCourantTimeline(document.getElementById('ranking-courants'),_tcFriseKeys);
+    tcFriseAfficher();
   }
 }
 // Classement « Films dans les tops » : deux modes sélectionnables.
@@ -5877,6 +6671,7 @@ window.addEventListener('scroll',function(){
 },{passive:true});
 // ── Re-render dynamique après changement de langue ───────────
 window.tcAfterLangChange = function(){
+  tcRavMajInterface();
   var p=sessionStorage.getItem('tc-page')||'index';
   if(p==='index'){tcRenderIndexPresence();tcRenderJeuBandeau();if(document.getElementById('search-input').value.trim()){filterList();}else{selectLetter(currentLetter);}}
   else if(p==='contributeurs'){renderContributeurs();}
@@ -6675,6 +7470,7 @@ document.getElementById('thematique-search-input').addEventListener('input',(fun
   var t;return function(){clearTimeout(t);t=setTimeout(function(){if(sessionStorage.getItem('tc-page')==='thematiques')renderThematiques();},150);};
 })());
 document.getElementById('profil-header-back').addEventListener('click',function(){navigate('contributeurs');});
+tcRavBrancher();
 document.getElementById('filter-sans-tops').addEventListener('click',function(){toggleFilter('sans-tops');});
 document.getElementById('filter-non-couvert').addEventListener('click',function(){toggleFilter('non-couvert');});
 
@@ -6762,6 +7558,14 @@ document.addEventListener('click',function(e){
     case 'courant-detail-sort':
       COURANT_DETAIL_SORT=el.getAttribute('data-mode')||'age';
       renderCourantDetailList();
+      break;
+    case 'frise-vue':
+      FRISE_VUE=el.getAttribute('data-mode')==='durees'?'durees':'frise';
+      applyRankingSelection();
+      break;
+    case 'frise-famille':
+      FRISE_FAMILLE=el.getAttribute('data-mode')||'tout';
+      applyRankingSelection();
       break;
     case 'ranking-select':
       RANKING_SELECTED=el.getAttribute('data-ranking')||'cineastes';
@@ -6858,7 +7662,7 @@ if(sessionStorage.getItem('tc-entered') || tcPageDeLAdresse()){ enterSite(); }
         if(c.json_name) idToName[c.id]=c.json_name;
         else if(c.display_name) idToName[c.id]=c.display_name.toUpperCase();
       }});
-      tcLoadAllApprovedSubmissions('id,contributor_id,status,submitted_at,reviewed_at,parsed_json,contributors(display_name)').then(function(res2){
+      TC_REPERES_DEPART.then(tcSoumissionsApprouvees).then(function(res2){
         // Attendre que DATA.cineastes soit chargé avant de fusionner les tops soumis
         // via l'interface : la pagination Supabase peut être plus lente que cette requête,
         // et sans cette attente la fusion ci-dessous serait silencieusement ignorée.
@@ -6952,9 +7756,14 @@ if(sessionStorage.getItem('tc-entered') || tcPageDeLAdresse()){ enterSite(); }
           }
         }
 
+        // Les cles des tops, retenues au passage : le fil d'actualites en a
+        // besoin et n'a plus a les retelecharger (cf. tcListeGardee).
+        var _clesTops=[];
+
         // Lecture allegee : la vue ne renvoie que le nombre de films.
         function traiterLignesCouverture(rows){
           rows.forEach(function(r){
+            if(r.contributor_id&&r.cineaste_nom)_clesTops.push(tcActuTopKey(r.contributor_id,r.cineaste_nom));
             enregistrerTop(idToName[r.contributor_id],r.cineaste_nom,TC_FILMS_ABSENTS,r.nb_films||0);
           });
         }
@@ -7042,6 +7851,11 @@ if(sessionStorage.getItem('tc-entered') || tcPageDeLAdresse()){ enterSite(); }
           });
         }
         loadAllTops(0, 1000).then(function(){
+          if(_tcVueCouverture){
+            TC_REPERES_DEPART.then(function(r){
+              if(r)tcListeGardee('clesTops',r.tops,function(){ return Promise.resolve(_clesTops); });
+            });
+          }
           tcMarquerListePerimee();
           var _cp3=sessionStorage.getItem('tc-page');
           if(_cp3==='index'){tcRafraichirIndexSiBesoin();}

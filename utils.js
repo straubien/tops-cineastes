@@ -493,6 +493,33 @@ function tcLoadAllCineastes(sbClient, offset, pageSize){
     });
 }
 
+// ── LE REPÈRE DE MODIFICATION ────────────────────────────────────────────
+// Les listes du site (cinéastes, tops, soumissions) pèsent des centaines de
+// kilo-octets et changent quelques fois par jour ; elles étaient pourtant
+// relues en entier à chaque retour sur l'onglet, puis chaque minute. On
+// demande désormais d'abord à la base une empreinte de chaque liste (fonction
+// tc_reperes, une centaine d'octets) : identique, on garde ce qu'on a.
+//
+// Rend null si le repère est indisponible (panne, ou economie-donnees.sql pas
+// encore exécuté). Null veut dire « je ne sais pas » : l'appelant relit alors
+// tout, comme avant. Ne jamais l'interpréter comme « rien n'a changé ».
+var _TC_SANS_REPERES = false;
+
+function tcLireReperes(sbClient){
+  if(_TC_SANS_REPERES || !sbClient) return Promise.resolve(null);
+  return tcWithRetryTimeout(function(){ return sbClient.rpc('tc_reperes'); }, { retries: 0, timeoutMs: 5000 })
+    .then(function(res){
+      if(res && res.error){
+        // PGRST202 : la fonction n'existe pas. Inutile de la redemander
+        // jusqu'au prochain chargement de la page.
+        if(res.error.code === 'PGRST202') _TC_SANS_REPERES = true;
+        return null;
+      }
+      var r = res && res.data;
+      return (r && r.cineastes && r.courants && r.tops && r.soumissions) ? r : null;
+    }, function(){ return null; });
+}
+
 // ── CATALOGUE DES COURANTS (table de référence bilingue "courants") ──────
 // Chargé une fois et mis en cache ; résolu en libellé FR/EN au moment de
 // l'affichage (comme tcCountryLabel pour les pays), pour que le changement

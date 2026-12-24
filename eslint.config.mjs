@@ -80,7 +80,7 @@ const globauxDuProjet = {
   tcFilmsVersTexte: 'readonly', tcTexteAvecNC: 'readonly',
   tcRelireTexteEdite: 'readonly',
   formatPresentation: 'readonly', friendlyError: 'readonly', tcFetchWithTimeout: 'readonly',
-  tcWithRetryTimeout: 'readonly', tcSafeUrl: 'readonly', TC_CONTRIB_COLONNES: 'readonly',
+  tcWithRetryTimeout: 'readonly', tcLireReperes: 'readonly', _TC_SANS_LIAISON: 'readonly', _TC_SANS_PAYS3: 'readonly', tcSafeUrl: 'readonly', TC_CONTRIB_COLONNES: 'readonly',
   tcReportErrorToSupabase: 'readonly', createAutocomplete: 'readonly',
   tcRendreActivable: 'readonly', tcAnnoncer: 'readonly', tcFondInerte: 'readonly',
   IntersectionObserver: 'readonly', DocumentFragment: 'readonly',

@@ -349,6 +349,18 @@ var _dashCacheTs = 0;
 var _dashRendering = false;
 var _dashRerender = false;
 
+// Le nombre de cinéastes par cinéphile, compté par la base (tc_totaux_tops,
+// quelques centaines d'octets) au lieu d'être recompté ici sur deux listes
+// téléchargées en entier. Rend null si la fonction est indisponible — script
+// economie-donnees.sql pas encore passé, panne — et le tableau de bord refait
+// alors le compte lui-même, comme avant.
+async function dashTotauxTops(){
+  try {
+    var res = await tcWithRetryTimeout(function(){ return sb.rpc('tc_totaux_tops'); });
+    return (res && !res.error && Array.isArray(res.data)) ? res.data : null;
+  } catch(err){ return null; }
+}
+
 async function renderDashboard(force){
   if(!DATA) return;
   if(!force && _dashCacheTs && (Date.now() - _dashCacheTs) < DASH_CACHE_TTL) return;
@@ -384,65 +396,73 @@ async function renderDashboard(force){
     importedCounts['KARINE CNUDDE'] = Array.isArray(cnd.tops) ? cnd.tops.length : Object.keys(cnd.tops||{}).length;
   } catch(e) { importedCounts['KARINE CNUDDE'] = 0; jsonWarnings.push('cnudde.json'); }
 
-  var contribIdToName = {};
-  var contribListRes = await tcWithRetryTimeout(function(){ return sb.from('contributors').select('id, json_name, display_name'); });
-  if(contribListRes && contribListRes.error) dashCountError = true;
-  if(contribListRes.data){
-    contribListRes.data.forEach(function(c){
-      if(c.id) contribIdToName[c.id] = c.json_name || (c.display_name ? c.display_name.toUpperCase() : null);
+  var totaux = await dashTotauxTops();
+  if(totaux){
+    totaux.forEach(function(r){
+      if(r.nom === 'MATHIEU MUZARD' || r.nom === 'KARINE CNUDDE') return;
+      importedCounts[r.nom] = Number(r.nb) || 0;
     });
-  }
-
-  // Soumissions approuvées — paginées (PostgREST plafonne à db.max_rows, ~1000
-  // lignes/requête, quel que soit le volume). Sans pagination, les compteurs du
-  // dashboard seraient silencieusement tronqués au-delà de ~1000 soumissions.
-  async function loadAllApprovedSubs(offset, pageSize){
-    var res = await tcWithRetryTimeout(function(){
-      return sb.from('submissions').select('*, contributors(display_name)')
-        .eq('status', 'approved')
-        .order('submitted_at', { ascending: true })
-        .range(offset, offset + pageSize - 1);
-    });
-    if(res && res.error){ dashCountError = true; return; }
-    var rows = res.data || [];
-    rows.forEach(function(s){
-      // contribIdToName d'abord : il privilégie `json_name`, la seule clé
-      // commune avec le chargement de la table `tops` ci-dessous. Passer par
-      // `display_name` en majuscules dédoublait le décompte des cinéphiles dont
-      // le nom porte un accent (« GRÉGORY LESCARD » d'un côté, « GREGORY
-      // LESCARD » de l'autre). Cf. la même correction dans index.js.
-      var name = (s.contributor_id && contribIdToName[s.contributor_id])
-        || (s.contributor_name ? s.contributor_name.toUpperCase() : null)
-        || (s.contributors && s.contributors.display_name ? s.contributors.display_name.toUpperCase() : null) || null;
-      var cinNom = s.parsed_json && s.parsed_json.cineaste;
-      if(!name || !cinNom || name === 'MATHIEU MUZARD' || name === 'KARINE CNUDDE') return;
-      if(!importedCineastes[name]) importedCineastes[name] = {};
-      importedCineastes[name][cinNom] = true;
-    });
-    if(rows.length === pageSize) await loadAllApprovedSubs(offset + pageSize, pageSize);
-  }
-  await loadAllApprovedSubs(0, 1000);
-
-  // Imports manuels (table "tops") — paginés car PostgREST plafonne le
-  // nombre de lignes renvoyées par requête (db.max_rows).
-  function loadAllTopsAdmin(offset, pageSize){
-    return sb.from('tops').select('contributor_id, cineaste_nom')
-      .order('id', { ascending: true })
-      .range(offset, offset + pageSize - 1)
-      .then(function(res3){
-        if(res3 && res3.error){ dashCountError = true; return; }
-        var rows = res3.data || [];
-        rows.forEach(function(top){
-          var name = contribIdToName[top.contributor_id];
-          var cinNom = top.cineaste_nom;
-          if(!name || !cinNom || name === 'MATHIEU MUZARD' || name === 'KARINE CNUDDE') return;
-          if(!importedCineastes[name]) importedCineastes[name] = {};
-          importedCineastes[name][cinNom] = true;
-        });
-        if(rows.length === pageSize) return loadAllTopsAdmin(offset + pageSize, pageSize);
+  } else {
+    var contribIdToName = {};
+    var contribListRes = await tcWithRetryTimeout(function(){ return sb.from('contributors').select('id, json_name, display_name'); });
+    if(contribListRes && contribListRes.error) dashCountError = true;
+    if(contribListRes.data){
+      contribListRes.data.forEach(function(c){
+        if(c.id) contribIdToName[c.id] = c.json_name || (c.display_name ? c.display_name.toUpperCase() : null);
       });
+    }
+
+    // Soumissions approuvées — paginées (PostgREST plafonne à db.max_rows, ~1000
+    // lignes/requête, quel que soit le volume). Sans pagination, les compteurs du
+    // dashboard seraient silencieusement tronqués au-delà de ~1000 soumissions.
+    async function loadAllApprovedSubs(offset, pageSize){
+      var res = await tcWithRetryTimeout(function(){
+        return sb.from('submissions').select('*, contributors(display_name)')
+          .eq('status', 'approved')
+          .order('submitted_at', { ascending: true })
+          .range(offset, offset + pageSize - 1);
+      });
+      if(res && res.error){ dashCountError = true; return; }
+      var rows = res.data || [];
+      rows.forEach(function(s){
+        // contribIdToName d'abord : il privilégie `json_name`, la seule clé
+        // commune avec le chargement de la table `tops` ci-dessous. Passer par
+        // `display_name` en majuscules dédoublait le décompte des cinéphiles dont
+        // le nom porte un accent (« GRÉGORY LESCARD » d'un côté, « GREGORY
+        // LESCARD » de l'autre). Cf. la même correction dans index.js.
+        var name = (s.contributor_id && contribIdToName[s.contributor_id])
+          || (s.contributor_name ? s.contributor_name.toUpperCase() : null)
+          || (s.contributors && s.contributors.display_name ? s.contributors.display_name.toUpperCase() : null) || null;
+        var cinNom = s.parsed_json && s.parsed_json.cineaste;
+        if(!name || !cinNom || name === 'MATHIEU MUZARD' || name === 'KARINE CNUDDE') return;
+        if(!importedCineastes[name]) importedCineastes[name] = {};
+        importedCineastes[name][cinNom] = true;
+      });
+      if(rows.length === pageSize) await loadAllApprovedSubs(offset + pageSize, pageSize);
+    }
+    await loadAllApprovedSubs(0, 1000);
+
+    // Imports manuels (table "tops") — paginés car PostgREST plafonne le
+    // nombre de lignes renvoyées par requête (db.max_rows).
+    function loadAllTopsAdmin(offset, pageSize){
+      return sb.from('tops').select('contributor_id, cineaste_nom')
+        .order('id', { ascending: true })
+        .range(offset, offset + pageSize - 1)
+        .then(function(res3){
+          if(res3 && res3.error){ dashCountError = true; return; }
+          var rows = res3.data || [];
+          rows.forEach(function(top){
+            var name = contribIdToName[top.contributor_id];
+            var cinNom = top.cineaste_nom;
+            if(!name || !cinNom || name === 'MATHIEU MUZARD' || name === 'KARINE CNUDDE') return;
+            if(!importedCineastes[name]) importedCineastes[name] = {};
+            importedCineastes[name][cinNom] = true;
+          });
+          if(rows.length === pageSize) return loadAllTopsAdmin(offset + pageSize, pageSize);
+        });
+    }
+    await loadAllTopsAdmin(0, 1000);
   }
-  await loadAllTopsAdmin(0, 1000);
 
   Object.keys(importedCineastes).forEach(function(name){
     importedCounts[name] = Object.keys(importedCineastes[name]).length;
@@ -902,12 +922,14 @@ async function loadModificationDetectionData(){
 
     // Soumissions approuvées — paginées (db.max_rows plafonne à ~1000 lignes/requête).
     async function loadApprovedForModif(offset, pageSize){
-      var res = await tcWithRetryTimeout(function(){ return sb.from('submissions').select('id, contributor_id, parsed_json').eq('status', 'approved').order('id', { ascending: true }).range(offset, offset + pageSize - 1); });
+      var res = await tcWithRetryTimeout(function(){ return sb.from('submissions').select('id, contributor_id, type:parsed_json->>type, cineaste:parsed_json->>cineaste').eq('status', 'approved').order('id', { ascending: true }).range(offset, offset + pageSize - 1); });
       if(res && res.error) return;
       var rows = res.data || [];
       rows.forEach(function(s){
-        var type = (s.parsed_json && s.parsed_json.type) || 'top';
-        var cineaste = s.parsed_json && s.parsed_json.cineaste;
+        // Deux champs seulement, et non parsed_json entier : la liste des
+        // films, qui en fait l'essentiel du poids, ne sert à rien ici.
+        var type = s.type || 'top';
+        var cineaste = s.cineaste;
         if(type !== 'top' || !s.contributor_id || !cineaste) return;
         var key = topKey(s.contributor_id, cineaste);
         if(!approvedTopSubsByKey[key]) approvedTopSubsByKey[key] = [];
@@ -6383,11 +6405,19 @@ function actTableau(){
 // redessine aussi tout seul toutes les vingt secondes, et après chaque action
 // admin qui change un rattachement — ces rendus-là conservent le filtre, le
 // tri et les paliers dépliés (cf. renderStatsChart).
+// Repère des données affichées par l'onglet Statistiques : son rafraîchissement
+// automatique (20 s) ne retélécharge rien tant que rien n'a changé.
+var _statsRepere = null;
+
 async function renderStats(reinitialiser){
   var errEl = document.getElementById('stats-error');
   var chartEl = document.getElementById('stats-chart');
   if(!chartEl) return;
   if(errEl) errEl.style.display = 'none';
+
+  var reperes = await tcLireReperes(sb);
+  var repere = reperes ? reperes.cineastes + '|' + reperes.courants : null;
+  if(!reinitialiser && repere && repere === _statsRepere) return;
 
   var cineastesRes, courantsRows;
   try {
@@ -6448,6 +6478,7 @@ async function renderStats(reinitialiser){
   });
 
   renderStatsChart(chartEl, items, totals, cineastes.length, reinitialiser === true);
+  _statsRepere = repere;
 }
 
 // ── LA LECTURE PAR PALIERS ────────────────────────────────────────────────
