@@ -538,6 +538,13 @@
         </div>
         <button class="profil-header-back" id="profil-header-back" title="Retour aux cinéphiles" data-i18n-title="retour_contributeurs_title">&#8592;</button>
       </div>
+      <div class="mt-tabs" role="tablist" id="pf-onglets">
+        <button type="button" class="mt-tab-btn active" role="tab" aria-selected="true" data-pf-onglet="cineastes" data-i18n="sp_grp_cineastes">Cinéastes</button>
+        <button type="button" class="mt-tab-btn" role="tab" aria-selected="false" data-pf-onglet="films" data-i18n="sp_grp_films">Films</button>
+        <button type="button" class="mt-tab-btn" role="tab" aria-selected="false" data-pf-onglet="presentation" data-i18n="sp_grp_presentation">Présentation</button>
+        <button type="button" class="mt-tab-btn" role="tab" aria-selected="false" data-pf-onglet="portrait" data-i18n="profil_portrait">Portrait cinéphile</button>
+      </div>
+      <div class="pf-panneau active" data-pf-panneau="cineastes">
       <div class="profil-block">
         <div class="profil-section-title" data-i18n="profil_cin_favoris">Cinéastes favoris</div>
         <div class="profil-favs-grid" id="profil-favs-grid"></div>
@@ -549,6 +556,8 @@
           <button class="profil-voir-plus" id="profil-autres-cineaste-btn" data-i18n="voir_tous_cin">Voir tous les cinéastes ↓</button>
         </div>
       </div>
+      </div>
+      <div class="pf-panneau pf-colonnes" data-pf-panneau="films">
       <div class="profil-block" id="profil-films-coeur-block">
         <div class="profil-section-title" data-i18n="profil_films_coeur">Films favoris</div>
         <div class="profil-films-list" id="profil-films-coeur"></div>
@@ -560,15 +569,18 @@
           <button class="profil-voir-plus" id="profil-films-autres-btn" data-i18n="voir_tous_films">Voir tous les films ↓</button>
         </div>
       </div>
-      <div class="profil-block" id="profil-presentation-block" style="display:none">
-        <div class="profil-presentation">
-          <div class="profil-presentation-label" data-i18n="profil_presentation">Présentation cinéphile</div>
-          <div class="profil-presentation-text" id="profil-presentation-text"></div>
-        </div>
       </div>
+      <div class="pf-panneau" data-pf-panneau="presentation">
+      <div class="profil-block" id="profil-presentation-block" style="display:none">
+        <div class="profil-section-title" data-i18n="profil_presentation">Présentation cinéphile</div>
+        <div class="profil-presentation-text" id="profil-presentation-text"></div>
+      </div>
+      </div>
+      <div class="pf-panneau" data-pf-panneau="portrait">
       <div class="profil-block" id="profil-portrait-block" style="display:none">
         <div class="profil-section-title" data-i18n="profil_portrait">Portrait cinéphile</div>
         <div id="profil-portrait-content"></div>
+      </div>
       </div>
     </div>
 
@@ -695,6 +707,7 @@
               <div class="mt-prev-block-title" data-i18n="mt_prev_titre">Mes tops soumis</div>
             </div>
             <div id="mt-prev-list"></div>
+            <button type="button" class="profil-voir-plus" id="mt-prev-suite" hidden></button>
           </div>
 
         </div><!-- end mt-panel-tops -->
@@ -1054,7 +1067,7 @@
         <div class="frise-commandes">
           <div class="ranking-toggle" id="frise-vue">
             <button type="button" class="ranking-toggle-btn active" data-action="frise-vue" data-mode="frise" aria-pressed="true" data-i18n="frise_vue_frise">Frise</button>
-            <button type="button" class="ranking-toggle-btn" data-action="frise-vue" data-mode="durees" aria-pressed="false" data-i18n="frise_vue_durees">Durées</button>
+            <button type="button" class="ranking-toggle-btn" data-action="frise-vue" data-mode="durees" aria-pressed="false" data-i18n="frise_vue_durees">Chronologie</button>
           </div>
           <div class="ranking-toggle" id="frise-toggle" hidden>
             <button type="button" class="ranking-toggle-btn active" data-action="frise-famille" data-mode="tout" data-i18n="frise_tout">Tout</button>

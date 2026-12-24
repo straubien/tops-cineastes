@@ -2889,47 +2889,82 @@ function tcOuvrirFicheParNom(nom){
   if(c) openFiche(c);
 }
 
+// ── UN PORTRAIT, LE MÊME PARTOUT ──────────────────────────────────
+// Rectangle 4/5 en noir et blanc, l'initiale gravée dessous : elle ne se voit
+// que si aucune photo n'est disponible. C'est le portrait de « Mes tops ».
+var _tcFichesParNom=null,_tcFichesSource=null;
+function tcFicheParNom(nom){
+  if(!nom||!DATA||!DATA.cineastes)return null;
+  if(_tcFichesSource!==DATA.cineastes){
+    _tcFichesSource=DATA.cineastes;_tcFichesParNom=new Map();
+    DATA.cineastes.forEach(function(c){_tcFichesParNom.set(c.nom,c);});
+  }
+  return _tcFichesParNom.get(nom)||null;
+}
+function tcPortraitMurHtml(nom,taille){
+  var c=tcFicheParNom(nom);
+  return '<span class="mt-portrait" data-initiale="'+escapeHtml(String(nom).charAt(0).toUpperCase())+'">'
+    +buildPhotoHtml(c&&c.photo_tmdb,'mt-photo',taille||185,nom)+'</span>';
+}
+// La saisie d'un cinéphile est libre : on montre la fiche reconnue, et à
+// défaut le nom tel qu'il l'a écrit, sans lien.
+function tcVignetteSaisieHtml(saisie,affiche,taille,meta){
+  var cible=tcResoudreCineaste(saisie);
+  var nom=cible||String(affiche);
+  var dedans=(cible?tcPortraitMurHtml(cible,taille)
+      :'<span class="mt-portrait" data-initiale="'+escapeHtml(tcInitialeSaisie(saisie))+'"></span>')
+    +'<span class="mt-vignette-nom">'+escapeHtml(affiche)+'</span>'
+    +(meta?'<span class="mt-vignette-meta">'+meta+'</span>':'');
+  if(!cible)return '<span class="mt-vignette is-sans-fiche">'+dedans+'</span>';
+  var hom=tcTitreHomonyme(cible);
+  return '<button type="button" class="mt-vignette" data-action="portrait-fiche" data-cineaste="'+escapeHtml(cible)+'"'
+    +(hom?' title="'+escapeHtml(hom)+'"':'')+'>'+dedans+'</button>';
+}
+function tcInitialeSaisie(s){ return buildPortraitSrc(s).initials.toUpperCase(); }
+function tcCablerPortraits(racine){
+  wirePortraitFallbacks(racine);
+  racine.querySelectorAll('img.mt-photo:not(.photo-portrait-fallback)').forEach(function(img){
+    img.addEventListener('error',function(){
+      var vide=document.createElement('div');vide.className='mt-photo mt-photo-empty';img.replaceWith(vide);
+    });
+  });
+}
+
+// ── LES ONGLETS DU PROFIL PUBLIC ──────────────────────────────────
+// Un onglet sans contenu n'est pas proposé.
+var PF_PANNEAUX={
+  cineastes:null,
+  films:['profil-films-coeur-block','profil-films-autres-block'],
+  presentation:['profil-presentation-block'],
+  portrait:['profil-portrait-block']
+};
+function tcOuvrirOngletProfilPublic(nom){
+  document.querySelectorAll('[data-pf-onglet]').forEach(function(b){
+    var actif=b.getAttribute('data-pf-onglet')===nom;
+    b.classList.toggle('active',actif);
+    b.setAttribute('aria-selected',actif?'true':'false');
+  });
+  document.querySelectorAll('[data-pf-panneau]').forEach(function(p){
+    p.classList.toggle('active',p.getAttribute('data-pf-panneau')===nom);
+  });
+}
+function tcMajOngletsProfilPublic(){
+  Object.keys(PF_PANNEAUX).forEach(function(nom){
+    var ids=PF_PANNEAUX[nom];
+    var plein=!ids||ids.some(function(id){
+      var el=document.getElementById(id);return el&&el.style.display!=='none';
+    });
+    var btn=document.querySelector('[data-pf-onglet="'+nom+'"]');
+    btn.hidden=!plein;
+    if(!plein&&btn.classList.contains('active'))tcOuvrirOngletProfilPublic('cineastes');
+  });
+}
+
 function renderProfilFavs(favs){
   var grid=document.getElementById('profil-favs-grid');grid.innerHTML='';
   if(!favs.length){grid.innerHTML='<div class="empty-msg">'+escapeHtml(tcTexte('profil_aucun_fav','Aucun cinéaste favori renseigné'))+'</div>';return}
-  favs.forEach(function(f,fi){
-    var p=buildPortraitSrc(f);
-    var isFirst=fi===0;
-    var item=document.createElement('div');item.className='profil-fav-item';
-    var imgClass='profil-fav-portrait'+(isFirst?' profil-fav-first':'');
-    var initClass='profil-fav-initials'+(isFirst?' profil-fav-first':'');
-    // Cinéaste reconnu dans l'index (cf. tcResoudreCineaste) : sert au lien
-    // vers sa fiche, plus bas, et à retrouver sa photo TMDB juste ici.
-    var cible=tcResoudreCineaste(f);
-    var candidates=p.candidates.slice();
-    // Faute de portrait dans /portraits, on se rabat sur la photo TMDB — ce
-    // que faisait deja tout le reste du site (cf. buildPhotoHtml), mais pas
-    // cette grille : un cineaste sans fichier local n'y montrait que ses
-    // initiales, meme quand sa photo etait connue (cas d'OZU, dont le
-    // portrait-Ozu.jpg a ete retire du depot).
-    var tmdbUrl=tcPhotoTmdbUrl(cible,185);
-    if(tmdbUrl)candidates.push(tmdbUrl);
-    item.innerHTML='<img class="'+imgClass+'" src="'+escapeHtml(candidates.shift())+'" alt="'+escapeHtml(f)+'" loading="lazy">'
-      +'<div class="'+initClass+'" style="display:none">'+escapeHtml(p.initials)+'</div>'
-      +'<div class="profil-fav-name">'+escapeHtml(formatFavName(f))+'</div>';
-    var favImg=item.querySelector('img');
-    favImg.addEventListener('error',function(){
-      if(candidates.length){this.src=candidates.shift();return;}
-      this.style.display='none';this.nextElementSibling.style.display='flex';
-    });
-    // Cinéaste cliquable vers sa fiche, si son nom est identifiable sans
-    // ambiguïté dans l'index (cf. tcResoudreCineaste, résolu plus haut).
-    if(cible){
-      item.classList.add('profil-cin-lien');
-      item.setAttribute('role','button');
-      item.setAttribute('tabindex','0');
-      var titreHom=tcTitreHomonyme(cible);
-      if(titreHom) item.title=titreHom;
-      item.addEventListener('click',function(){tcOuvrirFicheParNom(cible);});
-      item.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();tcOuvrirFicheParNom(cible);}});
-    }
-    grid.appendChild(item);
-  });
+  grid.innerHTML=favs.map(function(f){return tcVignetteSaisieHtml(f,formatFavName(f),300);}).join('');
+  tcCablerPortraits(grid);
 }
 
 function normalizeAutreNom(n){
@@ -2949,33 +2984,15 @@ function formatAutreNom(n){
   }
   return n;
 }
+var PF_AUTRES_MAX=24;
 function renderAutresCineaste(list,showAll){
   var el=document.getElementById('profil-autres-cineaste');
   var btn=document.getElementById('profil-autres-cineaste-btn');
-  var shown=showAll?list:list.slice(0,10);
-  el.innerHTML=shown.map(function(n,i){
-    var display=formatAutreNom(n);
-    var cls='profil-autre-item'+(display.length>22?' profil-autre-small':'');
-    var cible=tcResoudreCineaste(n);
-    var titreHom=cible?tcTitreHomonyme(cible):'';
-    var attrs=cible
-      ? ' class="'+cls+' profil-cin-lien" data-cineaste="'+escapeHtml(cible)+'" role="button" tabindex="0"'
-        +(titreHom?' title="'+escapeHtml(titreHom)+'"':'')
-      : ' class="'+cls+'"';
-    return '<div'+attrs+'><span class="profil-autre-num">'+(i+1)+'</span> '+escapeHtml(display)+'</div>';
-  }).join('');
-  // Délégation : la liste est réécrite à chaque rendu (recherche, voir plus).
-  el.onclick=function(e){
-    var el2=e.target.closest('.profil-cin-lien');
-    if(el2)tcOuvrirFicheParNom(el2.getAttribute('data-cineaste'));
-  };
-  el.onkeydown=function(e){
-    if(e.key!=='Enter'&&e.key!==' ')return;
-    var el2=e.target.closest('.profil-cin-lien');
-    if(el2){e.preventDefault();tcOuvrirFicheParNom(el2.getAttribute('data-cineaste'));}
-  };
-  if(list.length<=10){btn.style.display='none';}
-  else{btn.style.display='inline-flex';btn.textContent=showAll?t('voir_moins_btn'):t('voir_plus_btn',list.length-10);}
+  var shown=showAll?list:list.slice(0,PF_AUTRES_MAX);
+  el.innerHTML=shown.map(function(n){return tcVignetteSaisieHtml(n,formatAutreNom(n),185);}).join('');
+  tcCablerPortraits(el);
+  if(list.length<=PF_AUTRES_MAX){btn.style.display='none';}
+  else{btn.style.display='inline-flex';btn.textContent=showAll?t('voir_moins_btn'):t('voir_plus_btn',list.length-PF_AUTRES_MAX);}
 }
 
 function renderFilmsBlock(elId,list,showAll,limit,btnId){
@@ -3107,6 +3124,9 @@ function renderProfil(name){
     presBlock.style.display='';
     document.getElementById('profil-presentation-text').innerHTML=formatPresentation(_currentContribData.presentation);
   } else {presBlock.style.display='none';}
+
+  tcOuvrirOngletProfilPublic('cineastes');
+  tcMajOngletsProfilPublic();
 
   // Le portrait statistique depouille les films un par un : il attend donc
   // que les listes soient arrivees. Tout le reste du profil est deja affiche.
@@ -3277,7 +3297,7 @@ function renderProfilPortrait(name,cin){
   _tcPortraitNom=name;_tcPortraitCin=cin;
   var items=_p.items;
   var nbCin=_p.nbCin,nbFilms=_p.nbFilms;
-  if(!nbCin&&!items.length){block.style.display='none';host.innerHTML='';return;}
+  if(!nbCin&&!items.length){block.style.display='none';host.innerHTML='';tcMajOngletsProfilPublic();return;}
   var moyFilms=_p.moyFilms;
   var decennies=_p.decennies,anneesDatees=_p.anneesDatees,anneesFiables=_p.anneesFiables;
   var minY=_p.minY,maxY=_p.maxY;
@@ -3398,6 +3418,7 @@ function renderProfilPortrait(name,cin){
   host.innerHTML=html;
   tcActiverEtiquettesCourant(host);
   block.style.display='';
+  tcMajOngletsProfilPublic();
 }
 
 function showImportedPanel(name){
@@ -5893,6 +5914,17 @@ function renderHommages(){
 // Les pastilles « en ligne », elles, continuent d'être rafraîchies : c'est
 // la seule chose qui change d'une minute à l'autre.
 var _tcContribSignature=null;
+// Les visages de ses cinéastes favoris, sous le nom du cinéphile. Trois au
+// plus, et rien du tout pour qui n'en a pas renseigné.
+function tcContribVisagesHtml(name){
+  var favs=(FAVORIS[name]||[]).slice(0,3);
+  if(!favs.length)return '';
+  return '<div class="contrib-visages" aria-hidden="true">'+favs.map(function(f){
+    var cible=tcResoudreCineaste(f);
+    return cible?tcPortraitMurHtml(cible,185)
+      :'<span class="mt-portrait" data-initiale="'+escapeHtml(tcInitialeSaisie(f))+'"></span>';
+  }).join('')+'</div>';
+}
 
 function renderContributeurs(){
   if(!DATA)return;
@@ -5910,7 +5942,7 @@ function renderContributeurs(){
   var signature=(document.documentElement.getAttribute('lang')||'fr')+'|'
     +_contribs.map(function(c){
       var imp=IMPORTED_COUNTS[c.name]||{tops:0,films:0};
-      return c.name+':'+imp.tops+':'+imp.films+':'+(c.is_admin?1:0)+':'+(AVATAR_URLS[c.name]||'');
+      return c.name+':'+imp.tops+':'+imp.films+':'+(c.is_admin?1:0)+':'+(AVATAR_URLS[c.name]||'')+':'+(FAVORIS[c.name]||[]).slice(0,3).join(',');
     }).join('|');
   if(signature===_tcContribSignature&&list.children.length===_contribs.length){
     tcRefreshOnlineBadges();
@@ -5942,7 +5974,9 @@ function renderContributeurs(){
       +(c.is_admin?'<div class="contrib-admin-badge">Admin</div>':'')
       +'</div>'
       +avatarHtml
-      +'</div>';
+      +'</div>'
+      +tcContribVisagesHtml(c.name);
+    tcCablerPortraits(div);
 
     tcRendreActivable(div, function(){
       navigateProfil(div.getAttribute('data-name'));
@@ -6052,26 +6086,16 @@ function renderCourantDetailList(){
       btn.classList.toggle('active',btn.getAttribute('data-mode')===COURANT_DETAIL_SORT);
     });
   }
-  var listDiv=document.createElement('div');
-  listDiv.className='cineaste-list';
-  listDiv.style.marginTop='1rem';
-  tcSortCourantDetailList(_courantDetailCineastes).forEach(function(c){
-    var dates=formatDates(c);var dh=dates?'<span class="c-dates">'+dates+'</span>':'';
-    var row=document.createElement('div');
-    row.className='cineaste-row';
-    row.innerHTML='<div class="c-bar"></div>'
-      +'<div class="c-info"><span class="c-name">'+formatNom(c.nom)+'</span>'+dh+'</div>';
-    row.setAttribute('data-nom',c.nom);
-    tcRendreActivable(row, function(){
-      var nom=row.getAttribute('data-nom');
-      closeFiche(true);
-      var found=DATA.cineastes.find(function(x){return x.nom===nom;});
-      if(found)openFiche(found);
-    }, c.nom);
-    listDiv.appendChild(row);
-  });
-  container.innerHTML='';
-  container.appendChild(listDiv);
+  container.className='courant-mur';
+  container.innerHTML=tcSortCourantDetailList(_courantDetailCineastes).map(function(c){
+    var dates=formatDates(c);
+    return '<button type="button" class="mt-vignette" data-action="portrait-fiche" data-cineaste="'+escapeHtml(c.nom)+'">'
+      +tcPortraitMurHtml(c.nom,185)
+      +'<span class="mt-vignette-nom">'+formatNom(c.nom)+'</span>'
+      +(dates?'<span class="mt-vignette-meta">'+dates+'</span>':'')
+    +'</button>';
+  }).join('');
+  tcCablerPortraits(container);
 }
 
 // ── LES ETIQUETTES DE COURANT MENENT A LA FICHE DU COURANT ──────────────
@@ -6459,11 +6483,7 @@ function renderStatistiques(){
   document.getElementById('stats-hero').innerHTML=
     mkHero(totalC,t('stat_cin'),t('stat_en_activite',enA))
     +mkHero(tt,t('stat_tops_postes'),t('stat_moy',Math.round(tt/Math.max(totalContribs,1))))
-    +mkHero(totalContribs,t('stat_contrib'),t('stat_deces',dec))
-    +mkHero(st,t('stat_cin_sans_tops'),t('stat_sans_tops',st))
-    +mkHero(totalFilms,t('stat_films'),t('stat_films_sub'))
-    +mkHeroDouble(totalCategories,t('stat_categories'),totalCourants,t('stat_courants'),
-      statPctRattaches(cinRattaches,totalC),t('stat_rattaches'));
+    +mkHero(totalContribs,t('stat_contrib'),t('stat_deces',dec));
 
   var topsParCinephile=Object.keys(IMPORTED_COUNTS).map(function(k){return IMPORTED_COUNTS[k].tops;}).filter(function(n){return n>0;});
   var moyTops=0,medTops=0;
@@ -6474,8 +6494,13 @@ function renderStatistiques(){
     medTops=sortedTops.length%2!==0?sortedTops[mid]:(sortedTops[mid-1]+sortedTops[mid])/2;
   }
   document.getElementById('stats-secondary').innerHTML=
-    mkSecondary(moyTops.toFixed(1),t('stat_tops_moyenne'))
-    +mkSecondary(medTops.toFixed(1),t('stat_tops_mediane'));
+    mkSecondary(totalFilms,t('stat_films'))
+    +mkSecondary(st,t('stat_cin_sans_tops'))
+    +mkSecondary(moyTops.toFixed(1),t('stat_tops_moyenne'))
+    +mkSecondary(medTops.toFixed(1),t('stat_tops_mediane'))
+    +mkSecondary(totalCategories,t('stat_categories'))
+    +mkSecondary(totalCourants,t('stat_courants'))
+    +mkSecondary(statPctRattaches(cinRattaches,totalC),t('stat_rattaches'));
 
   // Le brassage sert à départager au hasard les cinéastes à égalité de tops :
   // le classement change donc d'un passage à l'autre, et c'est voulu. Mais on
@@ -6492,21 +6517,16 @@ function renderStatistiques(){
     .slice(0,7);
 
   var rankEl=document.getElementById('ranking-cineastes');
-  rankEl.innerHTML='';
-  ranked.forEach(function(c,i){
-    var nb=cinTopCount[c.nom]||0;
-    var rankClass=i<2?'ranking-rank top3':'ranking-rank';
-    var row=document.createElement('div');
-    row.className='ranking-row clickable';
-    row.innerHTML='<div class="'+rankClass+'">'+(i+1)+'</div>'
-      +'<div class="ranking-name">'+formatNomQualifie(c.nom)+'</div>'
-      +'<div class="ranking-value">'+nb+' '+t('tops_in_ranking')+'</div>';
-    row.setAttribute('role','button');
-    row.setAttribute('tabindex','0');
-    row.addEventListener('click',function(){openFiche(c);});
-    row.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();openFiche(c);}});
-    rankEl.appendChild(row);
-  });
+  rankEl.className='ranking-mur';
+  rankEl.innerHTML=ranked.map(function(c,i){
+    return '<button type="button" class="mt-vignette" data-action="portrait-fiche" data-cineaste="'+escapeHtml(c.nom)+'">'
+      +'<span class="ranking-cadre">'+tcPortraitMurHtml(c.nom,i?185:500)
+        +'<span class="ranking-rank'+(i<2?' top3':'')+'">'+(i+1)+'</span></span>'
+      +'<span class="mt-vignette-nom">'+formatNomQualifie(c.nom)+'</span>'
+      +'<span class="mt-vignette-meta">'+(cinTopCount[c.nom]||0)+' '+t('tops_in_ranking')+'</span>'
+    +'</button>';
+  }).join('');
+  tcCablerPortraits(rankEl);
 
   // La frise n'est PLUS fabriquée ici. Les trois classements de cette page
   // sont des onglets : un seul est affiché, et c'est « Cinéastes » au
@@ -6671,6 +6691,7 @@ window.addEventListener('scroll',function(){
 },{passive:true});
 // ── Re-render dynamique après changement de langue ───────────
 window.tcAfterLangChange = function(){
+  if(typeof window.mtSuiteLangue === 'function') window.mtSuiteLangue();
   tcRavMajInterface();
   var p=sessionStorage.getItem('tc-page')||'index';
   if(p==='index'){tcRenderIndexPresence();tcRenderJeuBandeau();if(document.getElementById('search-input').value.trim()){filterList();}else{selectLetter(currentLetter);}}
@@ -6700,6 +6721,10 @@ document.getElementById('mt-page-back').addEventListener('click',function(){navi
 document.getElementById('nav-dark').addEventListener('click',function(){toggleDark();});
 document.getElementById('nav-dark').addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();toggleDark();}});
 document.getElementById('profil-autres-cineaste-btn').addEventListener('click',function(){toggleVoirPlus('cineaste');});
+document.getElementById('pf-onglets').addEventListener('click',function(e){
+  var btn=e.target.closest('[data-pf-onglet]');
+  if(btn)tcOuvrirOngletProfilPublic(btn.getAttribute('data-pf-onglet'));
+});
 document.getElementById('profil-films-autres-btn').addEventListener('click',function(){toggleVoirPlus('films');});
 document.getElementById('fiche-overlay').addEventListener('click',function(e){if(e.target===this)closeFiche();});
 document.getElementById('profil-liste-tops-wrap').addEventListener('click',function(e){
@@ -7063,14 +7088,23 @@ function renderCompareList(elId,res,vide){
     el.innerHTML='<div class="empty-msg">'+(q?escapeHtml(t('cmp_aucun_resultat')):vide)+'</div>';
     return;
   }
-  el.innerHTML=items.map(function(it,i){
-    var tag=it.cote?cmpTagSeulHtml(it.fav,it.cote):compareTagHtml(it.favA,it.favB);
-    // « --k » échelonne l'apparition : les entrées se posent l'une après
-    // l'autre plutôt que de surgir toutes ensemble à chaque changement de
-    // filtre. Plafonné, sinon la centième attendrait trois secondes.
-    return '<div class="compare-item" style="--k:'+Math.min(i,24)+'">'+tag
-      +'<span class="compare-item-name">'+escapeHtml(it.display)+'</span></div>';
+  if(elId==='compare-cin-list'){
+    el.innerHTML=items.map(function(it){return tcVignetteSaisieHtml(it.display,it.display,185,cmpMentionHtml(it));}).join('');
+    tcCablerPortraits(el);
+    return;
+  }
+  el.innerHTML=items.map(function(it){
+    return '<div class="cmp-film"><span class="cmp-film-titre">'+escapeHtml(it.display)+'</span>'+cmpMentionHtml(it)+'</div>';
   }).join('');
+}
+// Ce que valent les étoiles, écrit en toutes lettres sous chaque entrée.
+function cmpMentionHtml(it){
+  var etoiles,texte;
+  if(it.cote){ etoiles=it.fav?'★':'';texte=it.fav?t('cmp_mention_favori'):t('cmp_mention_apprecie'); }
+  else if(it.favA&&it.favB){ etoiles='★★';texte=t('compare_tag_strong'); }
+  else if(it.favA||it.favB){ etoiles='★';texte=t('cmp_mention_favori_de',it.favA?_cmpCalc.nomA:_cmpCalc.nomB); }
+  else { etoiles='';texte=t('compare_tag_weak'); }
+  return '<span class="cmp-mention">'+(etoiles?'<i aria-hidden="true">'+etoiles+'</i> ':'')+escapeHtml(texte)+'</span>';
 }
 
 function cmpRendreListes(){
@@ -7284,6 +7318,18 @@ function cmpRendrePortrait(){
   host.innerHTML=html;
 }
 
+var _cmpOnglet='gouts';
+function cmpOuvrirOnglet(nom){
+  _cmpOnglet=nom;
+  document.querySelectorAll('[data-cmp-onglet]').forEach(function(b){
+    var actif=b.getAttribute('data-cmp-onglet')===nom;
+    b.classList.toggle('active',actif);b.setAttribute('aria-selected',actif?'true':'false');
+  });
+  document.querySelectorAll('[data-cmp-panneau]').forEach(function(p){
+    p.hidden=p.getAttribute('data-cmp-panneau')!==nom;
+  });
+}
+
 // ── LE RENDU D'ENSEMBLE ──────────────────────────────────────────────────
 function renderComparaisonResult(){
   var wrap=document.getElementById('compare-result');
@@ -7357,24 +7403,20 @@ function renderComparaisonResult(){
     +'</div>'
 
     // ── Bloc 1 : les goûts déclarés ──
-    +'<div class="cmp-section">'
+    +'<div class="mt-tabs cmp-onglets" role="tablist">'
+      +'<button type="button" class="mt-tab-btn" role="tab" data-cmp-onglet="gouts">'+escapeHtml(t('cmp_gouts_titre'))+'</button>'
+      +'<button type="button" class="mt-tab-btn" role="tab" data-cmp-onglet="tops">'+escapeHtml(t('cmp_tops_titre'))+'</button>'
+    +'</div>'
+    +'<div class="cmp-section" data-cmp-panneau="gouts">'
       +'<div class="cmp-section-head">'
-        +'<h3 class="cmp-section-title">'+escapeHtml(t('cmp_gouts_titre'))+'</h3>'
         +'<div class="cmp-controls">'
           +'<div class="cmp-filtres" role="group" aria-label="'+escapeHtml(t('cmp_filtres_aria'))+'">'
             +btnFiltre('communs',t('cmp_filtre_communs'),nCin.c+nFilm.c)
-            +btnFiltre('a',t('cmp_filtre_seul_a'),nCin.a+nFilm.a)
-            +btnFiltre('b',t('cmp_filtre_seul_b'),nCin.b+nFilm.b)
+            +btnFiltre('a',t('cmp_filtre_chez',_cmpCalc.nomA),nCin.a+nFilm.a)
+            +btnFiltre('b',t('cmp_filtre_chez',_cmpCalc.nomB),nCin.b+nFilm.b)
           +'</div>'
           +'<input type="search" class="cmp-search" id="cmp-search" placeholder="'+escapeHtml(t('cmp_recherche_ph'))+'" aria-label="'+escapeHtml(t('cmp_recherche_ph'))+'" value="'+escapeHtml(_cmpRecherche)+'">'
         +'</div>'
-      +'</div>'
-      +'<div class="compare-legend">'
-        +'<span>★★ '+escapeHtml(t('compare_tag_strong'))+'</span>'
-        +'<span>★ '+escapeHtml(t('compare_tag_medium'))+'</span>'
-        +'<span>'+escapeHtml(t('compare_tag_weak'))+'</span>'
-        +'<span><i class="cmp-dot cmp-dot-a"></i>'+formatContribName(_compareA)+'</span>'
-        +'<span><i class="cmp-dot cmp-dot-b"></i>'+formatContribName(_compareB)+'</span>'
       +'</div>'
       +'<div class="cmp-two-col">'
         +'<div class="cmp-col">'
@@ -7389,14 +7431,15 @@ function renderComparaisonResult(){
     +'</div>'
 
     // ── Bloc 2 : ce que disent leurs tops ──
-    +'<div class="cmp-section">'
-      +'<div class="cmp-section-head">'
-        +'<h3 class="cmp-section-title">'+escapeHtml(t('cmp_tops_titre'))+'</h3>'
-      +'</div>'
+    +'<div class="cmp-section" data-cmp-panneau="tops">'
       +'<div class="cmp-note cmp-note-haut">'+escapeHtml(t('cmp_tops_note'))+'</div>'
       +'<div id="cmp-portrait"></div>'
     +'</div>';
 
+  cmpOuvrirOnglet(_cmpOnglet);
+  wrap.querySelectorAll('[data-cmp-onglet]').forEach(function(b){
+    b.addEventListener('click',function(){ cmpOuvrirOnglet(b.getAttribute('data-cmp-onglet')); });
+  });
   cmpRendreListes();
   loadCompareAvatar(_compareA);
   loadCompareAvatar(_compareB);
@@ -7540,6 +7583,10 @@ document.addEventListener('click',function(e){
       break;
     case 'tc-maj-open':
       tcOuvrirMajDetail(el.getAttribute('data-source'),el.getAttribute('data-version'),el.getAttribute('data-precedente'));
+      break;
+    case 'portrait-fiche':
+      if(tcFicheOuverte())closeFiche(true);
+      tcOuvrirFicheParNom(el.getAttribute('data-cineaste'));
       break;
     case 'films-rank-mode':
       FILMS_RANK_MODE=el.getAttribute('data-mode')||'films';
@@ -8697,94 +8744,161 @@ function openFicheThematique(themeNom){
   }
 
   // ── SOUMISSIONS PRÉCÉDENTES ───────────────────────────────────
+  // Les tops soumis arrivent par tranches, des plus récents aux plus anciens :
+  // chaque ligne porte sa liste de films, on ne lit la suite qu'à la demande.
+  var MT_TRANCHE = 50;
+  var mtSoumisTotal = 0;      // combien il y en a en tout, d'après la base
+  var mtSoumisLecture = 0;    // numéro de la dernière lecture lancée
+  function mtLireSoumissions(debut){
+    return tcWithRetryTimeout(function(){
+      return sbMT.from('submissions').select('id, parsed_json, status, submitted_at', { count: 'exact' })
+        .eq('contributor_id', mtCurrentContributor.id)
+        .order('submitted_at', { ascending: false }).order('id', { ascending: true })
+        .range(debut, debut + MT_TRANCHE - 1);
+    });
+  }
+  function mtMajSuite(){
+    var reste = Math.max(0, mtSoumisTotal - mtLastSubmissions.length);
+    var btn = document.getElementById('mt-prev-suite');
+    btn.hidden = !reste;
+    btn.disabled = false;
+    btn.textContent = t('mt_prev_suite', reste);
+    document.getElementById('mt-prev-section').style.display = mtLastSubmissions.length ? 'block' : 'none';
+  }
   async function mtLoadPrevSubmissions(){
     if(!mtCurrentContributor) return;
-    var res;
+    var lecture = ++mtSoumisLecture, res;
     try {
-      res = await tcWithRetryTimeout(function(){ return sbMT.from('submissions').select('id, parsed_json, status, submitted_at').eq('contributor_id', mtCurrentContributor.id).order('submitted_at', { ascending: false }).limit(50); });
+      res = await mtLireSoumissions(0);
     } catch(err){
       // Erreur réseau : on NE masque PAS silencieusement la section (on conserve
       // l'affichage précédent). Nouvel essai à la prochaine ouverture de l'onglet.
       console.error('mtLoadPrevSubmissions: échec réseau', err);
+      if(lecture === mtSoumisLecture) mtMajSuite();
       return;
     }
+    if(lecture !== mtSoumisLecture) return;  // une lecture plus récente est en route
     // Distingue une erreur (on garde l'état actuel) d'un vrai vide (on masque).
-    if(res && res.error){ console.error('mtLoadPrevSubmissions:', res.error.message); return; }
-    if(!res.data || !res.data.length){ mtLastSubmissions = []; document.getElementById('mt-prev-section').style.display = 'none'; return; }
-
-    mtLastSubmissions = res.data;
-    document.getElementById('mt-prev-section').style.display = 'block';
+    if(res && res.error){ console.error('mtLoadPrevSubmissions:', res.error.message); mtMajSuite(); return; }
+    mtLastSubmissions = res.data || [];
+    mtSoumisTotal = res.count || mtLastSubmissions.length;
     var list = document.getElementById('mt-prev-list');
     list.innerHTML = '';
-
-    res.data.forEach(function(s){
-      var cineaste = s.parsed_json && s.parsed_json.cineaste ? s.parsed_json.cineaste : '—';
-      var films = (s.parsed_json && s.parsed_json.films) || [];
-      var nbFilms = films.length;
-      var date = tcDateCourte(s.submitted_at);  // A-079
-      var statusLabel = {pending: t('mt_status_pending'), approved: t('mt_status_approved'), rejected: t('mt_status_rejected')}[s.status] || s.status;
-
-      var item = document.createElement('div'); item.className = 'prev-item'; item.setAttribute('data-sub-id', s.id);
-
-      // Le portrait EST le bouton : il ouvre la zone de modification du top.
-      var vignette = document.createElement('button'); vignette.type = 'button'; vignette.className = 'mt-vignette';
-      vignette.title = t('mt_modifier');
-      vignette.setAttribute('aria-expanded', 'false');
-      vignette.innerHTML = mtPortraitHtml(cineaste)
-        + '<span class="mt-vignette-nom">' + formatNom(cineaste) + '</span>'
-        + '<span class="mt-vignette-meta"><span>' + nbFilms + ' film' + (nbFilms > 1 ? 's' : '') + '</span><span>' + escapeHtml(date) + '</span></span>'
-        + '<span class="prev-status ' + escapeHtml(s.status) + '">' + escapeHtml(statusLabel) + '</span>';
-      wirePortraitFallbacks(vignette);
-
-      var editZone = document.createElement('div'); editZone.className = 'prev-edit-zone';
-      editZone.id = 'mt-edit-' + s.id; vignette.setAttribute('aria-controls', editZone.id);
-      var titre = document.createElement('div'); titre.className = 'prev-edit-titre'; titre.innerHTML = formatNom(cineaste);
-      // Le texte comporte la ligne-repère « vus mais non classés » quand le top a
-      // une partie non classée : la relecture la reconnaît, rien n'est perdu.
-      var filmsText = tcFilmsVersTexte(films);
-      var ta = document.createElement('textarea'); ta.value = filmsText; ta.setAttribute('aria-label', t('mt_top_label'));
-      var editActions = document.createElement('div'); editActions.className = 'prev-edit-actions';
-      var saveBtn = document.createElement('button'); saveBtn.className = 'btn-primary'; saveBtn.textContent = t('mt_sauvegarder');
-      var cancelBtn = document.createElement('button'); cancelBtn.className = 'btn-secondary'; cancelBtn.textContent = t('mt_annuler');
-      var delBtn = document.createElement('button'); delBtn.className = 'prev-btn delete'; delBtn.textContent = t('mt_supprimer');
-      var note = document.createElement('div'); note.className = 'prev-edit-note'; note.textContent = t('mt_edit_note');
-      editActions.appendChild(saveBtn); editActions.appendChild(cancelBtn); editActions.appendChild(delBtn);
-      editZone.appendChild(titre); editZone.appendChild(ta); editZone.appendChild(note); editZone.appendChild(editActions);
-      item.appendChild(vignette); item.appendChild(editZone);
-      list.appendChild(item);
-
-      vignette.addEventListener('click', function(){ mtOuvrirEdition(item, vignette.getAttribute('aria-expanded') !== 'true'); });
-      cancelBtn.addEventListener('click', function(){ ta.value = filmsText; mtOuvrirEdition(item, false); vignette.focus({ preventScroll: true }); });
-      saveBtn.addEventListener('click', async function(){
-        saveBtn.disabled = true; saveBtn.textContent = t('mt_enregistrement');
-        var newFilms = await mtMarquerLignesAjoutees(cineaste, tcRelireTexteEdite(ta.value));
-        var newParsedJson = Object.assign({}, s.parsed_json, { films: newFilms });
-        if(s.status === 'approved') newParsedJson.isModification = true;
-        var r;
-        try {
-          // UPDATE idempotent : timeout + relance sûrs.
-          r = await tcWithRetryTimeout(function(){ return sbMT.from('submissions').update({ parsed_json: newParsedJson, status: 'pending', seen_at: null, submitted_at: new Date().toISOString() }).eq('id', s.id).select('id'); });
-        } catch(err){ alert(t('mt_err_submit') + friendlyError(err)); saveBtn.disabled = false; saveBtn.textContent = t('mt_sauvegarder'); return; }
-        if(r.error){ alert(t('mt_err_submit') + friendlyError(r.error)); saveBtn.disabled = false; saveBtn.textContent = t('mt_sauvegarder'); return; }
-        if(!r.data || !r.data.length){ alert(t('mt_err_submit') + tcTexte('droits_insuffisants','Droits insuffisants.')); saveBtn.disabled = false; saveBtn.textContent = t('mt_sauvegarder'); return; }
-        mtLoadPrevSubmissions();
-      });
-      delBtn.addEventListener('click', async function(){
-        // « approved » = le top est publie dans la table `tops`, que cette
-        // suppression ne touche pas. Le message d'avertissement doit donc
-        // etre different : voir mt_confirm_del_publie dans i18n.js.
-        if(!confirm(t(s.status === 'approved' ? 'mt_confirm_del_publie' : 'mt_confirm_del', cineaste))) return;
-        delBtn.disabled = true;
-        var r;
-        try {
-          // DELETE idempotent (par id) : timeout + relance sûrs.
-          r = await tcWithRetryTimeout(function(){ return sbMT.from('submissions').delete().eq('id', s.id).select('id'); });
-        } catch(err){ alert('Erreur : ' + friendlyError(err)); delBtn.disabled = false; return; }
-        if(r.error){ alert('Erreur : ' + friendlyError(r.error)); delBtn.disabled = false; return; }
-        if(!r.data || !r.data.length){ alert('Erreur : droits insuffisants.'); delBtn.disabled = false; return; }
-        mtLoadPrevSubmissions();
-      });
+    mtLastSubmissions.forEach(function(s){ list.appendChild(mtSoumissionEl(s)); });
+    mtMajSuite();
+  }
+  // La tranche suivante s'ajoute à la fin : ce qui est ouvert ou en cours de
+  // saisie au-dessus n'est pas touché.
+  async function mtLoadSuite(){
+    var btn = document.getElementById('mt-prev-suite');
+    if(!mtCurrentContributor || btn.disabled) return;
+    btn.disabled = true; btn.textContent = t('prop_loading');
+    var lecture = ++mtSoumisLecture, res;
+    try { res = await mtLireSoumissions(mtLastSubmissions.length); } catch(err){ res = { error: err }; }
+    if(lecture !== mtSoumisLecture) return;
+    if(res.error){
+      console.error('mtLoadSuite:', res.error);
+      btn.disabled = false; btn.textContent = t('mt_prev_suite_echec');
+      return;
+    }
+    // Un top soumis entre-temps décale les tranches : on écarte les doublons.
+    var connus = new Set(mtLastSubmissions.map(function(s){ return s.id; }));
+    var nouveaux = (res.data || []).filter(function(s){ return !connus.has(s.id); });
+    var list = document.getElementById('mt-prev-list'), premier = null;
+    nouveaux.forEach(function(s){
+      var el = mtSoumissionEl(s);
+      list.appendChild(el); premier = premier || el;
     });
+    mtLastSubmissions = mtLastSubmissions.concat(nouveaux);
+    // Rien de neuf reçu : il n'y a plus de suite, quoi que dise le total.
+    mtSoumisTotal = nouveaux.length ? (res.count || mtLastSubmissions.length) : mtLastSubmissions.length;
+    mtMajSuite();
+    if(premier) premier.querySelector('.mt-vignette').focus({ preventScroll: true });
+  }
+  document.getElementById('mt-prev-suite').addEventListener('click', mtLoadSuite);
+  window.mtSuiteLangue = function(){ if(mtLastSubmissions.length) mtMajSuite(); };
+
+  // Un top soumis : son portrait, et la zone où le modifier.
+  function mtSoumissionEl(s){
+    var cineaste = s.parsed_json && s.parsed_json.cineaste ? s.parsed_json.cineaste : '—';
+    var films = (s.parsed_json && s.parsed_json.films) || [];
+    var nbFilms = films.length;
+    var date = tcDateCourte(s.submitted_at);  // A-079
+    var statusLabel = {pending: t('mt_status_pending'), approved: t('mt_status_approved'), rejected: t('mt_status_rejected')}[s.status] || s.status;
+
+    var item = document.createElement('div'); item.className = 'prev-item'; item.setAttribute('data-sub-id', s.id);
+
+    // Le portrait EST le bouton : il ouvre la zone de modification du top.
+    var vignette = document.createElement('button'); vignette.type = 'button'; vignette.className = 'mt-vignette';
+    vignette.title = t('mt_modifier');
+    vignette.setAttribute('aria-expanded', 'false');
+    vignette.innerHTML = mtPortraitHtml(cineaste)
+      + '<span class="mt-vignette-nom">' + formatNom(cineaste) + '</span>'
+      + '<span class="mt-vignette-meta"><span>' + nbFilms + ' film' + (nbFilms > 1 ? 's' : '') + '</span><span>' + escapeHtml(date) + '</span></span>'
+      + '<span class="prev-status ' + escapeHtml(s.status) + '">' + escapeHtml(statusLabel) + '</span>';
+    wirePortraitFallbacks(vignette);
+
+    var editZone = document.createElement('div'); editZone.className = 'prev-edit-zone';
+    editZone.id = 'mt-edit-' + s.id; vignette.setAttribute('aria-controls', editZone.id);
+    var titre = document.createElement('div'); titre.className = 'prev-edit-titre'; titre.innerHTML = formatNom(cineaste);
+    // Le texte comporte la ligne-repère « vus mais non classés » quand le top a
+    // une partie non classée : la relecture la reconnaît, rien n'est perdu.
+    var filmsText = tcFilmsVersTexte(films);
+    var ta = document.createElement('textarea'); ta.value = filmsText; ta.setAttribute('aria-label', t('mt_top_label'));
+    var editActions = document.createElement('div'); editActions.className = 'prev-edit-actions';
+    var saveBtn = document.createElement('button'); saveBtn.className = 'btn-primary'; saveBtn.textContent = t('mt_sauvegarder');
+    var cancelBtn = document.createElement('button'); cancelBtn.className = 'btn-secondary'; cancelBtn.textContent = t('mt_annuler');
+    var delBtn = document.createElement('button'); delBtn.className = 'prev-btn delete'; delBtn.textContent = t('mt_supprimer');
+    var note = document.createElement('div'); note.className = 'prev-edit-note'; note.textContent = t('mt_edit_note');
+    editActions.appendChild(saveBtn); editActions.appendChild(cancelBtn); editActions.appendChild(delBtn);
+    editZone.appendChild(titre); editZone.appendChild(ta); editZone.appendChild(note); editZone.appendChild(editActions);
+    item.appendChild(vignette); item.appendChild(editZone);
+
+    vignette.addEventListener('click', function(){ mtOuvrirEdition(item, vignette.getAttribute('aria-expanded') !== 'true'); });
+    cancelBtn.addEventListener('click', function(){ ta.value = filmsText; mtOuvrirEdition(item, false); vignette.focus({ preventScroll: true }); });
+    saveBtn.addEventListener('click', async function(){
+      saveBtn.disabled = true; saveBtn.textContent = t('mt_enregistrement');
+      var newFilms = await mtMarquerLignesAjoutees(cineaste, tcRelireTexteEdite(ta.value));
+      var newParsedJson = Object.assign({}, s.parsed_json, { films: newFilms });
+      if(s.status === 'approved') newParsedJson.isModification = true;
+      var soumisLe = new Date().toISOString();
+      var r;
+      try {
+        // UPDATE idempotent : timeout + relance sûrs.
+        r = await tcWithRetryTimeout(function(){ return sbMT.from('submissions').update({ parsed_json: newParsedJson, status: 'pending', seen_at: null, submitted_at: soumisLe }).eq('id', s.id).select('id'); });
+      } catch(err){ alert(t('mt_err_submit') + friendlyError(err)); saveBtn.disabled = false; saveBtn.textContent = t('mt_sauvegarder'); return; }
+      if(r.error){ alert(t('mt_err_submit') + friendlyError(r.error)); saveBtn.disabled = false; saveBtn.textContent = t('mt_sauvegarder'); return; }
+      if(!r.data || !r.data.length){ alert(t('mt_err_submit') + tcTexte('droits_insuffisants','Droits insuffisants.')); saveBtn.disabled = false; saveBtn.textContent = t('mt_sauvegarder'); return; }
+      // Le top repasse en tête, en attente : on le dit sans tout relire.
+      mtSoumisLecture++;
+      var aJour = Object.assign({}, s, { parsed_json: newParsedJson, status: 'pending', submitted_at: soumisLe });
+      mtLastSubmissions = [aJour].concat(mtLastSubmissions.filter(function(x){ return x.id !== s.id; }));
+      item.remove();
+      var el = mtSoumissionEl(aJour);
+      document.getElementById('mt-prev-list').prepend(el);
+      mtMajSuite();
+      el.querySelector('.mt-vignette').focus();
+    });
+    delBtn.addEventListener('click', async function(){
+      // « approved » = le top est publie dans la table `tops`, que cette
+      // suppression ne touche pas. Le message d'avertissement doit donc
+      // etre different : voir mt_confirm_del_publie dans i18n.js.
+      if(!confirm(t(s.status === 'approved' ? 'mt_confirm_del_publie' : 'mt_confirm_del', cineaste))) return;
+      delBtn.disabled = true;
+      var r;
+      try {
+        // DELETE idempotent (par id) : timeout + relance sûrs.
+        r = await tcWithRetryTimeout(function(){ return sbMT.from('submissions').delete().eq('id', s.id).select('id'); });
+      } catch(err){ alert('Erreur : ' + friendlyError(err)); delBtn.disabled = false; return; }
+      if(r.error){ alert('Erreur : ' + friendlyError(r.error)); delBtn.disabled = false; return; }
+      if(!r.data || !r.data.length){ alert('Erreur : droits insuffisants.'); delBtn.disabled = false; return; }
+      mtSoumisLecture++;
+      mtLastSubmissions = mtLastSubmissions.filter(function(x){ return x.id !== s.id; });
+      mtSoumisTotal--;
+      item.remove();
+      mtMajSuite();
+    });
+    return item;
   }
 
   // ── RESET ─────────────────────────────────────────────────────
@@ -8869,10 +8983,10 @@ function openFicheThematique(themeNom){
 
   // ── TABS MES TOPS ─────────────────────────────────────────────
   var mtActiveTab = 'tops';
-  document.querySelectorAll('.mt-tab-btn').forEach(function(btn){
+  document.querySelectorAll('.mt-tab-btn[data-mt-tab]').forEach(function(btn){
     btn.addEventListener('click', function(){
       mtActiveTab = btn.getAttribute('data-mt-tab');
-      document.querySelectorAll('.mt-tab-btn').forEach(function(b){ b.classList.remove('active'); });
+      document.querySelectorAll('.mt-tab-btn[data-mt-tab]').forEach(function(b){ b.classList.remove('active'); });
       document.querySelectorAll('.mt-tab-panel').forEach(function(p){ p.classList.remove('active'); });
       btn.classList.add('active');
       document.getElementById('mt-panel-' + mtActiveTab).classList.add('active');
