@@ -205,11 +205,6 @@ body { background: var(--bg); color: var(--text); font-family: var(--font); min-
   .header-inner { padding: 0.8rem 1.2rem; }
   /* Les champs touchaient les deux bords de l'écran */
   .login-wrap, .setpwd-wrap { margin: 4rem 1.2rem; }
-}
-/* Les deux icônes de l'en-tête restent à côté du logo */
-@media (max-width: 380px) {
-  .header-inner { flex-wrap: nowrap; padding-left: 1rem; padding-right: 0.6rem; }
-  .header .logo { font-size: 18px; letter-spacing: 0.06em; }
   .page-title { font-size: 30px; }
   .tab-btn { font-size: 12px; padding: 8px 10px; }
   .sp-section { padding-left: 0.8rem; padding-right: 1rem; }
@@ -228,6 +223,11 @@ body { background: var(--bg); color: var(--text); font-family: var(--font); min-
   .sp-profil-back {
     top: 1.2rem;
   }
+}
+/* Les deux icônes de l'en-tête restent à côté du logo */
+@media (max-width: 380px) {
+  .header-inner { flex-wrap: nowrap; padding-left: 1rem; padding-right: 0.6rem; }
+  .header .logo { font-size: 18px; letter-spacing: 0.06em; }
 }
 </style>
 </head>
