@@ -1968,7 +1968,7 @@ function tcTitreHomonyme(cible){
 // langue du site. Pour un duo, « deces » est un tableau : chaque membre est
 // traité séparément, exactement comme pour les années.
 // Deux conséquences, voulues : ces cinéastes ne remontent jamais dans les
-// Hommages (la diapositive retient « deces === année choisie », qu'un texte
+// Hommages (la page retient « deces === année choisie », qu'un texte
 // ne peut pas satisfaire), et le comptage « en activité / disparus »
 // continue de ne lire que « vivant » — c'est donc cette colonne, et elle
 // seule, qui dit où ranger le cinéaste.
@@ -5054,139 +5054,130 @@ function applyActuFilterSelection(){
   tcActuMajBouton();
 }
 
-// ── Hommages — diaporama des cinéastes décédés dans l'année sélectionnée ──
-// Un cinéaste (ou un membre d'un duo) est retenu si sa colonne "deces"
-// vaut l'année choisie et "vivant" vaut false. Pour un duo, les deux
-// membres partagent la même fiche/photo : dès qu'un des deux correspond,
-// le duo entier est affiché (avec les dates des deux membres).
-var HOMMAGES_YEAR=new Date().getFullYear();
-var HOMMAGES_SLIDES=[],HOMMAGES_INDEX=0;
-function tcHommagesComputeSlides(year){
-  var slides=[];
-  if(!DATA)return slides;
+// ── Hommages — les cinéastes disparus dans l'année choisie ───────────────
+// Tous les portraits de l'année sont là ensemble, et on les parcourt en
+// descendant la page. Ni flèche, ni compteur, ni défilement automatique :
+// c'est un lieu de recueillement, rien n'y presse le visiteur.
+//
+// Un cinéaste est retenu si sa colonne "deces" vaut l'année choisie et
+// "vivant" vaut false. D'un duo, seule paraît la personne disparue cette
+// année-là, avec son nom, ses dates et sa photo ; son clic ouvre la fiche du
+// duo, puisqu'il n'y en a qu'une.
+var HOMMAGES_ANNEES=6;       // l'année en cours et les cinq précédentes
+var HOMMAGES_YEAR=null;      // null : le visiteur n'a pas encore choisi
+var HOMMAGES_LISTE=[];
+// Un duo saisi « NOM1 & NOM2 » n'a pas de prénoms en base. On les écrit ici
+// pour que chacun soit nommé en entier. Un duo de cette forme à ajouter :
+// son nom exact dans la base, puis les deux personnes dans le même ordre.
+var HOMMAGES_NOMS_COMPLETS={
+  'ABRAHAMS & ZUCKER':['ABRAHAMS, Jim',null],
+  'ALOV & NAUMOV':[null,'NAUMOV, Vladimir'],
+  'GIANIKIAN & RICCI LUCCHI':['GIANIKIAN, Yervant',null],
+  'HUMBERT & PENZEL':[null,'PENZEL, Werner'],
+  'STRAUB & HUILLET':['STRAUB, Jean-Marie',null]
+};
+function tcHommagesDeLAnnee(year){
+  var liste=[];
+  if(!DATA)return liste;
   DATA.cineastes.forEach(function(c){
-    var qualifies=false;
-    if(c.duo&&Array.isArray(c.naissance)){
-      var deces=Array.isArray(c.deces)?c.deces:[null,null];
-      var vivant=Array.isArray(c.vivant)?c.vivant:[null,null];
-      for(var i=0;i<2;i++){
-        if(deces[i]===year&&vivant[i]===false)qualifies=true;
-      }
-    } else if(c.deces===year&&c.vivant===false){
-      qualifies=true;
+    var membres=c.duo&&Array.isArray(c.naissance)&&Array.isArray(c.deces)?tcDuoMembres(c.nom):null;
+    if(!membres){
+      if(c.deces===year&&c.vivant===false)
+        liste.push({fiche:c,nom:c.nom,dates:formatDates(c),photo:buildPhotoHtml(c.photo_tmdb,'hommage-photo',300,c.nom)});
+      return;
     }
-    if(qualifies){
-      slides.push({
-        cineaste:c,
-        dates:formatDates(c),
-        photoHtml:buildPhotoHtml(c.photo_tmdb,'hommage-photo',300,c.nom)
+    for(var i=0;i<2;i++){
+      // « vivant » est un couple, ou une seule valeur qui vaut pour les deux.
+      if(c.deces[i]!==year||(Array.isArray(c.vivant)?c.vivant[i]:c.vivant)!==false)continue;
+      // Une seule photo TMDB pour le duo : on ne sait pas qui elle montre
+      // (cf. buildPhotoHtml, qui la rattache au premier membre).
+      var chemin=Array.isArray(c.photo_tmdb)?c.photo_tmdb[i]:(i===0?c.photo_tmdb:null);
+      liste.push({
+        fiche:c,
+        nom:(HOMMAGES_NOMS_COMPLETS[c.nom]||[])[i]||membres[i],
+        dates:formatDateSimple(c.naissance[i],c.deces[i],false),
+        photo:chemin
+          ?buildPhotoHtml(chemin,'hommage-photo',300,membres[i])
+          :tcPortraitLocalHtml(tcLocalPortraitDuoCandidates(c.nom)[i],'hommage-photo')
       });
     }
   });
-  slides.sort(function(a,b){return tcComparerNoms(a.cineaste.nom,b.cineaste.nom);});
-  return slides;
+  liste.sort(function(a,b){return tcComparerNoms(a.nom,b.nom);});
+  return liste;
 }
-function tcHommagesGoTo(i){
-  if(!HOMMAGES_SLIDES.length)return;
-  HOMMAGES_INDEX=((i%HOMMAGES_SLIDES.length)+HOMMAGES_SLIDES.length)%HOMMAGES_SLIDES.length;
-  tcHommagesRenderCurrent();
-}
-function tcHommagesRenderCurrent(){
-  var wrap=document.getElementById('hommages-slide-wrap');
-  if(!wrap)return;
-  var s=HOMMAGES_SLIDES[HOMMAGES_INDEX];
-  wrap.innerHTML='<div class="hommages-photo-wrap">'+s.photoHtml+'</div>'
-    +'<div class="hommages-name">'+formatNom(s.cineaste.nom)+'</div>'
-    +'<div class="hommages-dates">'+escapeHtml(s.dates)+'</div>';
-  wirePortraitFallbacks(wrap);
-  var dotsWrap=document.getElementById('hommages-dots');
-  if(dotsWrap){
-    dotsWrap.querySelectorAll('.hommages-dot').forEach(function(d,idx){
-      d.classList.toggle('active',idx===HOMMAGES_INDEX);
-    });
+// Sans choix du visiteur : l'année la plus récente qui a un hommage. Sans
+// cela, la section s'ouvrirait sur une page vide chaque mois de janvier.
+function tcHommagesAnneeParDefaut(){
+  var courante=new Date().getFullYear();
+  for(var y=courante;y>courante-HOMMAGES_ANNEES;y--){
+    if(tcHommagesDeLAnnee(y).length)return y;
   }
-  var counterEl=document.getElementById('hommages-counter');
-  if(counterEl)counterEl.textContent=(HOMMAGES_INDEX+1)+' / '+HOMMAGES_SLIDES.length;
+  return courante;
 }
-function tcHommagesOpenCurrent(){
-  var s=HOMMAGES_SLIDES[HOMMAGES_INDEX];
-  if(s)openFiche(s.cineaste);
+function tcHommagesOuvrir(i){
+  if(HOMMAGES_LISTE[i])openFiche(HOMMAGES_LISTE[i].fiche);
 }
-// Navigation tactile (swipe gauche/droite) sur la photo courante.
-function tcHommagesWireSwipe(el){
-  if(!el)return;
-  var startX=null;
-  el.addEventListener('touchstart',function(e){
-    if(e.touches&&e.touches.length===1)startX=e.touches[0].clientX;
-  },{passive:true});
-  el.addEventListener('touchend',function(e){
-    if(startX===null)return;
-    var endX=(e.changedTouches&&e.changedTouches[0])?e.changedTouches[0].clientX:startX;
-    var dx=endX-startX;
-    startX=null;
-    if(Math.abs(dx)<40)return;
-    tcHommagesGoTo(HOMMAGES_INDEX+(dx<0?1:-1));
-  },{passive:true});
+function tcHommagesChoisirAnnee(annee){
+  HOMMAGES_YEAR=annee;
+  renderHommages();
+  // La rangée vient d'être refaite : on rend le clavier à l'année choisie.
+  var actif=document.querySelector('.hommages-annee[aria-pressed="true"]');
+  if(actif)actif.focus({preventScroll:true});
 }
-function tcHommagesYearBarHtml(){
-  var current=new Date().getFullYear();
-  var years=[];
-  for(var y=current;y>=current-5;y--)years.push(y);
-  var optsHtml=years.map(function(y){
-    return '<option value="'+y+'"'+(y===HOMMAGES_YEAR?' selected':'')+'>'+y+'</option>';
-  }).join('');
-  return '<div class="hommages-year-bar">'
-    +'<label for="hommages-year-select" class="hommages-year-label">'+escapeHtml(t('hommages_year_label'))+'</label>'
-    +'<select id="hommages-year-select" class="hommages-year-select">'+optsHtml+'</select>'
-    +'</div>';
-}
-function tcHommagesWireYearSelect(){
-  var sel=document.getElementById('hommages-year-select');
-  if(!sel)return;
-  sel.addEventListener('change',function(){
-    HOMMAGES_YEAR=parseInt(sel.value,10)||HOMMAGES_YEAR;
-    renderHommages();
+// Les portraits se découvrent lentement, à mesure qu'on descend vers eux.
+function tcHommagesDecouvrir(container){
+  var items=container.querySelectorAll('.hommage');
+  var immobile=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(immobile||typeof window.IntersectionObserver!=='function')return;
+  var guetteur=new window.IntersectionObserver(function(entrees){
+    entrees.forEach(function(e){
+      if(!e.isIntersecting)return;
+      e.target.classList.remove('hommage-attente');
+      guetteur.unobserve(e.target);
+    });
+  },{rootMargin:'0px 0px -6% 0px'});
+  items.forEach(function(el){
+    el.classList.add('hommage-attente');
+    guetteur.observe(el);
   });
 }
 function renderHommages(){
   var container=document.getElementById('hommages-diapo');
   if(!container)return;
   if(!DATA){container.innerHTML='<div class="empty-msg">'+t('hommages_chargement')+'</div>';return;}
-  var slides=tcHommagesComputeSlides(HOMMAGES_YEAR);
-  HOMMAGES_SLIDES=slides;
-  HOMMAGES_INDEX=0;
-  var yearBarHtml=tcHommagesYearBarHtml();
-  if(!slides.length){
-    container.innerHTML=yearBarHtml+'<div class="empty-msg">'+t('hommages_vide')+'</div>';
-    tcHommagesWireYearSelect();
-    return;
+  var annee=HOMMAGES_YEAR||tcHommagesAnneeParDefaut();
+  HOMMAGES_LISTE=tcHommagesDeLAnnee(annee);
+  var courante=new Date().getFullYear(),annees='';
+  for(var y=courante;y>courante-HOMMAGES_ANNEES;y--){
+    annees+='<button type="button" class="hommages-annee" data-action="hommages-annee" data-annee="'+y+'" aria-pressed="'+(y===annee)+'">'+y+'</button>';
   }
-  var dotsHtml=slides.map(function(s,idx){
-    return '<button type="button" class="hommages-dot'+(idx===0?' active':'')+'" data-action="hommages-goto" data-index="'+idx+'" aria-label="'+(idx+1)+'"></button>';
+  var portraits=HOMMAGES_LISTE.map(function(h,i){
+    return '<button type="button" class="hommage" data-action="hommages-open" data-index="'+i+'">'
+      // L'initiale est gravée sous la photo : elle ne se voit que s'il n'y en a pas.
+      +'<span class="hommage-cadre" data-initiale="'+escapeHtml(h.nom.charAt(0).toUpperCase())+'">'
+        +h.photo
+      +'</span>'
+      +'<span class="hommage-nom">'+formatNom(h.nom)+'</span>'
+      +'<span class="hommage-dates">'+escapeHtml(h.dates)+'</span>'
+    +'</button>';
   }).join('');
-  container.innerHTML=yearBarHtml
-    +'<div class="hommages-slide" id="hommages-slide-wrap" data-action="hommages-open"></div>'
-    +'<div class="hommages-nav">'
-      +'<button type="button" class="hommages-arrow" data-action="hommages-prev" aria-label="'+escapeHtml(t('hommages_prev'))+'">&#8592;</button>'
-      +'<div class="hommages-dots" id="hommages-dots">'+dotsHtml+'</div>'
-      +'<button type="button" class="hommages-arrow" data-action="hommages-next" aria-label="'+escapeHtml(t('hommages_next'))+'">&#8594;</button>'
-    +'</div>'
-    +'<div class="hommages-meta">'
-      +'<span class="hommages-counter" id="hommages-counter"></span>'
+  container.innerHTML='<div class="hommages-salle">'
+    +'<div class="hommages-titre">'+annee+'</div>'
+    +(portraits?'<div class="hommages-mur">'+portraits+'</div>'
+               :'<div class="hommages-vide">'+t('hommages_vide')+'</div>')
+    +'<div class="hommages-annees" role="group" aria-label="'+escapeHtml(t('hommages_year_label'))+'">'+annees+'</div>'
     +'</div>';
-  tcHommagesWireYearSelect();
-  tcHommagesRenderCurrent();
-  tcHommagesWireSwipe(document.getElementById('hommages-slide-wrap'));
+  wirePortraitFallbacks(container);
+  // Une photo TMDB qui ne répond pas laisse voir l'initiale, pas une icône cassée.
+  container.querySelectorAll('img.hommage-photo:not(.photo-portrait-fallback)').forEach(function(img){
+    img.addEventListener('error',function(){
+      var vide=document.createElement('div');
+      vide.className='hommage-photo hommage-photo-empty';
+      img.replaceWith(vide);
+    });
+  });
+  tcHommagesDecouvrir(container);
 }
-// Navigation clavier (flèches gauche/droite) quand l'onglet Hommages est actif.
-document.addEventListener('keydown',function(e){
-  if(ACTU_TAB_SELECTED!=='hommages')return;
-  if(e.target&&/^(SELECT|INPUT|TEXTAREA)$/.test(e.target.tagName))return;
-  var page=document.getElementById('page-actualites');
-  if(!page||!page.classList.contains('visible'))return;
-  if(e.key==='ArrowLeft')tcHommagesGoTo(HOMMAGES_INDEX-1);
-  else if(e.key==='ArrowRight')tcHommagesGoTo(HOMMAGES_INDEX+1);
-});
 
 // La page Cinéphiles était reconstruite de fond en comble à chaque visite :
 // les 24 bulles effacées puis refabriquées, et une image d'avatar relancée
@@ -6791,16 +6782,10 @@ document.addEventListener('click',function(e){
       tcActuBasculerRattachements();
       break;
     case 'hommages-open':
-      tcHommagesOpenCurrent();
+      tcHommagesOuvrir(Number(el.getAttribute('data-index')));
       break;
-    case 'hommages-prev':
-      tcHommagesGoTo(HOMMAGES_INDEX-1);
-      break;
-    case 'hommages-next':
-      tcHommagesGoTo(HOMMAGES_INDEX+1);
-      break;
-    case 'hommages-goto':
-      tcHommagesGoTo(Number(el.getAttribute('data-index')));
+    case 'hommages-annee':
+      tcHommagesChoisirAnnee(Number(el.getAttribute('data-annee')));
       break;
   }
 });

@@ -84,20 +84,23 @@ function lookupPhoto(nom){
 }
 // Portrait local (dossier /portraits) : fonction mutualisée dans utils.js
 // (tcLocalPortraitPath). Elle est prioritaire sur les photos TMDB.
-function makeEmptyAvatar(){
+// Sans portrait : l'initiale du nom de famille, comme dans les Hommages.
+function makeEmptyAvatar(initiale){
   var span = document.createElement('span');
   span.className = 'sp-view-avatar sp-view-avatar-empty';
+  span.setAttribute('aria-hidden', 'true');
+  span.textContent = initiale || '';
   return span;
 }
-function makeTmdbAvatar(photoVal){
+function makeTmdbAvatar(photoVal, initiale, taille){
   var path = Array.isArray(photoVal) ? (photoVal[0] || photoVal[1]) : photoVal;
-  if(!path) return makeEmptyAvatar();
+  if(!path) return makeEmptyAvatar(initiale);
   var img = document.createElement('img');
   img.className = 'sp-view-avatar sp-view-avatar-tmdb';
   img.alt = '';
   img.loading = 'lazy';
-  img.src = 'https://image.tmdb.org/t/p/w92' + path;
-  img.onerror = function(){ img.replaceWith(makeEmptyAvatar()); };
+  img.src = 'https://image.tmdb.org/t/p/' + taille + path;
+  img.onerror = function(){ img.replaceWith(makeEmptyAvatar(initiale)); };
   return img;
 }
 // Les candidats de portrait d'un nom, DUOS COMPRIS. Sans ce detour, un duo
@@ -114,15 +117,12 @@ function tcCandidatsPortraitNom(n){
   return duo[0].concat(duo[1]);
 }
 
-function makeLocalAvatar(n, fallbackToTmdb){
-  var candidates = tcCandidatsPortraitNom(n);
-  if(!candidates.length){
-    if(fallbackToTmdb){
-      var pv = lookupPhoto(n) || lookupPhoto(n.replace(/,.*$/, '').trim());
-      return makeTmdbAvatar(pv);
-    }
-    return makeEmptyAvatar();
+function makeLocalAvatar(n, initiale, taille){
+  function repli(){
+    return makeTmdbAvatar(lookupPhoto(n) || lookupPhoto(n.replace(/,.*$/, '').trim()), initiale, taille);
   }
+  var candidates = tcCandidatsPortraitNom(n);
+  if(!candidates.length) return repli();
   var img = document.createElement('img');
   img.className = 'sp-view-avatar';
   img.alt = '';
@@ -130,12 +130,7 @@ function makeLocalAvatar(n, fallbackToTmdb){
   img.src = candidates.shift();
   img.onerror = function(){
     if(candidates.length){ img.src = candidates.shift(); return; }
-    if(fallbackToTmdb){
-      var photoVal = lookupPhoto(n) || lookupPhoto(n.replace(/,.*$/, '').trim());
-      img.replaceWith(makeTmdbAvatar(photoVal));
-    } else {
-      img.replaceWith(makeEmptyAvatar());
-    }
+    img.replaceWith(repli());
   };
   return img;
 }
@@ -400,6 +395,37 @@ document.addEventListener('DOMContentLoaded', function(){
 });
 
 // ── ONGLETS ───────────────────────────────────────────────────
+function tcOuvrirOngletProfil(nom){
+  var btn = document.querySelector('[data-sp-onglet="'+nom+'"]');
+  if(!btn) return;
+  document.querySelectorAll('[data-sp-onglet]').forEach(function(b){
+    b.classList.toggle('active', b === btn);
+    b.setAttribute('aria-selected', b === btn ? 'true' : 'false');
+  });
+  document.querySelectorAll('.sp-panneau').forEach(function(p){
+    p.classList.toggle('active', p.id === 'sp-panneau-'+nom);
+  });
+  try{ sessionStorage.setItem('tc-profil-onglet', nom); }catch(e){}
+}
+document.querySelectorAll('[data-sp-onglet]').forEach(function(btn){
+  btn.addEventListener('click', function(){ tcOuvrirOngletProfil(btn.getAttribute('data-sp-onglet')); });
+});
+// Recharger la page ramène à l'onglet où l'on était.
+(function(){
+  var nom = null;
+  try{ nom = sessionStorage.getItem('tc-profil-onglet'); }catch(e){}
+  if(/^(films|presentation|confidentialite)$/.test(nom || '')) tcOuvrirOngletProfil(nom);
+})();
+
+// Le champ prend la hauteur de son texte : dix films se lisent d'un coup.
+function tcAjusterHauteur(ta){
+  ta.style.height = 'auto';
+  ta.style.height = (ta.scrollHeight + 2) + 'px';
+}
+document.querySelectorAll('.sp-edit .tops-textarea').forEach(function(ta){
+  ta.addEventListener('input', function(){ if(ta.offsetParent) tcAjusterHauteur(ta); });
+});
+
 // ── PROFIL : TOGGLE ÉDITION ────────────────────────────────────
 function toggleEdit(section){
   var viewEl = document.getElementById('sp-'+section+'-view');
@@ -409,6 +435,7 @@ function toggleEdit(section){
     editEl.style.display = 'block';
     viewEl.style.display = 'none';
     btnEl.textContent = t('sp_fermer');
+    editEl.querySelectorAll('.tops-textarea').forEach(tcAjusterHauteur);
   } else {
     editEl.style.display = 'none';
     viewEl.style.display = 'block';
@@ -418,6 +445,25 @@ function toggleEdit(section){
     if(succ) succ.classList.remove('visible');
   }
 }
+// Remet dans le formulaire ce qui est enregistré. Sert à l'ouverture de la
+// page, et à « Annuler » : sans cela, la saisie abandonnée réapparaissait à la
+// réouverture, et le prochain « Sauvegarder » l'enregistrait.
+function tcRemplirChamp(section){
+  if(!currentContributor) return;
+  var c = currentContributor;
+  if(section === 'favoris') favorisSelect.setSelected(c.cineaste_coeur || []);
+  else if(section === 'autres') autresSelect.setSelected(c.cineaste_autres || []);
+  else if(section === 'films') document.getElementById('films-fav-textarea').value = (c.film_coeur || []).join('\n');
+  else if(section === 'autresfilms') document.getElementById('autres-films-textarea').value = (c.film_autres || []).join('\n');
+  else if(section === 'presentation'){
+    var ta = document.getElementById('presentation-textarea');
+    ta.value = c.presentation || '';
+    ta.dispatchEvent(new Event('input'));       // le compteur de caractères
+  }
+  // Un nom commencé dans la recherche est abandonné lui aussi.
+  var recherche = document.getElementById(section+'-input');
+  if(recherche) recherche.value = '';
+}
 function closeEdit(section){
   document.getElementById('sp-'+section+'-edit').style.display = 'none';
   document.getElementById('sp-'+section+'-view').style.display = 'block';
@@ -425,16 +471,12 @@ function closeEdit(section){
 }
 
 // ── PROFIL : RENDU VUE LECTURE ─────────────────────────────────
-function boldNomFamille(n){
-  // Met en gras la partie en majuscules (nom de famille)
-  return n.replace(/([A-ZÀ-Ü\-]{2,}(?:\s[A-ZÀ-Ü\-]{2,})*)/g, function(m){ return '<b>'+m+'</b>'; });
-}
-function renderViewList(containerId, items, fallbackToTmdb){
+function renderViewList(containerId, items, favoris){
   var el = document.getElementById(containerId);
   el.innerHTML = '';
   if(!items || !items.length){ el.innerHTML = '<span class="sp-empty">'+t('sp_empty_item')+'</span>'; return; }
   var wrap = document.createElement('div');
-  wrap.className = 'sp-view-list';
+  wrap.className = 'sp-view-list' + (favoris ? ' sp-view-list-favoris' : '');
   items.forEach(function(n){
     var clean=n.replace(/,.*$/,'');
     var parts=clean.split(' ').filter(function(w){return w.length>=2&&w===w.toUpperCase();});
@@ -443,28 +485,41 @@ function renderViewList(containerId, items, fallbackToTmdb){
     if(nom.indexOf('REIS')!==-1&&nom.indexOf('CORDEIRO')!==-1) nom='REIS/CORDEIRO';
     var item = document.createElement('span');
     item.className = 'sp-view-item';
-    item.title = nom;
-    item.appendChild(makeLocalAvatar(n, fallbackToTmdb));
+    item.title = formatChipCineaste(n);
+    var cadre = document.createElement('span');
+    cadre.className = 'sp-portrait';
+    cadre.appendChild(makeLocalAvatar(n, nom.charAt(0).toUpperCase(), favoris ? 'w300' : 'w185'));
+    item.appendChild(cadre);
+    var legende = document.createElement('span');
+    legende.className = 'sp-view-nom';
+    legende.textContent = favoris ? formatChipCineaste(n) : nom;
+    item.appendChild(legende);
     wrap.appendChild(item);
   });
   el.appendChild(wrap);
 }
-function renderViewFilms(containerId, films){
+function renderViewFilms(containerId, films, vide){
   var el = document.getElementById(containerId);
-  if(!films || !films.length){ el.innerHTML = '<span class="sp-empty">Aucun film ajouté.</span>'; return; }
-  el.innerHTML = films.map(function(f){ return '<div style="padding:3px 0">'+escapeHtml(f)+'</div>'; }).join('');
+  if(!films || !films.length){ el.innerHTML = '<span class="sp-empty">'+t(vide)+'</span>'; return; }
+  el.innerHTML = films.map(function(f){
+    // « Titre (RÉALISATEUR, année) » : la parenthèse finale passe en retrait.
+    var m = f.match(/^(.*\S)\s*(\([^()]*\))\s*$/);
+    return '<div class="sp-film">'+(m
+      ? escapeHtml(m[1])+' <span class="sp-film-ref">'+escapeHtml(m[2])+'</span>'
+      : escapeHtml(f))+'</div>';
+  }).join('');
 }
 function renderViewPresentation(text){
   var el = document.getElementById('sp-presentation-view');
-  if(!text){ el.innerHTML = '<span class="sp-empty">Aucune présentation ajoutée.</span>'; return; }
+  if(!text){ el.innerHTML = '<span class="sp-empty">'+t('sub_presentation_empty')+'</span>'; return; }
   el.innerHTML = '<div class="sp-presentation-text">'+formatPresentation(text)+'</div>';
 }
 function refreshProfilViews(){
   if(!currentContributor) return;
-  renderViewList('sp-favoris-view', currentContributor.cineaste_coeur, false);
-  renderViewList('sp-autres-view', currentContributor.cineaste_autres, true);
-  renderViewFilms('sp-films-view', currentContributor.film_coeur);
-  renderViewFilms('sp-autresfilms-view', currentContributor.film_autres);
+  renderViewList('sp-favoris-view', currentContributor.cineaste_coeur, true);
+  renderViewList('sp-autres-view', currentContributor.cineaste_autres, false);
+  renderViewFilms('sp-films-view', currentContributor.film_coeur, 'sub_films_empty');
+  renderViewFilms('sp-autresfilms-view', currentContributor.film_autres, 'sub_autresfilms_empty');
   renderViewPresentation(currentContributor.presentation);
 }
 
@@ -495,7 +550,7 @@ document.querySelectorAll('.fmt-btn').forEach(function(btn){
 ['favoris','autres','films','autresfilms','presentation'].forEach(function(s){
   document.getElementById('sp-edit-'+s).addEventListener('click', function(){ toggleEdit(s); });
   var cancelBtn = document.getElementById('sp-cancel-'+s);
-  if(cancelBtn) cancelBtn.addEventListener('click', function(){ closeEdit(s); });
+  if(cancelBtn) cancelBtn.addEventListener('click', function(){ tcRemplirChamp(s); closeEdit(s); });
 });
 
 // ── PROFIL : AVATAR ────────────────────────────────────────────
@@ -952,7 +1007,7 @@ function tcEnregistrerMonConsentement(){
     }
     if(currentContributor) currentContributor.presence_publique = valeur;
     var ok = document.getElementById('presence-saved');
-    if(ok){ ok.style.display = ''; setTimeout(function(){ ok.style.display = 'none'; }, 2500); }
+    if(ok){ ok.style.display = 'block'; setTimeout(function(){ ok.style.display = 'none'; }, 2500); }
   }).catch(function(err){
     cb.disabled = false;
     cb.checked = !valeur;
@@ -1046,7 +1101,7 @@ function tcEnregistrerMesContenusSensibles(){
       }
     } catch(e){ /* navigateur sans BroadcastChannel : le prochain chargement suffira */ }
     var ok = document.getElementById('sensible-saved');
-    if(ok){ ok.style.display = ''; setTimeout(function(){ ok.style.display = 'none'; }, 2500); }
+    if(ok){ ok.style.display = 'block'; setTimeout(function(){ ok.style.display = 'none'; }, 2500); }
   }).catch(function(err){
     cb.disabled = false;
     cb.checked = !valeur;
@@ -1138,7 +1193,7 @@ function _tcReglagePublic(champ, idCase, idIndispo, idOk, defautSiPanne){
         }
         if(currentContributor) currentContributor[champ] = valeur;
         var ok = document.getElementById(idOk);
-        if(ok){ ok.style.display = ''; setTimeout(function(){ ok.style.display = 'none'; }, 2500); }
+        if(ok){ ok.style.display = 'block'; setTimeout(function(){ ok.style.display = 'none'; }, 2500); }
       }).catch(function(err){
         cb.disabled = false;
         cb.checked = !valeur;
@@ -1287,6 +1342,7 @@ window.tcAfterLangChange = function(){
       nameSpan.textContent = formatPrenom(currentContributor.display_name);
       titleEl.appendChild(nameSpan);
     }
+    refreshProfilViews();
   }
 };
 
@@ -1314,21 +1370,7 @@ function initProfil(){
   initMultiSelects();
 
   // Pré-remplir les formulaires d'édition
-  var cc = currentContributor.cineaste_coeur;
-  if(cc && Array.isArray(cc) && cc.length) favorisSelect.setSelected(cc);
-  var ca = currentContributor.cineaste_autres;
-  if(ca && Array.isArray(ca) && ca.length) autresSelect.setSelected(ca);
-  var fc = currentContributor.film_coeur;
-  if(fc && Array.isArray(fc) && fc.length)
-    document.getElementById('films-fav-textarea').value = fc.join('\n');
-  var fa = currentContributor.film_autres;
-  if(fa && Array.isArray(fa) && fa.length)
-    document.getElementById('autres-films-textarea').value = fa.join('\n');
-  if(currentContributor.presentation){
-    var presTa = document.getElementById('presentation-textarea');
-    presTa.value = currentContributor.presentation;
-    presTa.dispatchEvent(new Event('input'));
-  }
+  ['favoris','autres','films','autresfilms','presentation'].forEach(tcRemplirChamp);
 
   tcChargerMonConsentement();
   tcChargerMesContenusSensibles();

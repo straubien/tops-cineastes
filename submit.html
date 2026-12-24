@@ -18,23 +18,15 @@
 <link rel="stylesheet" href="style.css?v={{ site.time | date: '%Y%m%d%H%M%S' }}">
 <script src="shared.js?v={{ site.time | date: '%Y%m%d%H%M%S' }}"></script>
 <style>
-/* Case de consentement : zone cliquable large (44 px de haut), pour le doigt */
-.sp-consentement-bloc { display: block; }
-.sp-consentement { display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; font-size: 17px; }
-.sp-consentement input { width: 20px; height: 20px; flex: 0 0 20px; cursor: pointer; accent-color: var(--rouge); }
-.sp-consentement-note { font-size: 14px; font-style: italic; color: var(--brun-pale); margin-top: 6px; line-height: 1.5; }
 .dark body { background: var(--bg); color: var(--text); }
 .dark .autocomplete-input, .dark .tops-textarea, .dark .login-form input, .dark .setpwd-form input { background: var(--bg-card); color: var(--text); border-color: var(--border); }
 .dark .sp-profil-header { background: #1a1714 !important; }
 .dark .sp-profil-header::before { background: var(--rouge) !important; }
-.dark .sp-view-avatar-empty { background: rgba(240,236,227,0.1); border-color: var(--border); }
 .dark .chip { background: #3a352c; }
 .dark .success-msg,
 .dark .profil-success { background: #252019 !important; }
 .dark .btn-primary { background: #3a352c; color: #f0ece3; }
 .dark .btn-primary:hover { background: var(--rouge); }
-.dark .tabs { border-bottom-color: var(--border); }
-.dark .tab-btn.active { background: var(--bg-subtle); color: var(--text); }
 .dark .sp-view,
 .dark .sp-top-name,
 .dark .sp-presentation-text,
@@ -75,7 +67,7 @@ body { background: var(--bg); color: var(--text); font-family: var(--font); min-
 .dark .pwd-toggle { color: rgba(240,236,227,0.35); }
 .dark .pwd-toggle:hover { color: var(--rouge-texte); }
 /* sp-profil-header : band noire avec flèche retour rouge à droite */
-.sp-profil-header { background: linear-gradient(135deg, var(--noir) 0%, #262420 100%); margin: 0 0 2.2rem; padding: 2.2rem 2.2rem 1.9rem; position: relative; overflow: hidden; display: flex; align-items: center; gap: 26px; }
+.sp-profil-header { background: linear-gradient(135deg, var(--noir) 0%, #262420 100%); margin: 0 0 1.6rem; padding: 1.8rem 2.2rem 1.5rem; position: relative; overflow: hidden; display: flex; align-items: center; gap: 26px; }
 .sp-profil-header::before { content: ''; position: absolute; top: 0; right: 0; width: 64px; height: 100%; background: var(--rouge); }
 .sp-profil-header-text { flex: 1; min-width: 0; padding-right: 76px; }
 .sp-profil-header { box-shadow: 0 10px 26px rgba(0,0,0,0.26); }
@@ -87,7 +79,7 @@ body { background: var(--bg); color: var(--text); font-family: var(--font); min-
 .sp-profil-avatar-wrap .sp-avatar-btn:hover { color: #fff; }
 .sp-profil-avatar-wrap .avatar-success { color: rgba(240,236,227,0.7); }
 
-.main { max-width: 640px; margin: 0 auto; padding: 2.5rem 2rem 4rem; }
+.main { max-width: 964px; margin: 0 auto; padding: 2.5rem 2rem 4rem; }
 
 .login-wrap, .setpwd-wrap { max-width: 420px; margin: 6rem auto; text-align: center; }
 .loading-auth { max-width: 420px; margin: 6rem auto; text-align: center; }
@@ -96,29 +88,38 @@ body { background: var(--bg); color: var(--text); font-family: var(--font); min-
 
 /* ── Layout profil ────────────────────────── */
 .sp-header { display: flex; align-items: center; gap: 24px; margin-bottom: 2rem; }
-.sp-avatar { width: 80px; height: 80px; background: var(--rouge); display: flex; align-items: center; justify-content: center; color: #f0ece3; font-size: 26px; font-weight: 700; font-family: system-ui; overflow: hidden; flex-shrink: 0; }
+.sp-avatar { width: 96px; height: 96px; background: var(--rouge); display: flex; align-items: center; justify-content: center; color: #f0ece3; font-size: 26px; font-weight: 700; font-family: system-ui; overflow: hidden; flex-shrink: 0; }
 .sp-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .sp-avatar-wrap { text-align: center; }
 .sp-avatar-btn { font-family: var(--font); font-size: 13px; font-weight: 600; color: var(--text); background: none; border: none; cursor: pointer; margin-top: 8px; text-decoration: underline; display: block; }
-.sp-btn-modifier { font-family: var(--font); font-size: 14px; font-weight: 600; color: var(--text); background: none; border: 1px solid var(--border); border-radius: 4px; padding: 8px 22px; margin-right: 8px; cursor: pointer; letter-spacing: 0.08em; transition: all 0.15s; }
+.sp-btn-modifier { font-family: var(--font); font-size: 14px; font-weight: 600; color: var(--text); background: none; border: 1px solid var(--border); border-radius: 4px; padding: 8px 22px; flex-shrink: 0; cursor: pointer; letter-spacing: 0.08em; transition: all 0.15s; }
 .sp-btn-modifier:hover { color: var(--rouge-texte); border-color: var(--rouge); }
-.sp-view { font-family: var(--font); font-size: 18px; line-height: 1.8; color: var(--noir); }
-.sp-view-list { display: flex; flex-wrap: wrap; gap: 14px; }
-.sp-view-item { display: inline-flex; border-radius: 50%; box-shadow: 0 3px 8px rgba(0,0,0,0.22); transition: transform 0.15s, box-shadow 0.15s; cursor: default; }
-.sp-view-item:hover { transform: translateY(-2px); box-shadow: 0 6px 14px rgba(0,0,0,0.28); }
-.sp-view-avatar { width: 62px; height: 62px; border-radius: 50%; object-fit: cover; flex-shrink: 0; display: block; }
-.sp-view-avatar-empty { background: rgba(26,26,26,0.08); border: 2px solid var(--border,#d0c8b8); }
+.sp-view { font-family: var(--font); font-size: 19px; line-height: 1.5; color: var(--text); }
+/* Les portraits portent leur nom : au doigt, une infobulle ne s'ouvre pas */
+.sp-view-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 22px 16px; }
+.sp-view-item { min-width: 0; text-align: center; }
+.sp-portrait { position: relative; display: block; aspect-ratio: 4 / 5; overflow: hidden; background: var(--bg-subtle); }
+.sp-view-avatar { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; }
 /* Portraits issus de TMDB affichés en noir et blanc sur Mon profil */
 .sp-view-avatar-tmdb { filter: grayscale(1); }
-@media(max-width:600px){ .sp-view-list { gap: 10px; } .sp-view-avatar { width: 50px; height: 50px; } }
+.sp-view-avatar-empty { font-family: var(--font-display); font-size: 34px; color: var(--brun-pale); }
+.sp-view-nom { display: block; margin-top: 7px; font-family: var(--font-names); font-size: 14px; line-height: 1.2; overflow-wrap: anywhere; }
+.sp-view-list-favoris { grid-template-columns: repeat(3, minmax(0, 180px)); gap: 28px; }
+.sp-view-list-favoris .sp-view-nom { font-size: 19px; margin-top: 10px; overflow-wrap: break-word; }
+.sp-view-list-favoris .sp-view-avatar-empty { font-size: 60px; }
+.sp-film { padding: 9px 0; border-bottom: 1px solid var(--border-dim); }
+.sp-film:first-child { padding-top: 0; }
+.sp-film:last-child { border-bottom: none; }
+.sp-film-ref { font-size: 16px; font-style: italic; color: var(--brun-pale); }
+.sp-colonnes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 3rem; }
+/* Réglages : zone cliquable large (44 px de haut), pour le doigt */
+.sp-consentement { display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; font-size: 18px; line-height: 1.3; }
+.sp-consentement input { width: 20px; height: 20px; flex: 0 0 20px; cursor: pointer; accent-color: var(--rouge); }
+.sp-consentement-note { font-size: 16px; color: var(--brun-pale); margin-top: 6px; line-height: 1.5; }
 .sp-empty { font-style: italic; color: var(--text); font-size: 16px; }
 .sp-edit { margin-top: 1rem; }
-.sp-edit-actions { display: flex; gap: 12px; margin-top: 1rem; }
-.sp-top-item { display: flex; align-items: center; justify-content: space-between; padding: 13px 4px; border-bottom: 1px solid var(--border-dim); transition: background 0.15s; }
-.sp-top-item:hover { background: var(--bg-subtle); }
-.sp-top-name { font-family: var(--font); font-size: 18px; font-weight: 500; color: var(--noir); }
-.sp-top-count { font-family: var(--font); font-size: 15px; color: var(--text); font-style: italic; }
-.sp-presentation-text { font-family: var(--font); font-size: 17px; line-height: 1.85; color: var(--noir); font-style: italic; }
+.sp-edit-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 1rem; }
+.sp-presentation-text { font-family: var(--font); font-size: 21px; line-height: 1.7; max-width: 66ch; color: var(--text); font-style: italic; }
 .login-title, .setpwd-title { font-size: 38px; font-weight: 300; margin-bottom: 6px; color: var(--noir); }
 .login-sub, .setpwd-sub { font-size: 18px; font-style: italic; color: var(--brun); margin-bottom: 2.5rem; }
 .login-form, .setpwd-form { display: flex; flex-direction: column; gap: 12px; }
@@ -129,14 +130,6 @@ body { background: var(--bg); color: var(--text); font-family: var(--font); min-
 
 .page-title { font-size: 38px; font-weight: 400; color: var(--noir); margin-bottom: 4px; }
 .page-sub { font-size: 20px; font-weight: 400; font-style: italic; color: var(--noir); margin-bottom: 2rem; }
-
-.tabs { display: flex; flex-wrap: wrap; border-bottom: 4px solid var(--noir); margin-bottom: 2.2rem; }
-.tab-btn { font-family: var(--font); font-size: 16px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; padding: 13px 20px; background: none; border: none; cursor: pointer; color: var(--text); white-space: nowrap; position: relative; transition: color 0.15s, background 0.15s; flex-shrink: 0; border-radius: 4px 4px 0 0; }
-.tab-btn:hover { color: var(--rouge-texte); background: var(--bg-subtle); }
-.tab-btn.active { color: var(--noir); background: var(--bg-subtle); font-weight: 700; }
-.tab-btn.active::after { content: ''; position: absolute; bottom: -4px; left: 0; right: 0; height: 4px; background: var(--rouge); }
-.tab-panel { display: none; }
-.tab-panel.active { display: block; }
 
 .cineaste-select-wrap { margin-bottom: 1.5rem; }
 .textarea-wrap { margin-bottom: 1.5rem; }
@@ -183,30 +176,31 @@ body { background: var(--bg); color: var(--text); font-family: var(--font); min-
 .profil-success h3 { font-size: 20px; font-weight: 600; margin-bottom: 5px; }
 .profil-success p { font-size: 15px; font-style: italic; opacity: 0.7; }
 
-/* Dans submit.html, .main fournit déjà le padding latéral :
-   on garde juste assez d'espace à gauche pour la barre d'accent rouge */
-.sp-section { padding-left: 1rem; padding-right: 1.4rem; }
+@media (max-width: 760px) { .sp-colonnes { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 600px) {
   .main { padding: 1.5rem 1.2rem; }
   /* Les champs touchaient les deux bords de l'écran */
   .login-wrap, .setpwd-wrap { margin: 4rem 1.2rem; }
   .page-title { font-size: 30px; }
-  .tab-btn { font-size: 12px; padding: 8px 10px; }
-  .sp-section { padding-left: 0.8rem; padding-right: 1rem; }
+  .sp-view-list { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 10px; }
+  .sp-view-nom { font-size: 12px; }
+  .sp-view-list-favoris { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .sp-view-list-favoris .sp-view-nom { font-size: 15px; }
+  .sp-section-title { font-size: 15px; letter-spacing: 0.1em; }
+  .sp-section-header .sp-btn-modifier { padding: 8px 14px; }
+  /* « Annuler » sortait de l'écran */
+  .sp-edit-actions .btn-primary, .sp-edit-actions .btn-secondary { flex: 1 1 0; padding: 12px 8px; font-size: 14px; letter-spacing: 0.08em; }
   .sp-profil-header {
-    flex-direction: column;
-    align-items: flex-start;
-    overflow: visible;
-    padding: 1.6rem 1.6rem 1.4rem 1.2rem;
+    gap: 16px;
+    padding: 1.2rem 1.2rem 1rem;
   }
+  .sp-profil-header::before, .sp-profil-back { width: 44px; }
+  .sp-avatar { width: 76px; height: 76px; }
   .sp-profil-header-text {
-    padding-right: 50px;
+    padding-right: 36px;
   }
   .sp-profil-header-title {
     font-size: 22px;
-  }
-  .sp-profil-back {
-    top: 1.2rem;
   }
 }
 </style>
@@ -313,9 +307,16 @@ body { background: var(--bg); color: var(--text); font-family: var(--font); min-
       <a class="sp-profil-back" id="sp-profil-back" href="index.html" data-i18n-title="titre_retour_site" title="Retour au site">&#8592;</a>
     </div>
 
-    <!-- GROUPE : Cinéastes -->
-    <div class="sp-group">
-    <div class="sp-group-label" data-i18n="sp_grp_cineastes">Cinéastes</div>
+    <!-- ONGLETS : le dessin commun a tout le site (.mt-tab-btn dans style.css) -->
+    <div class="mt-tabs" role="tablist" id="sp-onglets">
+      <button type="button" class="mt-tab-btn active" role="tab" id="sp-onglet-cineastes" aria-controls="sp-panneau-cineastes" aria-selected="true" data-sp-onglet="cineastes" data-i18n="sp_grp_cineastes">Cinéastes</button>
+      <button type="button" class="mt-tab-btn" role="tab" id="sp-onglet-films" aria-controls="sp-panneau-films" aria-selected="false" data-sp-onglet="films" data-i18n="sp_grp_films">Films</button>
+      <button type="button" class="mt-tab-btn" role="tab" id="sp-onglet-presentation" aria-controls="sp-panneau-presentation" aria-selected="false" data-sp-onglet="presentation" data-i18n="sp_grp_presentation">Présentation</button>
+      <button type="button" class="mt-tab-btn" role="tab" id="sp-onglet-confidentialite" aria-controls="sp-panneau-confidentialite" aria-selected="false" data-sp-onglet="confidentialite" data-i18n="sp_grp_confidentialite">Confidentialité</button>
+    </div>
+
+    <!-- PANNEAU : Cinéastes -->
+    <div class="sp-panneau active" role="tabpanel" id="sp-panneau-cineastes" aria-labelledby="sp-onglet-cineastes">
 
     <!-- SECTION: Cinéastes favoris -->
     <div class="sp-section">
@@ -363,9 +364,9 @@ body { background: var(--bg); color: var(--text); font-family: var(--font); min-
     </div>
     </div>
 
-    <!-- GROUPE : Films -->
-    <div class="sp-group">
-    <div class="sp-group-label" data-i18n="sp_grp_films">Films</div>
+    <!-- PANNEAU : Films -->
+    <div class="sp-panneau" role="tabpanel" id="sp-panneau-films" aria-labelledby="sp-onglet-films">
+    <div class="sp-colonnes">
 
     <!-- SECTION: Films favoris -->
     <div class="sp-section">
@@ -407,10 +408,10 @@ body { background: var(--bg); color: var(--text); font-family: var(--font); min-
       </div>
     </div>
     </div>
+    </div>
 
-    <!-- GROUPE : Présentation -->
-    <div class="sp-group">
-    <div class="sp-group-label" data-i18n="sp_grp_presentation">Présentation</div>
+    <!-- PANNEAU : Présentation -->
+    <div class="sp-panneau" role="tabpanel" id="sp-panneau-presentation" aria-labelledby="sp-onglet-presentation">
 
     <!-- SECTION: Présentation -->
     <div class="sp-section">
@@ -439,15 +440,15 @@ body { background: var(--bg); color: var(--text); font-family: var(--font); min-
     </div>
     </div>
 
-    <!-- GROUPE : Confidentialite (action A-127) -->
-    <div class="sp-group">
-    <div class="sp-group-label" data-i18n="sp_grp_confidentialite">Confidentialité</div>
+    <!-- PANNEAU : Confidentialite (action A-127) -->
+    <div class="sp-panneau" role="tabpanel" id="sp-panneau-confidentialite" aria-labelledby="sp-onglet-confidentialite">
+    <div class="sp-colonnes">
 
     <div class="sp-section">
       <div class="sp-section-header">
         <div class="sp-section-title" data-i18n="sp_presence_titre">Présence en ligne</div>
       </div>
-      <div class="sp-view sp-consentement-bloc">
+      <div class="sp-view">
         <label class="sp-consentement" for="presence-publique">
           <input type="checkbox" id="presence-publique" checked>
           <span data-i18n="sp_presence_label">Afficher ma présence sur la page d'accueil</span>
@@ -467,7 +468,7 @@ body { background: var(--bg); color: var(--text); font-family: var(--font); min-
       <div class="sp-section-header">
         <div class="sp-section-title" data-i18n="sp_sensible_titre">Contenus sensibles</div>
       </div>
-      <div class="sp-view sp-consentement-bloc">
+      <div class="sp-view">
         <label class="sp-consentement" for="contenus-sensibles">
           <input type="checkbox" id="contenus-sensibles">
           <span data-i18n="sp_sensible_label">Afficher les contenus sensibles</span>
@@ -487,7 +488,7 @@ body { background: var(--bg); color: var(--text); font-family: var(--font); min-
       <div class="sp-section-header">
         <div class="sp-section-title" data-i18n="sp_export_titre">Téléchargement de mes tops</div>
       </div>
-      <div class="sp-view sp-consentement-bloc">
+      <div class="sp-view">
         <label class="sp-consentement" for="export-autorise">
           <input type="checkbox" id="export-autorise">
           <span data-i18n="sp_export_label">Autoriser les autres cinéphiles à télécharger mes tops</span>
@@ -506,7 +507,7 @@ body { background: var(--bg); color: var(--text); font-family: var(--font); min-
       <div class="sp-section-header">
         <div class="sp-section-title" data-i18n="sp_gras_titre">Lignes ajoutées</div>
       </div>
-      <div class="sp-view sp-consentement-bloc">
+      <div class="sp-view">
         <label class="sp-consentement" for="nouveautes-gras">
           <input type="checkbox" id="nouveautes-gras" checked>
           <span data-i18n="sp_gras_label">Montrer en gras les lignes que j'ajoute à mes tops</span>
@@ -515,6 +516,7 @@ body { background: var(--bg); color: var(--text); font-family: var(--font); min-
         <div class="avatar-success" id="gras-saved" style="display:none" data-i18n="sp_presence_ok">✓ Choix enregistré</div>
         <div class="sp-consentement-note" id="gras-indispo" style="display:none" data-i18n="sp_presence_indispo">Réglage indisponible pour le moment.</div>
       </div>
+    </div>
     </div>
     </div>
 

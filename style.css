@@ -1249,6 +1249,7 @@ header.header { view-transition-name: entete; }
 @keyframes contenu-in { from { opacity: 0; } to { opacity: 1; } }
 .ranking-panel.active,
 .mt-tab-panel.active,
+.sp-panneau.active,
 #actu-feed,
 #hommages-diapo,
 #cineaste-list.liste-entre { animation: contenu-in var(--t-etat) var(--e-sortie); }
@@ -3455,11 +3456,6 @@ li.tc-nc-sep:not(:first-child) { border-top: 0.5px solid var(--border-dark,#d0c8
 .dark .mt-prev-status.rejected { background: #3a1a1a; color: #d0a0a0; }
 .mt-prev-films { color: var(--text,#111008); font-size: 15px; }
 .mt-prev-films li { opacity: 0.85; }
-.sp-section { border-top: none; border-radius: 0 10px 10px 0; padding: 1.7rem 1.9rem 1.9rem; margin-bottom: 1.2rem; position: relative; background: var(--bg-card,#faf8f4); border: 1px solid var(--border,#d0c8b8); box-shadow: 0 4px 18px rgba(0,0,0,0.08); transition: box-shadow 0.2s, transform 0.2s; }
-.sp-section:hover { box-shadow: 0 8px 26px rgba(0,0,0,0.12); }
-.sp-section::before { content: ''; position: absolute; top: 0; left: 0; width: 6px; height: 100%; background: var(--rouge,#A33025); border-radius: 4px 0 0 4px; }
-.sp-section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.1rem; padding-bottom: 0.8rem; border-bottom: 1px solid var(--border-dim,#ddd6c8); }
-.sp-section-title { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 15px; font-weight: 700; letter-spacing: 0.22em; text-transform: uppercase; color: var(--rouge-texte,#A33025); }
 /* Dark mode overrides for shared components */
 .dark .autocomplete-input,
 .dark .tops-textarea { background: var(--bg-card); color: var(--text); border-color: var(--border); }
@@ -3670,54 +3666,29 @@ li.tc-nc-sep:not(:first-child) { border-top: 0.5px solid var(--border-dark,#d0c8
 }
 
 /* ════════════════════════════════════════════════════════════════
-   MON PROFIL (submit.html) — Séparateurs de groupes & cartes
+   MON PROFIL (submit.html) — quatre onglets, un écran chacun
    ════════════════════════════════════════════════════════════════ */
-
-/* Libellé de groupe de sections */
-.sp-group {
-  background: var(--bg-card, #faf8f4);
-  border: 1px solid var(--border, #d0c8b8);
-  border-radius: 4px;
-  padding: 0 1.8rem 1.8rem;
-  margin-bottom: 2.4rem;
-  box-shadow: 0 4px 14px rgba(0,0,0,0.05);
-}
-.sp-group-label {
-  font-family: 'Cormorant Garamond', Georgia, serif;
-  font-size: 14px;
-  font-weight: 700;
-  letter-spacing: 0.3em;
-  text-transform: uppercase;
-  color: #f0ece3;
-  background: var(--noir, #1a1a1a);
-  padding: 0.9rem 1.4rem;
-  margin: 0 -1.8rem 1.6rem;
+.sp-panneau { display: none; }
+.sp-panneau.active { display: block; }
+.sp-section { margin-bottom: 2.6rem; }
+.sp-section-header {
   display: flex;
   align-items: center;
-  gap: 12px;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 48px;
+  margin-bottom: 1.3rem;
+  padding-bottom: 0.7rem;
+  border-bottom: 1px solid var(--border);
 }
-.sp-group-label::before {
-  content: '/';
-  display: inline-block;
-  background: var(--rouge, #A33025);
-  color: var(--bg, #f7f3ec);
-  font-size: 14px;
+.sp-section-title {
+  font-family: var(--font);
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
   line-height: 1.3;
-  padding: 1px 4px;
-  flex-shrink: 0;
-}
-
-/* Dark mode — sp-section cartes & group labels */
-.dark .sp-section { background: var(--bg-card); border-color: var(--border); }
-.dark .sp-section::before { background: var(--rouge); }
-.dark .sp-group { background: var(--bg-card); border-color: var(--border); }
-.dark .sp-group-label { background: var(--noir-doux, #2c2c2c); color: var(--bg); }
-
-/* Responsive sp-section */
-@media (max-width: 600px) {
-  .sp-section { padding: 1.1rem 1.2rem 1.3rem; }
-  .sp-group { padding: 0 1.1rem 1.1rem; }
-  .sp-group-label { margin: 0 -1.1rem 1.2rem; padding: 0.75rem 1.1rem; font-size: 12px; letter-spacing: 0.2em; }
+  text-transform: uppercase;
+  color: var(--rouge-texte);
 }
 
 /* ── Page Actualités ─────────────────────────────────────────── */
@@ -3907,117 +3878,118 @@ li.tc-nc-sep:not(:first-child) { border-top: 0.5px solid var(--border-dark,#d0c8
 }
 .actu-voir-tout:hover { opacity: 0.7; }
 
-/* Hommages — diaporama des cinéastes décédés dans l'année en cours */
-.hommages-slide {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+/* ── HOMMAGES ────────────────────────────────────────────────────────────
+   Une salle obscure : les disparus de l'année, tous ensemble, en noir et
+   blanc comme le mur de l'accueil. Le rouge du site n'y entre pas, et rien
+   n'y bouge que la lumière qui vient lentement sur les visages.
+   Couleurs écrites en dur : la salle reste noire en mode clair comme en
+   mode sombre. */
+.hommages-salle { background: #12100e; color: #f0ece3; padding: 3.6rem 3rem 2.6rem; }
+.hommages-titre {
+  font-family: var(--font-display);
+  font-size: 60px;
+  line-height: 1;
+  letter-spacing: 0.08em;
   text-align: center;
-  padding: 1rem 0 0.5rem;
+  color: #f0ece3;
+  margin-bottom: 3.4rem;
+}
+.hommages-mur {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 3.2rem 2.2rem;
+  align-items: start;
+}
+.hommage {
+  display: block;
+  width: 100%;
+  background: none;
+  border: none;
+  padding: 0;
+  color: inherit;
+  text-align: center;
   cursor: pointer;
+  transition: opacity 1.6s var(--e-doux);
 }
-.hommages-photo-wrap { display: flex; gap: 10px; justify-content: center; }
-.hommages-slide img.hommage-photo,
-.hommages-slide .hommage-photo-empty {
-  width: 260px;
-  height: auto;
-  aspect-ratio: 185 / 278;
+.hommage.hommage-attente { opacity: 0; }
+.hommage:focus-visible { outline: 1px solid #cfc6b6; outline-offset: 10px; }
+.hommage-cadre {
+  position: relative;
+  display: block;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  background: #1d1a17;
+}
+.hommage-cadre::before {
+  content: attr(data-initiale);
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-size: 64px;
+  color: #4a433b;
+}
+.hommage-cadre .hommage-photo {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
   object-fit: cover;
-  border-radius: 10px;
-  box-shadow: 0 6px 22px rgba(0,0,0,0.25);
-  background: var(--bg-subtle, #f0ece3);
+  object-position: 50% 25%;
+  filter: grayscale(1) brightness(0.86);
+  transition: filter 0.9s var(--e-doux);
 }
-.hommage-photo-duo { display: flex; gap: 10px; }
-.hommage-photo-duo .hommage-photo,
-.hommage-photo-duo .hommage-photo-empty { width: 160px; }
-@media (max-width: 600px) {
-  .hommage-photo-duo .hommage-photo,
-  .hommage-photo-duo .hommage-photo-empty { width: 120px; }
-}
-.hommages-name {
+.hommage:hover .hommage-photo, .hommage:focus-visible .hommage-photo { filter: grayscale(1) brightness(1.06); }
+.hommage-cadre .hommage-photo-empty { background: transparent; }
+.hommage-nom {
+  display: block;
   font-family: var(--font-names);
-  font-size: 30px;
-  color: var(--text);
-  margin-top: 1.1rem;
+  font-size: 19px;
+  line-height: 1.25;
+  margin-top: 1rem;
+  overflow-wrap: break-word;
 }
-.hommages-dates {
+.hommage-dates {
+  display: block;
   font-family: var(--font-names);
-  font-size: 18px;
+  font-size: 15px;
   font-style: italic;
-  color: var(--brun-pale, #8a7c68);
+  color: #a79c8c;
   margin-top: 4px;
 }
-.hommages-nav {
+.hommages-vide { text-align: center; font-family: var(--font); font-size: 19px; font-style: italic; color: #a79c8c; padding: 1rem 0 2rem; }
+.hommages-annees {
   display: flex;
-  align-items: center;
+  flex-wrap: wrap;
   justify-content: center;
-  gap: 1.5rem;
-  margin-top: 1.4rem;
+  gap: 0 0.6rem;
+  margin-top: 3.8rem;
+  padding-top: 1.4rem;
+  border-top: 1px solid #332d28;
 }
-.hommages-arrow {
+.hommages-annee {
+  font-family: var(--font-names);
+  font-size: 17px;
+  min-width: 56px;
+  min-height: 44px;
   background: none;
-  border: 2px solid var(--noir);
-  color: var(--noir);
-  border-radius: 50%;
-  width: 40px;
-  height: 40px;
-  font-size: 18px;
-  line-height: 1;
-  cursor: pointer;
-}
-.hommages-arrow:hover { background: var(--rouge); border-color: var(--rouge); color: #fff; }
-.hommages-dots { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; max-width: 320px; }
-.hommages-dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--border-dark);
   border: none;
+  color: #a79c8c;
   cursor: pointer;
-  padding: 0;
+  transition: color 0.4s var(--e-doux);
 }
-.hommages-dot.active { background: var(--rouge); }
-.dark .hommages-dot { background: var(--border); }
-.hommages-meta {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  margin-top: 0.8rem;
-}
-.hommages-counter {
-  font-family: system-ui, Arial, sans-serif;
-  font-size: 13px;
-  color: var(--brun-pale, #8a7c68);
-}
-.hommages-year-bar {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  margin-bottom: 0.6rem;
-}
-.hommages-year-label {
-  font-family: system-ui, Arial, sans-serif;
-  font-size: 13px;
-  color: var(--brun-pale, #8a7c68);
-}
-.hommages-year-select {
-  font-family: system-ui, Arial, sans-serif;
-  font-size: 14px;
-  color: var(--text);
-  background: var(--bg-subtle, #f0ece3);
-  border: 1px solid var(--border-dark);
-  border-radius: 4px;
-  padding: 4px 8px;
-  cursor: pointer;
-}
+.hommages-annee:hover { color: #f0ece3; }
+.hommages-annee:focus-visible { outline: 1px solid #cfc6b6; }
+.hommages-annee[aria-pressed="true"] { color: #f0ece3; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 7px; }
+@media (max-width: 820px) { .hommages-mur { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 600px) {
-  .hommages-slide img.hommage-photo,
-  .hommages-slide .hommage-photo-empty { width: 180px; }
-  .hommages-name { font-size: 24px; }
-  .hommages-dates { font-size: 15px; }
+  .hommages-salle { padding: 2.6rem 1.2rem 1.6rem; }
+  .hommages-titre { font-size: 46px; margin-bottom: 2.4rem; }
+  .hommages-mur { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2.4rem 1.2rem; }
+  .hommage-nom { font-size: 17px; }
+  .hommages-annees { margin-top: 2.6rem; }
 }
 
 
