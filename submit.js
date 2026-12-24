@@ -471,31 +471,33 @@ function closeEdit(section){
 }
 
 // ── PROFIL : RENDU VUE LECTURE ─────────────────────────────────
+// Un portrait et son nom : la même vignette en lecture et en modification.
+function creerVignette(n, favoris){
+  var clean=n.replace(/,.*$/,'');
+  var parts=clean.split(' ').filter(function(w){return w.length>=2&&w===w.toUpperCase();});
+  var nom=parts.length?parts.join(' '):clean.trim();
+  if(nom.indexOf('STRAUB')!==-1&&nom.indexOf('HUILLET')!==-1) nom='STRAUB/HUILLET';
+  if(nom.indexOf('REIS')!==-1&&nom.indexOf('CORDEIRO')!==-1) nom='REIS/CORDEIRO';
+  var item = document.createElement('div');
+  item.className = 'sp-view-item';
+  item.title = formatChipCineaste(n);
+  var cadre = document.createElement('span');
+  cadre.className = 'sp-portrait';
+  cadre.appendChild(makeLocalAvatar(n, nom.charAt(0).toUpperCase(), favoris ? 'w300' : 'w185'));
+  item.appendChild(cadre);
+  var legende = document.createElement('span');
+  legende.className = 'sp-view-nom';
+  legende.textContent = favoris ? formatChipCineaste(n) : nom;
+  item.appendChild(legende);
+  return item;
+}
 function renderViewList(containerId, items, favoris){
   var el = document.getElementById(containerId);
   el.innerHTML = '';
   if(!items || !items.length){ el.innerHTML = '<span class="sp-empty">'+t('sp_empty_item')+'</span>'; return; }
   var wrap = document.createElement('div');
   wrap.className = 'sp-view-list' + (favoris ? ' sp-view-list-favoris' : '');
-  items.forEach(function(n){
-    var clean=n.replace(/,.*$/,'');
-    var parts=clean.split(' ').filter(function(w){return w.length>=2&&w===w.toUpperCase();});
-    var nom=parts.length?parts.join(' '):clean.trim();
-    if(nom.indexOf('STRAUB')!==-1&&nom.indexOf('HUILLET')!==-1) nom='STRAUB/HUILLET';
-    if(nom.indexOf('REIS')!==-1&&nom.indexOf('CORDEIRO')!==-1) nom='REIS/CORDEIRO';
-    var item = document.createElement('span');
-    item.className = 'sp-view-item';
-    item.title = formatChipCineaste(n);
-    var cadre = document.createElement('span');
-    cadre.className = 'sp-portrait';
-    cadre.appendChild(makeLocalAvatar(n, nom.charAt(0).toUpperCase(), favoris ? 'w300' : 'w185'));
-    item.appendChild(cadre);
-    var legende = document.createElement('span');
-    legende.className = 'sp-view-nom';
-    legende.textContent = favoris ? formatChipCineaste(n) : nom;
-    item.appendChild(legende);
-    wrap.appendChild(item);
-  });
+  items.forEach(function(n){ wrap.appendChild(creerVignette(n, favoris)); });
   el.appendChild(wrap);
 }
 function renderViewFilms(containerId, films, vide){
@@ -516,6 +518,10 @@ function renderViewPresentation(text){
 }
 function refreshProfilViews(){
   if(!currentContributor) return;
+  // Les photos TMDB arrivent avec l'index : les vignettes en cours de
+  // modification sont refaites, dans leur ordre du moment.
+  if(favorisSelect) favorisSelect.rafraichir();
+  if(autresSelect) autresSelect.rafraichir();
   renderViewList('sp-favoris-view', currentContributor.cineaste_coeur, true);
   renderViewList('sp-autres-view', currentContributor.cineaste_autres, false);
   renderViewFilms('sp-films-view', currentContributor.film_coeur, 'sub_films_empty');
@@ -569,7 +575,7 @@ function formatChipCineaste(n){
 }
 
 function createMultiSelect(opts){
-  // opts: { inputId, dropdownId, chipsId, maxId, max, showRank }
+  // opts: { inputId, dropdownId, chipsId, maxId, max, favoris }
   var selected = [];
   var acIdx = -1;
 
@@ -585,106 +591,128 @@ function createMultiSelect(opts){
   input.setAttribute('aria-controls',opts.dropdownId);
   dropdown.setAttribute('role','listbox');
 
+  // Une vignette par nom, gardée d'un rendu à l'autre : les photos ne
+  // clignotent pas quand on en déplace ou qu'on en retire une.
+  var vignettes = {};
+
+  function creerChip(nom){
+    var chip = creerVignette(nom, opts.favoris);
+    chip.classList.add('chip');
+    chip.setAttribute('data-nom', nom);
+    chip.tabIndex = 0;
+    var croix = document.createElement('button');
+    croix.type = 'button';
+    croix.className = 'chip-remove';
+    croix.innerHTML = '&times;';
+    croix.setAttribute('aria-label', t('sp_retirer') + ' ' + formatChipCineaste(nom));
+    croix.addEventListener('click', function(e){ e.stopPropagation(); remove(nom); });
+    chip.appendChild(croix);
+    chip.addEventListener('pointerdown', function(e){ preparerGlisser(chip, e); });
+    chip.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+    chip.addEventListener('dragstart', function(e){ e.preventDefault(); });
+    // Au clavier : les flèches déplacent la photo choisie.
+    chip.addEventListener('keydown', function(e){
+      if(e.target !== chip) return;
+      var pas = (e.key === 'ArrowLeft' || e.key === 'ArrowUp') ? -1
+        : (e.key === 'ArrowRight' || e.key === 'ArrowDown') ? 1 : 0;
+      if(!pas) return;
+      e.preventDefault();
+      var i = selected.indexOf(nom), j = i + pas;
+      if(j < 0 || j >= selected.length) return;
+      selected.splice(i, 1);
+      selected.splice(j, 0, nom);
+      render();
+      chip.focus();
+    });
+    return chip;
+  }
+
+  // La photo suit le curseur, les autres s'écartent en douceur.
+  //
+  // À la souris, on la prend dès qu'on la tire. AU DOIGT, IL FAUT APPUYER UN
+  // INSTANT : les photos remplissent l'écran d'un téléphone, et sans ce délai
+  // on ne pourrait plus faire défiler la page sans en déplacer une.
+  function preparerGlisser(chipEl, e){
+    if(e.button || e.target.closest('.chip-remove')) return;
+    var tactile = e.pointerType !== 'mouse', id = e.pointerId;
+    var x0 = e.clientX, y0 = e.clientY, x = x0, y = y0;
+    var clone = null, decalX = 0, decalY = 0, attente = null, image = null;
+    if(tactile) attente = setTimeout(prendre, 260);
+
+    function prendre(){
+      var rect = chipEl.getBoundingClientRect();
+      decalX = x0 - rect.left;
+      decalY = y0 - rect.top;
+      clone = chipEl.cloneNode(true);
+      clone.classList.add('chip-clone');
+      clone.style.width = rect.width + 'px';
+      // Le clone vit à côté des autres pour garder leur dessin.
+      document.body.appendChild(clone);
+      chipEl.classList.add('chip-prise');
+      placer();
+      image = requestAnimationFrame(defiler);
+    }
+    function placer(){
+      clone.style.left = (x - decalX) + 'px';
+      clone.style.top = (y - decalY) + 'px';
+      var dessous = document.elementFromPoint(x, y);
+      var cible = dessous && dessous.closest ? dessous.closest('#'+opts.chipsId+' .chip') : null;
+      if(!cible || cible === chipEl) return;
+      var chips = Array.from(chipsEl.querySelectorAll('.chip'));
+      // Une photo encore en mouvement n'est pas une cible : elle ferait
+      // osciller les deux places.
+      if(cible.getAnimations && cible.getAnimations().length) return;
+      var avant = chips.map(function(c){ return c.getBoundingClientRect(); });
+      var versLaFin = chips.indexOf(cible) > chips.indexOf(chipEl);
+      chipsEl.insertBefore(chipEl, versLaFin ? cible.nextSibling : cible);
+      chips.forEach(function(c, i){
+        if(c === chipEl) return;
+        var r = c.getBoundingClientRect();
+        var dx = avant[i].left - r.left, dy = avant[i].top - r.top;
+        if((dx || dy) && c.animate)
+          c.animate([{ transform: 'translate('+dx+'px,'+dy+'px)' }, { transform: 'none' }], { duration: 180, easing: 'ease' });
+      });
+    }
+    // Près du haut ou du bas de l'écran, la page suit.
+    function defiler(){
+      if(!clone) return;
+      var pas = y > window.innerHeight - 70 ? 9 : (y < 150 ? -9 : 0);
+      if(pas){ window.scrollBy(0, pas); placer(); }
+      image = requestAnimationFrame(defiler);
+    }
+    function bouger(ev){
+      if(ev.pointerId !== id) return;
+      x = ev.clientX; y = ev.clientY;
+      if(clone){ placer(); return; }
+      if(Math.hypot(x - x0, y - y0) <= 6) return;
+      if(tactile) finir(); else prendre();     // au doigt : c'est un défilement
+    }
+    function retenir(ev){ if(clone && ev.cancelable) ev.preventDefault(); }
+    function finir(ev){
+      if(ev && ev.pointerId !== undefined && ev.pointerId !== id) return;
+      clearTimeout(attente);
+      window.cancelAnimationFrame(image);
+      document.removeEventListener('pointermove', bouger);
+      document.removeEventListener('pointerup', finir);
+      document.removeEventListener('pointercancel', finir);
+      document.removeEventListener('touchmove', retenir);
+      if(!clone) return;
+      clone.remove();
+      clone = null;
+      chipEl.classList.remove('chip-prise');
+      selected = Array.from(chipsEl.querySelectorAll('.chip')).map(function(c){ return c.getAttribute('data-nom'); });
+    }
+    document.addEventListener('pointermove', bouger);
+    document.addEventListener('pointerup', finir);
+    document.addEventListener('pointercancel', finir);
+    document.addEventListener('touchmove', retenir, { passive: false });
+  }
+
   function render(){
     chipsEl.innerHTML = '';
-    selected.forEach(function(nom, i){
-      var chip = document.createElement('div');
-      chip.className = 'chip';
-      chip.setAttribute('data-idx', i);
-      chip.innerHTML = (opts.showRank ? '<span class="chip-rank" style="pointer-events:none">'+(i+1)+'.&nbsp;</span>' : '')
-        + '<span class="chip-label">'+formatChipCineaste(nom)+'</span>'
-        + '<button class="chip-remove" data-nom="'+nom.replace(/"/g,'&quot;')+'">&times;</button>';
-      chip.querySelector('.chip-remove').addEventListener('click', function(e){
-        e.stopPropagation();
-        remove(this.getAttribute('data-nom'));
-      });
-      // Drag FLIP — clone suit le curseur, les autres chips se décalent en douceur
-      (function(chipEl){
-        var THRESHOLD = 6;
-        chipEl.addEventListener('pointerdown', function(e){
-          if(e.target.classList.contains('chip-remove')) return;
-          e.preventDefault();
-          var startX = e.clientX, startY = e.clientY;
-          var dragging = false;
-          var clone = null, offsetX, offsetY;
-
-          function onMove(ev){
-            var dx = ev.clientX - startX, dy = ev.clientY - startY;
-            if(!dragging && Math.sqrt(dx*dx+dy*dy) > THRESHOLD){
-              dragging = true;
-              var rect = chipEl.getBoundingClientRect();
-              offsetX = startX - rect.left;
-              offsetY = startY - rect.top;
-              // Clone flottant
-              clone = chipEl.cloneNode(true);
-              clone.style.cssText = 'position:fixed;top:'+rect.top+'px;left:'+rect.left+'px;width:'+rect.width+'px;pointer-events:none;z-index:9999;margin:0;opacity:0.92;box-shadow:0 4px 16px rgba(0,0,0,0.28);transition:none;';
-              document.body.appendChild(clone);
-              // Rendre l'original invisible (placeholder)
-              chipEl.style.opacity = '0';
-              chipEl.style.pointerEvents = 'none';
-            }
-            if(!dragging) return;
-            clone.style.left = (ev.clientX - offsetX) + 'px';
-            clone.style.top  = (ev.clientY - offsetY) + 'px';
-            // Trouver le chip cible (masquer clone pour elementFromPoint)
-            clone.style.visibility = 'hidden';
-            var over = document.elementFromPoint(ev.clientX, ev.clientY);
-            clone.style.visibility = '';
-            var target = over && over.closest ? over.closest('#'+opts.chipsId+' .chip') : null;
-            if(target && target !== chipEl){
-              var chips = Array.from(chipsEl.querySelectorAll('.chip'));
-              // FLIP : First
-              var before = chips.map(function(c){ return c.getBoundingClientRect(); });
-              // Déplacer placeholder dans le DOM
-              var targetRect = target.getBoundingClientRect();
-              if(ev.clientX < targetRect.left + targetRect.width / 2){
-                chipsEl.insertBefore(chipEl, target);
-              } else {
-                chipsEl.insertBefore(chipEl, target.nextSibling);
-              }
-              // FLIP : Last → Invert → Play
-              var after = chips.map(function(c){ return c.getBoundingClientRect(); });
-              chips.forEach(function(c, idx){
-                if(c === chipEl) return;
-                var ddx = before[idx].left - after[idx].left;
-                var ddy = before[idx].top  - after[idx].top;
-                if(ddx === 0 && ddy === 0) return;
-                c.style.transition = 'none';
-                c.style.transform = 'translate('+ddx+'px,'+ddy+'px)';
-              });
-              void chipsEl.offsetHeight;
-              chips.forEach(function(c){
-                if(c === chipEl) return;
-                c.style.transition = 'transform 0.18s ease';
-                c.style.transform = '';
-              });
-            }
-          }
-
-          function onUp(){
-            document.removeEventListener('pointermove', onMove);
-            document.removeEventListener('pointerup', onUp);
-            if(!dragging) return;
-            if(clone){ clone.remove(); clone = null; }
-            // Réinitialiser styles chip
-            chipEl.style.opacity = '';
-            chipEl.style.pointerEvents = '';
-            chipEl.style.transition = 'none';
-            chipEl.style.transform = '';
-            // Reconstruire selected depuis l'ordre DOM
-            var newOrder = Array.from(chipsEl.querySelectorAll('.chip-remove')).map(function(btn){
-              return btn.getAttribute('data-nom');
-            });
-            selected.length = 0;
-            newOrder.forEach(function(n){ selected.push(n); });
-            render();
-          }
-
-          document.addEventListener('pointermove', onMove);
-          document.addEventListener('pointerup', onUp);
-        });
-      })(chip);
-      chipsEl.appendChild(chip);
+    selected.forEach(function(nom){
+      if(!vignettes[nom]) vignettes[nom] = creerChip(nom);
+      chipsEl.appendChild(vignettes[nom]);
     });
     if(maxEl){
       maxEl.style.display = (opts.max && selected.length >= opts.max) ? 'block' : 'none';
@@ -761,6 +789,7 @@ function createMultiSelect(opts){
   return {
     getSelected: function(){ return selected.slice(); },
     setSelected: function(arr){ selected = arr.slice(); render(); },
+    rafraichir: function(){ vignettes = {}; render(); },
     destroy: function(){ document.removeEventListener('click', outsideClickHandler); }
   };
 }
@@ -776,7 +805,7 @@ function initMultiSelects(){
     chipsId: 'favoris-chips',
     maxId: 'favoris-max',
     max: 3,
-    showRank: false
+    favoris: true
   });
   autresSelect = createMultiSelect({
     inputId: 'autres-input',
@@ -784,7 +813,7 @@ function initMultiSelects(){
     chipsId: 'autres-chips',
     maxId: null,
     max: null,
-    showRank: false
+    favoris: false
   });
 }
 

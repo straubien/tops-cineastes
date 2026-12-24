@@ -5163,9 +5163,9 @@ function renderHommages(){
   }).join('');
   container.innerHTML='<div class="hommages-salle">'
     +'<div class="hommages-titre">'+annee+'</div>'
+    +'<div class="hommages-annees" role="group" aria-label="'+escapeHtml(t('hommages_year_label'))+'">'+annees+'</div>'
     +(portraits?'<div class="hommages-mur">'+portraits+'</div>'
                :'<div class="hommages-vide">'+t('hommages_vide')+'</div>')
-    +'<div class="hommages-annees" role="group" aria-label="'+escapeHtml(t('hommages_year_label'))+'">'+annees+'</div>'
     +'</div>';
   wirePortraitFallbacks(container);
   // Une photo TMDB qui ne répond pas laisse voir l'initiale, pas une icône cassée.

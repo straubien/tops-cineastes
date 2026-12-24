@@ -480,6 +480,7 @@ var TC_TRANSLATIONS = {
     // Submit.html JS dynamique
     sp_min_cin: "Sélectionnez au moins un cinéaste.",
     sp_empty_item: "Aucun élément ajouté.",
+    sp_retirer: "Retirer",
     sp_err_save: "Erreur : ",
     sp_err_rights: "Erreur : la sauvegarde n'a pas abouti. Vérifiez vos droits.",
     sp_err_upload_fmt: "Format non supporté. Utilisez JPEG, PNG ou WebP.",
@@ -1306,6 +1307,7 @@ var TC_TRANSLATIONS = {
     // Submit.html JS dynamique
     sp_min_cin: "Please select at least one filmmaker.",
     sp_empty_item: "No item added.",
+    sp_retirer: "Remove",
     sp_err_save: "Error: ",
     sp_err_rights: "Error: save failed. Check your permissions.",
     sp_err_upload_fmt: "Unsupported format. Use JPEG, PNG or WebP.",

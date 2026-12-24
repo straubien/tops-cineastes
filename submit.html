@@ -22,7 +22,6 @@
 .dark .autocomplete-input, .dark .tops-textarea, .dark .login-form input, .dark .setpwd-form input { background: var(--bg-card); color: var(--text); border-color: var(--border); }
 .dark .sp-profil-header { background: #1a1714 !important; }
 .dark .sp-profil-header::before { background: var(--rouge) !important; }
-.dark .chip { background: #3a352c; }
 .dark .success-msg,
 .dark .profil-success { background: #252019 !important; }
 .dark .btn-primary { background: #3a352c; color: #f0ece3; }
@@ -142,13 +141,18 @@ body { background: var(--bg); color: var(--text); font-family: var(--font); min-
 .actions { display: flex; gap: 12px; align-items: center; margin-bottom: 2rem; }
 .prev-section { margin-top: 3rem; }
 
-.chips-list { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; min-height: 36px; }
-.chip { display: flex; align-items: center; background: var(--noir); color: #f0ece3; font-family: var(--font); font-size: 17px; font-weight: 500; border-radius: 0 4px 4px 0; padding: 10px 0 10px 17px; cursor: grab; user-select: none; touch-action: none; position: relative; box-shadow: 0 3px 9px rgba(0,0,0,0.22); transition: box-shadow 0.15s, transform 0.15s; }
-.chip:hover { box-shadow: 0 5px 14px rgba(0,0,0,0.28); }
-.chip::before { content: ''; position: absolute; top: 0; left: 0; width: 4px; height: 100%; background: var(--rouge); }
-.chip-label { pointer-events: none; padding-right: 6px; }
-.chip-remove { background: none; border: none; border-left: 1px solid rgba(240,236,227,0.15); color: rgba(240,236,227,0.5); cursor: pointer; font-size: 17px; line-height: 1; padding: 0 11px; margin: 0; height: 100%; display: flex; align-items: center; transition: color 0.12s, background 0.12s; }
-.chip-remove:hover { color: var(--rouge-texte); background: rgba(255,255,255,0.07); border-left-color: rgba(240,236,227,0.25); }
+/* En modification, ce sont les memes photos qu'en lecture : on les fait
+   glisser pour les ranger, et une croix les retire. */
+.chips-list { margin-bottom: 18px; }
+.chip { position: relative; cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.chip:focus-visible { outline: 2px solid var(--rouge); outline-offset: 4px; }
+.chip img { pointer-events: none; }
+.chip.chip-prise { opacity: 0.25; }
+.chip-clone { position: fixed; z-index: 9999; margin: 0; pointer-events: none; cursor: grabbing; }
+.chip-clone .sp-portrait { box-shadow: 0 12px 30px rgba(0,0,0,0.4); }
+.chip-clone .chip-remove, .chip-clone .sp-view-nom { visibility: hidden; }
+.chip-remove { position: absolute; top: 0; right: 0; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; background: #1a1a1a; color: #f0ece3; border: none; font-size: 20px; line-height: 1; padding: 0; cursor: pointer; transition: background 0.15s; }
+.chip-remove:hover, .chip-remove:focus-visible { background: #A33025; }
 .chips-hint { font-size: 16px; font-style: italic; color: var(--noir); margin-bottom: 12px; }
 .chips-max-msg { font-size: 14px; font-style: italic; color: var(--rouge-texte); margin-bottom: 8px; display: none; }
 
@@ -184,6 +188,7 @@ body { background: var(--bg); color: var(--text); font-family: var(--font); min-
   .page-title { font-size: 30px; }
   .sp-view-list { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 10px; }
   .sp-view-nom { font-size: 12px; }
+  .chip-remove { width: 28px; height: 28px; font-size: 18px; }
   .sp-view-list-favoris { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
   .sp-view-list-favoris .sp-view-nom { font-size: 15px; }
   .sp-section-title { font-size: 15px; letter-spacing: 0.1em; }
@@ -327,7 +332,7 @@ body { background: var(--bg); color: var(--text); font-family: var(--font); min-
       <div class="sp-view" id="sp-favoris-view"><span class="sp-empty" data-i18n="sub_favoris_empty">Aucun cinéaste favori ajouté.</span></div>
       <div class="sp-edit" id="sp-favoris-edit" style="display:none">
         <div class="field-label" data-i18n="sub_favoris_field">Cinéastes favoris (max 3) — glissez pour réordonner</div>
-        <div class="chips-list" id="favoris-chips"></div>
+        <div class="chips-list sp-view-list sp-view-list-favoris" id="favoris-chips"></div>
         <div class="chips-max-msg" id="favoris-max" data-i18n="sub_favoris_max">Maximum 3 cinéastes favoris atteint.</div>
         <div class="autocomplete-wrap" id="favoris-ac-wrap">
           <input type="text" class="autocomplete-input" id="favoris-input" aria-label="Ajouter un cinéaste favori" data-i18n-aria="aria_fav_ajouter" placeholder="Ajouter un cinéaste…" autocomplete="off" data-i18n-ph="sub_add_cin_ph">
@@ -350,7 +355,7 @@ body { background: var(--bg); color: var(--text); font-family: var(--font); min-
       <div class="sp-view" id="sp-autres-view"><span class="sp-empty" data-i18n="sub_autres_cin_empty">Aucun cinéaste ajouté.</span></div>
       <div class="sp-edit" id="sp-autres-edit" style="display:none">
         <div class="field-label" data-i18n="sub_autres_cin_field">Autres cinéastes — glissez pour réordonner</div>
-        <div class="chips-list" id="autres-chips"></div>
+        <div class="chips-list sp-view-list" id="autres-chips"></div>
         <div class="autocomplete-wrap">
           <input type="text" class="autocomplete-input" id="autres-input" aria-label="Ajouter un autre cinéaste" data-i18n-aria="aria_autres_ajouter" placeholder="Ajouter un cinéaste…" autocomplete="off" data-i18n-ph="sub_add_cin_ph">
           <div class="autocomplete-dropdown" id="autres-dropdown"></div>
