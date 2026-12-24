@@ -7504,6 +7504,7 @@ function openFicheThematique(themeNom){
       if(n < step) el.classList.add('done');
       else if(n === step) el.classList.add('active');
     });
+    mtMajPortraitChoisi('mt-cineaste-input', 'mt-cineaste-portrait');
   }
 
   // ── AUTOCOMPLETE ─────────────────────────────────────────────
@@ -7847,6 +7848,40 @@ function openFicheThematique(themeNom){
     mtUpdateStepper(1);
   }
 
+  // ── PORTRAITS DE « MES TOPS » ─────────────────────────────────
+  // L'initiale est gravée sous la photo : elle ne se voit que s'il n'y en a pas.
+  function mtPhotoHtml(nom){
+    var c = DATA && DATA.cineastes ? DATA.cineastes.find(function(x){ return x.nom === nom; }) : null;
+    return buildPhotoHtml(c && c.photo_tmdb, 'mt-photo', 185, nom);
+  }
+  function mtPortraitHtml(nom){
+    return '<span class="mt-portrait" data-initiale="' + escapeHtml(nom.charAt(0).toUpperCase()) + '">' + mtPhotoHtml(nom) + '</span>';
+  }
+  // Le portrait posé sous le champ « Cinéaste », dès que le nom saisi est
+  // celui d'une fiche de l'index.
+  function mtMajPortraitChoisi(idChamp, idPortrait){
+    var cadre = document.getElementById(idPortrait), champ = document.getElementById(idChamp);
+    if(!cadre || !champ) return;
+    var nom = mtNomCineasteExact(champ.value.trim());
+    cadre.hidden = !nom;
+    if(!nom){ cadre.innerHTML = ''; cadre.removeAttribute('data-nom'); return; }
+    if(cadre.getAttribute('data-nom') === nom) return;
+    cadre.setAttribute('data-nom', nom);
+    cadre.setAttribute('data-initiale', nom.charAt(0).toUpperCase());
+    cadre.innerHTML = mtPhotoHtml(nom);
+    wirePortraitFallbacks(cadre);
+  }
+
+  // Ouvre ou ferme la zone de modification d'un top. Une seule à la fois ; ce
+  // qui a été tapé dans celle qui se ferme y reste.
+  function mtOuvrirEdition(item, ouvrir){
+    document.querySelectorAll('#mt-prev-list .prev-item').forEach(function(el){
+      var ouvert = ouvrir && el === item;
+      el.querySelector('.prev-edit-zone').classList.toggle('visible', ouvert);
+      el.querySelector('.mt-vignette').setAttribute('aria-expanded', String(ouvert));
+    });
+  }
+
   // ── SOUMISSIONS PRÉCÉDENTES ───────────────────────────────────
   async function mtLoadPrevSubmissions(){
     if(!mtCurrentContributor) return;
@@ -7876,34 +7911,36 @@ function openFicheThematique(themeNom){
       var statusLabel = {pending: t('mt_status_pending'), approved: t('mt_status_approved'), rejected: t('mt_status_rejected')}[s.status] || s.status;
 
       var item = document.createElement('div'); item.className = 'prev-item'; item.setAttribute('data-sub-id', s.id);
-      var row = document.createElement('div'); row.className = 'prev-item-row';
 
-      var nameSpan = document.createElement('span'); nameSpan.className = 'prev-name'; nameSpan.textContent = cineaste + ' ';
-      var metaSpan = document.createElement('span'); metaSpan.style.cssText = 'opacity:0.45;font-size:14px'; metaSpan.textContent = '(' + nbFilms + ' film' + (nbFilms > 1 ? 's' : '') + ' · ' + date + ')'; nameSpan.appendChild(metaSpan);
-
-      var actionsDiv = document.createElement('div'); actionsDiv.className = 'prev-item-actions';
-      var statusSpan = document.createElement('span'); statusSpan.className = 'prev-status ' + s.status; statusSpan.textContent = statusLabel;
-      var editBtn = document.createElement('button'); editBtn.className = 'prev-btn'; editBtn.textContent = t('mt_modifier');
-      var delBtn = document.createElement('button'); delBtn.className = 'prev-btn delete'; delBtn.textContent = 'Supprimer';
-      actionsDiv.appendChild(statusSpan); actionsDiv.appendChild(editBtn); actionsDiv.appendChild(delBtn);
-      row.appendChild(nameSpan); row.appendChild(actionsDiv);
+      // Le portrait EST le bouton : il ouvre la zone de modification du top.
+      var vignette = document.createElement('button'); vignette.type = 'button'; vignette.className = 'mt-vignette';
+      vignette.title = t('mt_modifier');
+      vignette.setAttribute('aria-expanded', 'false');
+      vignette.innerHTML = mtPortraitHtml(cineaste)
+        + '<span class="mt-vignette-nom">' + formatNom(cineaste) + '</span>'
+        + '<span class="mt-vignette-meta"><span>' + nbFilms + ' film' + (nbFilms > 1 ? 's' : '') + '</span><span>' + escapeHtml(date) + '</span></span>'
+        + '<span class="prev-status ' + escapeHtml(s.status) + '">' + escapeHtml(statusLabel) + '</span>';
+      wirePortraitFallbacks(vignette);
 
       var editZone = document.createElement('div'); editZone.className = 'prev-edit-zone';
+      editZone.id = 'mt-edit-' + s.id; vignette.setAttribute('aria-controls', editZone.id);
+      var titre = document.createElement('div'); titre.className = 'prev-edit-titre'; titre.innerHTML = formatNom(cineaste);
       // Le texte comporte la ligne-repère « vus mais non classés » quand le top a
       // une partie non classée : la relecture la reconnaît, rien n'est perdu.
       var filmsText = tcFilmsVersTexte(films);
-      var ta = document.createElement('textarea'); ta.value = filmsText;
+      var ta = document.createElement('textarea'); ta.value = filmsText; ta.setAttribute('aria-label', t('mt_top_label'));
       var editActions = document.createElement('div'); editActions.className = 'prev-edit-actions';
-      var saveBtn = document.createElement('button'); saveBtn.className = 'btn-primary'; saveBtn.style.cssText = 'font-size:13px;padding:7px 18px'; saveBtn.textContent = t('mt_sauvegarder');
-      var cancelBtn = document.createElement('button'); cancelBtn.className = 'btn-secondary'; cancelBtn.style.cssText = 'font-size:13px;padding:7px 18px'; cancelBtn.textContent = t('mt_annuler');
+      var saveBtn = document.createElement('button'); saveBtn.className = 'btn-primary'; saveBtn.textContent = t('mt_sauvegarder');
+      var cancelBtn = document.createElement('button'); cancelBtn.className = 'btn-secondary'; cancelBtn.textContent = t('mt_annuler');
+      var delBtn = document.createElement('button'); delBtn.className = 'prev-btn delete'; delBtn.textContent = t('mt_supprimer');
       var note = document.createElement('div'); note.className = 'prev-edit-note'; note.textContent = t('mt_edit_note');
-      editActions.appendChild(saveBtn); editActions.appendChild(cancelBtn);
-      editZone.appendChild(ta); editZone.appendChild(editActions); editZone.appendChild(note);
-      item.appendChild(row); item.appendChild(editZone);
+      editActions.appendChild(saveBtn); editActions.appendChild(cancelBtn); editActions.appendChild(delBtn);
+      editZone.appendChild(titre); editZone.appendChild(ta); editZone.appendChild(note); editZone.appendChild(editActions);
+      item.appendChild(vignette); item.appendChild(editZone);
       list.appendChild(item);
 
-      editBtn.addEventListener('click', function(){ var open = editZone.classList.toggle('visible'); editBtn.textContent = open ? t('mt_fermer') : t('mt_modifier'); });
-      cancelBtn.addEventListener('click', function(){ editZone.classList.remove('visible'); editBtn.textContent = t('mt_modifier'); ta.value = filmsText; });
+      vignette.addEventListener('click', function(){ mtOuvrirEdition(item, vignette.getAttribute('aria-expanded') !== 'true'); });
+      cancelBtn.addEventListener('click', function(){ ta.value = filmsText; mtOuvrirEdition(item, false); vignette.focus({ preventScroll: true }); });
       saveBtn.addEventListener('click', async function(){
         saveBtn.disabled = true; saveBtn.textContent = t('mt_enregistrement');
         var newFilms = await mtMarquerLignesAjoutees(cineaste, tcRelireTexteEdite(ta.value));
@@ -7969,9 +8006,8 @@ function openFicheThematique(themeNom){
     if(existing){
       var item = document.querySelector('.prev-item[data-sub-id="' + existing.id + '"]');
       if(item){
-        var editBtn = item.querySelector('.prev-btn:not(.delete)');
-        if(editBtn) editBtn.click();
-        item.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        mtOuvrirEdition(item, true);
+        item.querySelector('.prev-edit-zone').scrollIntoView({ behavior: 'smooth', block: 'center' });
       }
       return;
     }
@@ -8109,15 +8145,13 @@ function openFicheThematique(themeNom){
       var metaEl = document.createElement('div'); metaEl.className = 'prop-card-meta'; metaEl.textContent = annees.length ? annees.join(', ') : t('prop_annees_non_renseignees');
       infoEl.appendChild(metaEl);
 
-      headerEl.appendChild(infoEl);
-
-      var footer = document.createElement('div'); footer.className = 'prop-card-footer';
 
       var byEl = document.createElement('span'); byEl.className = 'prop-by';
       byEl.textContent = t('prop_by', p.contributor_name || '?');
 
-      footer.appendChild(byEl);
-      card.appendChild(headerEl); card.appendChild(footer);
+      infoEl.appendChild(byEl);
+      headerEl.appendChild(infoEl);
+      card.appendChild(headerEl);
       listEl.appendChild(card);
     });
   }
@@ -8644,7 +8678,7 @@ function openFicheThematique(themeNom){
             return tcIntertitreNCHtml(films, iF)
               + '<li' + (f && f.nc ? ' class="tc-nc"' : '') + '>' + escapeHtml(titre) + '</li>';
           }).join('')
-        + (films.length > 5 ? '<li style="color:var(--brun-pale);font-style:italic">+ ' + (films.length - 5) + '</li>' : '')
+        + (films.length > 5 ? '<li style="list-style:none;color:var(--brun-pale);font-style:italic">+ ' + (films.length - 5) + '</li>' : '')
         + '</ol>';
       listEl.appendChild(card);
     });
@@ -8776,6 +8810,7 @@ function openFicheThematique(themeNom){
   function mtCourantMajDeja(){
     var input = document.getElementById('mt-courant-cineaste-input');
     if(!input) return;
+    mtMajPortraitChoisi('mt-courant-cineaste-input', 'mt-courant-portrait');
     var fiche = mtCourantFiche(mtCourantSelectedCineaste || input.value.trim());
     if(!fiche){
       if(!mtCourantDeja.nom) return;

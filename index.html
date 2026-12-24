@@ -96,7 +96,7 @@
 .dark .profil-header { background: #1a1714; }
 .dark .profil-header::before { background: #B4523F; }
 /* ── Page Mes tops ───────────────────────────────────────────── */
-.mt-wrap { max-width: 680px; margin: 0 auto; padding: 0 0 4rem; }
+.mt-wrap { max-width: 900px; margin: 0 auto; padding: 0 0 4rem; }
 .cineaste-select-wrap { margin-bottom: 0; }
 .textarea-wrap { margin-bottom: 1.2rem; }
 .tops-textarea { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 19px; line-height: 1.7; padding: 12px 16px; border: 1px solid var(--border,#d0c8b8); border-radius: 4px; background: var(--bg-card,#faf8f4); color: var(--text,#111008); outline: none; width: 100%; min-height: 110px; resize: vertical; transition: border-color 0.2s, box-shadow 0.2s; }
@@ -199,7 +199,8 @@
 /* Les quatre emplacements de « Proposer un courant » forment un seul groupe :
    marge basse resserrée entre eux, celle du formulaire conservée sous le
    conseil qui ferme le groupe. */
-#mt-panel-courant .mt-courant-ligne { margin-bottom: 0.55rem; }
+#mt-panel-courant .mt-courant-slot { margin: 0; }
+#mt-panel-courant .mt-courant-ligne { margin-bottom: 0.9rem; }
 #mt-panel-courant .mt-courant-ligne:last-of-type { margin-bottom: 0; }
 #mt-panel-courant .mt-courant-multi-hint { margin-bottom: 1.6rem; }
 /* LA PLACE DEMANDÉE, en retrait sous son courant : elle ne paraît qu'une fois
@@ -227,23 +228,20 @@
 .prop-duo-bloc { border-left: 3px solid var(--border,#d0c8b8); padding-left: 1.1rem; margin: 0 0 1rem; }
 .prop-duo-note { font-size: 14px; font-style: italic; color: var(--text,#111008); opacity: 0.7; margin-bottom: 1rem; }
 .prop-duo-badge { display: inline-block; vertical-align: middle; font-family: system-ui, sans-serif; font-size: 10px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; padding: 2px 7px; border: 1px solid var(--rouge,#A33025); color: var(--rouge-texte,#A33025); border-radius: 3px; }
-.prop-section-title { font-size: 14px; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: var(--text,#111008); margin: 2rem 0 1.1rem; }
-.prop-card { border: 1px solid var(--border,#d0c8b8); border-left: 4px solid var(--rouge,#A33025); border-radius: 0 8px 8px 0; padding: 1.3rem 1.5rem; margin-bottom: 1.2rem; background: var(--bg-card,#faf8f4); box-shadow: 0 4px 16px rgba(0,0,0,0.07); transition: box-shadow 0.2s, transform 0.2s; }
-.prop-card:hover { box-shadow: 0 8px 24px rgba(0,0,0,0.11); border-left-color: var(--rouge,#A33025); }
-.prop-card-header { display: flex; align-items: flex-start; gap: 14px; }
-.prop-photo { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; flex-shrink: 0; box-shadow: 0 2px 8px rgba(0,0,0,0.2); }
+#prop-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 2rem 2.6rem; }
+.prop-card { display: flex; flex-direction: column; min-width: 0; }
+.prop-card-header { display: flex; align-items: flex-start; gap: 18px; }
+.prop-photo { width: 96px; aspect-ratio: 4 / 5; object-fit: cover; object-position: 50% 25%; flex-shrink: 0; filter: grayscale(1); }
 .prop-card-info { flex: 1; min-width: 0; }
 .prop-flag-wrap { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
 .prop-flag { width: 22px; height: 22px; object-fit: cover; border-radius: 2px; box-shadow: 0 0 0 1px rgba(0,0,0,0.15); vertical-align: middle; }
 .prop-flag-historic { width: auto; height: 22px; }
-.prop-card-name { font-size: 23px; font-weight: 700; color: var(--text,#111008); margin-bottom: 4px; }
-.prop-card-meta { font-size: 15px; color: var(--text,#111008); margin-bottom: 10px; }
-.prop-card-footer { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 10px; }
-.prop-by { font-size: 14px; color: var(--text,#111008); opacity: 0.8; margin-left: auto; }
+.prop-card-name { font-family: var(--font-names); font-size: 20px; line-height: 1.25; color: var(--text,#111008); margin-bottom: 4px; overflow-wrap: break-word; }
+.prop-card-meta { font-size: 16px; line-height: 1.35; color: var(--text,#111008); }
+.prop-by { display: block; margin-top: 6px; font-size: 15px; font-style: italic; color: var(--text,#111008); opacity: 0.7; }
 .prop-submit-success { color: var(--vert,#1a6b3a); font-size: 15px; font-style: italic; margin-bottom: 1.2rem; display: none; }
-.prop-empty { font-size: 17px; font-style: italic; color: var(--text,#111008); margin-top: 1rem; }
+.prop-empty { grid-column: 1 / -1; font-size: 17px; font-style: italic; color: var(--text,#111008); }
 .dark .prop-form-field input { background: var(--bg-card); color: var(--text); border-color: var(--border); }
-.dark .prop-card { background: var(--bg-card); border-color: var(--border); }
 .dark .prop-card-name { color: var(--text); }
 /* ── Panel tops importés ─────────────────────────────────────── */
 .profil-liste-tops-wrap { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px; }
@@ -511,6 +509,7 @@
 
           <!-- Bloc formulaire -->
           <div class="mt-block">
+            <div class="mt-block-col">
             <div class="mt-block-header">
               <div class="mt-block-step">1</div>
               <div class="mt-block-title" data-i18n="mt_cin_label">Cinéaste</div>
@@ -522,7 +521,11 @@
               </div>
             </div>
 
-            <div class="mt-block-header" style="margin-top:1.2rem">
+            <div class="mt-portrait mt-portrait-choisi" id="mt-cineaste-portrait" hidden></div>
+            </div>
+
+            <div class="mt-block-col">
+            <div class="mt-block-header">
               <div class="mt-block-step">2</div>
               <div class="mt-block-title" data-i18n="mt_top_label">Votre top</div>
             </div>
@@ -545,6 +548,7 @@
             <div class="actions">
               <button class="btn-primary" id="mt-btn-parse" data-i18n="mt_analyser">Analyser ma liste</button>
               <button class="btn-secondary" id="mt-btn-reset" data-i18n="mt_recommencer">Recommencer</button>
+            </div>
             </div>
           </div>
 
@@ -586,6 +590,7 @@
           <div class="mt-page-sub" data-i18n="mt_thematique_hint">Postez un top sur un genre, une franchise, un studio, une décennie… Exemples : Giallo, Hammer Films, Marvel, Années 80.</div>
 
           <div class="mt-block">
+            <div class="mt-block-col">
             <div class="mt-block-header">
               <div class="mt-block-step">1</div>
               <div class="mt-block-title" data-i18n="thematique_theme_label">Thème</div>
@@ -595,7 +600,10 @@
               <div class="autocomplete-dropdown" id="mt-theme-dropdown"></div>
             </div>
 
-            <div class="mt-block-header" style="margin-top:1.2rem">
+            </div>
+
+            <div class="mt-block-col">
+            <div class="mt-block-header">
               <div class="mt-block-step">2</div>
               <div class="mt-block-title" data-i18n="mt_top_label">Votre top</div>
             </div>
@@ -617,6 +625,7 @@
             <div class="actions">
               <button class="btn-primary" id="mt-theme-btn-parse" data-i18n="mt_analyser">Analyser ma liste</button>
               <button class="btn-secondary" id="mt-theme-btn-reset" data-i18n="mt_recommencer">Recommencer</button>
+            </div>
             </div>
           </div>
 
@@ -770,8 +779,12 @@
           </div>
           <div class="prop-submit-success" id="prop-success" data-i18n="prop_success">Proposition soumise — merci !</div>
 
-          <div class="prop-section-title" data-i18n="prop_section_title">Propositions en attente</div>
-          <div id="prop-list"></div>
+          <div class="mt-prev-block">
+            <div class="mt-prev-block-header">
+              <div class="mt-prev-block-title" data-i18n="prop_section_title">Propositions en attente</div>
+            </div>
+            <div id="prop-list"></div>
+          </div>
 
         </div><!-- end mt-panel-propositions -->
 
@@ -781,6 +794,7 @@
           <div class="mt-page-sub" data-i18n="mt_courant_hint">Proposez un courant cinématographique déjà répertorié pour un cinéaste. La proposition sera vérifiée par Mathieu avant publication.</div>
 
           <div class="mt-block">
+            <div class="mt-block-col">
             <div class="mt-block-header">
               <div class="mt-block-step">1</div>
               <div class="mt-block-title" data-i18n="mt_cin_label">Cinéaste</div>
@@ -799,7 +813,11 @@
                  lecteurs d'écran, puisqu'il apparaît sans action de leur part. -->
             <div class="mt-courant-deja" id="mt-courant-deja" aria-live="polite" style="display:none"></div>
 
-            <div class="mt-block-header" style="margin-top:1.2rem">
+            <div class="mt-portrait mt-portrait-choisi" id="mt-courant-portrait" hidden></div>
+            </div>
+
+            <div class="mt-block-col">
+            <div class="mt-block-header">
               <div class="mt-block-step">2</div>
               <div class="mt-block-title" data-i18n="mt_courant_label">Courant</div>
             </div>
@@ -860,6 +878,7 @@
 
             <div class="actions">
               <button class="btn-primary" id="mt-courant-btn-submit" data-i18n="mt_courant_btn_submit">Soumettre pour validation</button>
+            </div>
             </div>
           </div>
 
