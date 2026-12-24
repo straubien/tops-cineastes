@@ -478,7 +478,6 @@ var TC_TRANSLATIONS = {
     login_pwd_ph: "Mot de passe",
     login_btn: "Se connecter",
     forgot_btn: "Mot de passe oublié ?",
-    btn_logout: "Déconnexion",
     header_connected: "Connecté en tant que",
     // Submit.html JS dynamique
     sp_min_cin: "Sélectionnez au moins un cinéaste.",
@@ -1307,7 +1306,6 @@ var TC_TRANSLATIONS = {
     login_pwd_ph: "Password",
     login_btn: "Log in",
     forgot_btn: "Forgot your password?",
-    btn_logout: "Log out",
     header_connected: "Logged in as",
     // Submit.html JS dynamique
     sp_min_cin: "Please select at least one filmmaker.",

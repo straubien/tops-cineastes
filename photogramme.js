@@ -360,6 +360,14 @@ function jpMajEntete(){
     hu.style.display = 'none';
     bl.style.display = 'none';
   }
+  // Les entrees du site suivent le COMPTE, pas la partie : un invite joue sous
+  // un pseudo, mais n'a ni tops ni profil. Pour un inscrit, le nom suffit ;
+  // « Vous jouez en tant que » ne s'ecrit en toutes lettres que pour l'invite.
+  jpEl('nav-mes-tops').hidden = !jpInscrit();
+  jpEl('nav-soumettre').hidden = !jpInscrit();
+  jpEl('nav-submit').hidden = jpInscrit();
+  hu.classList.toggle('connected', !!jpConnecte());
+  jpEl('jp-entete-libelle').classList.toggle('sr-only', !jpInvite());
   // L'entete ne dit pas la meme chose a un invite qu'a un cinephile inscrit :
   // « Connecte en tant que » serait un contresens pour quelqu'un qui n'a pas
   // de compte, et « Se deconnecter » n'aurait rien a deconnecter.

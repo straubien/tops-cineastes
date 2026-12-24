@@ -1306,8 +1306,8 @@ html.tc-mur-perso .splash-mur > i { --a: none; --b: none; }
    la barre passe entière sous le logo. Aucune largeur n'est à deviner : c'est
    la place réelle qui décide, en français comme en anglais.
 
-   « header.header » et non « .header » : l'espace contributeur et le
-   back-office ont leur propre en-tête, dans un <div>, et ne sont pas visés. */
+   « header.header » et non « .header » : le back-office a son propre en-tête,
+   dans un <div>, et n'est pas visé. */
 header.header .header-inner { flex-wrap: wrap; row-gap: 0.4rem; }
 header.header .logo { flex-shrink: 0; white-space: nowrap; }
 header.header .nav {
@@ -1317,14 +1317,52 @@ header.header .nav {
 }
 header.header .nav a { white-space: nowrap; }
 @media (min-width: 761px) and (max-width: 1240px) {
-  header.header .nav a { font-size: 16px; letter-spacing: 0.05em; padding-left: 11px; padding-right: 11px; }
+  header.header .nav a, .nav-btn, .nav-user { font-size: 16px; letter-spacing: 0.05em; padding-left: 11px; padding-right: 11px; }
 }
 @media (min-width: 761px) and (max-width: 1560px) {
-  header.header .nav:has(#nav-user-wrap.connected) a { font-size: 16px; letter-spacing: 0.05em; padding-left: 11px; padding-right: 11px; }
+  header.header .nav:has(.connected) :is(a, .nav-btn, .nav-user) { font-size: 16px; letter-spacing: 0.05em; padding-left: 11px; padding-right: 11px; }
 }
 
 @media (min-width: 761px) and (max-width: 1000px) {
-  header.header .nav:has(#nav-user-wrap.connected) a { font-size: 15px; letter-spacing: 0.02em; padding-left: 7px; padding-right: 7px; }
+  header.header .nav:has(.connected) :is(a, .nav-btn, .nav-user) { font-size: 15px; letter-spacing: 0.02em; padding-left: 7px; padding-right: 7px; }
+}
+
+/* ── LES ENTRÉES QUI NE SONT PAS DES LIENS ───────────────────────────────
+   Sur les pages autres que l'index, la déconnexion, le mode sombre et la
+   langue sont de vrais boutons : ils tombent dans le même moule que « .nav a ». */
+.nav-btn, .nav-user {
+  font-family: var(--font);
+  font-size: 17px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  line-height: inherit;
+  color: var(--brun);
+  padding: 7px 16px;
+  border: 0;
+  border-left: 1px solid var(--border);
+  background: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
+.nav-user { font-style: italic; gap: 0.33em; }
+.nav-user strong { font-style: normal; font-weight: 600; color: var(--text); }
+.nav-btn { cursor: pointer; transition: background 0.2s, color 0.2s; }
+.nav-btn:hover { background: var(--rouge); color: var(--bg); }
+.nav [hidden] { display: none !important; }
+.nav svg { display: block; }
+.nav a.nav-jeu { display: inline-flex; align-items: center; justify-content: center; padding-left: 14px; padding-right: 14px; }
+header.header .nav .nav-btn.nav-outil { padding-left: 12px; padding-right: 12px; }
+header.header .nav .btn-lang.nav-outil { border-left: 0; padding: 0 2px; }
+.nav .btn-lang.nav-outil:hover { background: none; }
+.nav-btn .btn-lang-img { display: block; opacity: 0.7; transition: opacity 0.15s; }
+.nav-btn:hover .btn-lang-img { opacity: 1 !important; }
+
+/* Le nom d'un cinéphile connecté cède la place le premier : « Mon profil » et
+   « Se déconnecter » disent déjà qu'il l'est. Un invité du jeu garde le sien. */
+@media (max-width: 1100px) {
+  .nav-user:has(.sr-only) { display: none !important; }
 }
 
 /* ── LA PAGE NE SE DÉCALE PLUS ───────────────────────────────────────────
@@ -3023,7 +3061,6 @@ html.tc-entre.tc-fiche-ouverte { scrollbar-gutter: auto; }
   .stats-hero { grid-template-columns: 1fr; gap: 2px; }
   .stat-hero-value { font-size: 44px; }
   .stats-secondary { flex-direction: column; gap: 2px; }
-  .ranking-tab-btn { padding: 0.7rem 1rem; font-size: 14px; }
   .ranking-rank { width: 28px; height: 28px; font-size: 13px; }
   .ranking-name { font-size: 18px; }
 
@@ -3692,40 +3729,63 @@ li.tc-nc-sep:not(:first-child) { border-top: 0.5px solid var(--border-dark,#d0c8
   white-space: nowrap;
 }
 
-/* Onglets Fil / Hommages */
-.actu-tabs { display: flex; border-bottom: 2px solid var(--border-dark); margin-bottom: 1.2rem; }
-.actu-tab-btn {
+/* ── LES ONGLETS ─────────────────────────────────────────────────────────
+   UN SEUL DESSIN pour tout le site : Actualités, Statistiques, Mes tops et
+   Jeu du photogramme. Il y en avait quatre. Celui-ci est celui de « Mes
+   tops » : un trait noir dont un segment passe au rouge, c'est-à-dire la
+   barre de l'en-tête, reprise à l'échelle d'une section. */
+.actu-tabs, .ranking-tabs, .mt-tabs, .jp-onglets {
+  display: flex;
+  flex-wrap: wrap;
+  border-bottom: 4px solid var(--noir);
+  margin-bottom: 1.8rem;
+}
+.actu-tab-btn, .ranking-tab-btn, .mt-tab-btn, .jp-onglet {
   flex: 1 1 0;
-  font-family: 'TWCenCondEB', 'Arial Narrow', sans-serif;
-  font-size: 16px;
-  letter-spacing: 0.04em;
+  min-width: 0;
+  min-height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-family: var(--font);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1.2;
   text-transform: uppercase;
-  padding: 12px 10px;
+  padding: 14px 10px;
   background: none;
   border: none;
-  cursor: pointer;
+  border-radius: 4px 4px 0 0;
   color: var(--text);
+  cursor: pointer;
   position: relative;
-  transition: color var(--t-micro) var(--e-doux);
+  transition: color var(--t-micro) var(--e-doux), background-color var(--t-micro) var(--e-doux);
 }
-.actu-tab-btn:hover { color: var(--rouge-texte); }
-.actu-tab-btn.active { color: var(--rouge-texte); }
-/* LE SOULIGNEMENT EST TOUJOURS LÀ, et il s'ÉTIRE. Il n'apparaissait que sur
-   l'onglet actif, donc il surgissait d'un bloc à chaque changement. Posé sur
-   tous les onglets à l'échelle zéro, il croît depuis le centre vers ses deux
-   bords : le trait se déplace d'un onglet à l'autre au lieu de sauter, ce qui
-   dit lequel vient d'être quitté. */
-.actu-tab-btn::after {
+.actu-tab-btn:hover, .ranking-tab-btn:hover, .mt-tab-btn:hover, .jp-onglet:hover { color: var(--rouge-texte); background-color: var(--bg-subtle); }
+.actu-tab-btn.active, .ranking-tab-btn.active, .mt-tab-btn.active, .jp-onglet[aria-selected="true"] { color: var(--text); background-color: var(--bg-subtle); }
+/* LE SOULIGNEMENT EST TOUJOURS LÀ, et il s'ÉTIRE : posé sur tous les onglets à
+   l'échelle zéro, il croît depuis le centre vers ses deux bords au lieu de
+   surgir d'un bloc. */
+.actu-tab-btn::after, .ranking-tab-btn::after, .mt-tab-btn::after, .jp-onglet::after {
   content: '';
   position: absolute;
-  bottom: -2px; left: 0; right: 0;
-  height: 2px;
+  bottom: -4px; left: 0; right: 0;
+  height: 4px;
   background: var(--rouge);
   transform: scaleX(0);
   transition: transform var(--t-etat) var(--e-sortie);
 }
-.actu-tab-btn.active::after {
-  transform: scaleX(1);
+.actu-tab-btn.active::after, .ranking-tab-btn.active::after, .mt-tab-btn.active::after, .jp-onglet[aria-selected="true"]::after { transform: scaleX(1); }
+/* « Soumettre/Modifier » remplissait son onglet bord à bord */
+.mt-tab-btn { letter-spacing: 0.03em; padding-left: 6px; padding-right: 6px; }
+@media (max-width: 700px) {
+  .actu-tab-btn, .ranking-tab-btn, .mt-tab-btn, .jp-onglet { font-size: 13px; letter-spacing: 0.04em; padding: 12px 6px; }
+  /* Quatre intitulés longs : deux par ligne */
+  .mt-tab-btn { flex: 1 1 50%; }
+  /* Le trait de la rangée du haut reste dans son onglet */
+  .mt-tab-btn:nth-child(-n+2)::after { bottom: 0; }
 }
 
 /* Filtres du fil Actualités (Tout / Tops / Courants / Cinéastes) */
@@ -4734,4 +4794,33 @@ li.tc-nc-sep:not(:first-child) { border-top: 0.5px solid var(--border-dark,#d0c8
     min-width: 44px;
     min-height: 44px;
   }
+}
+
+/* ── L'EN-TÊTE SUR TÉLÉPHONE ──────────────────────────────────────────────
+   Il est collé en haut de l'écran pendant toute la lecture : chaque rangée
+   compte. Les outils (cloche, mode sombre, langue) montent à côté du logo,
+   où la place était perdue, et les entrées s'alignent dessous. Une rangée de
+   gagnée, sans rien cacher. « display: contents » laisse le menu en place
+   pour les lecteurs d'écran, et n'efface que sa boîte. */
+@media (max-width: 760px) {
+  header.header .header-inner { justify-content: flex-start; gap: 0; padding: 0.35rem 1rem; }
+  header.header .logo { margin-right: auto; }
+  header.header .nav { display: contents; }
+  header.header .header-inner::after { content: ''; order: 1; flex-basis: 100%; }
+  header.header .nav > * { order: 2; }
+  header.header .nav > .nav-outil { order: 0; }
+  header.header .nav :is(a, .nav-btn, .nav-user):not(.nav-outil) { font-size: 12px; letter-spacing: 0.04em; padding: 0 7px; min-height: 40px; border-left: 0; display: inline-flex; align-items: center; }
+  header.header .nav > .nav-outil { margin: 0; min-width: 40px; min-height: 44px; border-left: 0; display: inline-flex; align-items: center; justify-content: center; }
+}
+@media (max-width: 480px) {
+  header.header .logo { font-size: 18px; letter-spacing: 0.08em; }
+  header.header .logo .slash-sq { font-size: 15px; }
+  header.header .nav :is(a, .nav-btn, .nav-user):not(.nav-outil) { font-size: 11px; padding: 0 4px; letter-spacing: 0.01em; }
+  /* « !important » : dans index.html, cette marge est écrite dans la balise */
+  header.header .nav :is(#nav-photogramme, .nav-jeu) { padding: 0 7px !important; }
+}
+@media (max-width: 380px) {
+  header.header .logo { font-size: 16px; letter-spacing: 0.06em; }
+  header.header .nav > .nav-outil { min-width: 36px; }
+  header.header .nav :is(a, .nav-btn, .nav-user):not(.nav-outil) { padding: 0 3px; letter-spacing: 0; }
 }

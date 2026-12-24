@@ -2824,9 +2824,11 @@ function navigate(page,skipHash){
   el.classList.add('page-active');
   void el.offsetWidth;
   el.classList.add('visible');
-  document.querySelectorAll('.nav a').forEach(function(a){a.classList.remove('active')});
-  var navEl=document.getElementById('nav-'+page);
-  if(navEl)navEl.classList.add('active');
+  document.querySelectorAll('.nav a').forEach(function(a){a.classList.remove('active');a.removeAttribute('aria-current');});
+  // Un profil et le comparateur s'ouvrent depuis « Cinephiles » : c'est cette
+  // entree qui reste allumee. Aucune ne l'etait, on ne savait plus ou l'on etait.
+  var navEl=document.getElementById('nav-'+(page==='profil'||page==='comparaison'?'contributeurs':page));
+  if(navEl){navEl.classList.add('active');navEl.setAttribute('aria-current','page');}
   // Si les tops sont arrives pendant l'ecran d'accueil, c'est ici qu'on
   // redessine la liste avec les bons comptes.
   if(page==='index'){ tcRafraichirIndexSiBesoin(); tcRestaurerFicheDepuisAdresse(); }

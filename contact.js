@@ -32,3 +32,19 @@
     cibles[i].parentNode.replaceChild(a, cibles[i]);
   }
 })();
+
+// ---------------------------------------------------------------------------
+//  L'en-tete des pages legales
+//
+//  Ces pages ne parlent a aucun serveur : elles ne savent pas si vous etes
+//  connecte. Le nom retenu par ce navigateur suffit a ecrire « Mon profil »
+//  plutot que « Se connecter » — les deux menent a la meme page.
+// ---------------------------------------------------------------------------
+(function(){
+  var sombre = document.getElementById('btn-dark');
+  if(sombre) sombre.addEventListener('click', toggleDark);
+  var nom = null;
+  try { nom = localStorage.getItem('tc-display-name'); } catch(e){}
+  var lien = document.getElementById('nav-submit');
+  if(nom && lien) lien.textContent = 'Mon profil';
+})();

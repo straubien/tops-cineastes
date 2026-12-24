@@ -121,34 +121,9 @@
 .dark .profil-admin-badge { background: #C49A2E; color: #1a1310; }
 .contrib-admin-badge { display: inline-block; font-family: system-ui, Arial, sans-serif; font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; padding: 2px 8px; border-radius: 3px; background: #A8841E; color: #faf4e6; margin-top: 6px; }
 .dark .contrib-admin-badge { background: #C49A2E; color: #1a1310; }
-/* Sélecteur de classement (onglets) statistiques */
-.ranking-tabs { display: flex; margin-bottom: 1.5rem; }
-.ranking-tab-btn {
-  font-family: var(--font-names);
-  font-size: 16px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  padding: 0.7rem 1.2rem;
-  background: var(--noir);
-  color: var(--bg);
-  border: none;
-  cursor: pointer;
-  flex: 1 1 auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-}
-.ranking-tab-btn::before { content: ''; display: inline-block; width: 8px; height: 8px; background: var(--rouge); flex-shrink: 0; }
-.ranking-tab-btn + .ranking-tab-btn { border-left: 2px solid var(--bg); }
-.ranking-tab-btn.active { background: var(--rouge); }
-.ranking-tab-btn.active::before { background: var(--noir); }
+/* Les onglets sont dessinés dans style.css, « LES ONGLETS » */
 .ranking-panel { display: none; }
 .ranking-panel.active { display: block; }
-@media (max-width: 760px) {
-  .ranking-tabs { flex-direction: column; }
-  .ranking-tab-btn + .ranking-tab-btn { border-left: none; border-top: 2px solid var(--bg); }
-}
 /* Fix mode sombre : forcer fond noir sur profil-header */
 .dark .profil-header { background: #1a1714; }
 .dark .profil-header::before { background: #B4523F; }
@@ -181,14 +156,6 @@
 .dark .film-titre { color: var(--text); }
 .dark .result-cineaste { color: var(--text); }
 /* ── Tabs Mes tops ───────────────────────────────────────────── */
-.mt-tabs { display: flex; flex-wrap: wrap; border-bottom: 4px solid var(--noir,#1a1a1a); margin-bottom: 2.2rem; }
-.mt-tab-btn { flex: 1 1 0; min-width: 0; display: flex; align-items: center; justify-content: center; text-align: center; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 14px; font-weight: 700; letter-spacing: 0.06em; line-height: 1.2; text-transform: uppercase; padding: 14px 10px; background: none; border: none; cursor: pointer; color: var(--text,#111008); position: relative; white-space: pre-line; transition: color 0.15s, background 0.15s; border-radius: 4px 4px 0 0; }
-.mt-tab-btn:hover { color: var(--rouge-texte,#A33025); background: var(--bg-subtle,#f0ece3); }
-.mt-tab-btn.active { color: var(--text,#111008); background: var(--bg-subtle,#ede8df); }
-.mt-tab-btn.active::after { content: ''; position: absolute; bottom: -4px; left: 0; right: 0; height: 4px; background: var(--rouge,#A33025); }
-@media (max-width: 700px) {
-  .mt-tab-btn { flex: 1 1 50%; }
-}
 .mt-tab-panel { display: none; }
 .mt-tab-panel.active { display: block; }
 
@@ -403,9 +370,9 @@
           <a href="submit.html?v=2" id="nav-submit" data-i18n="nav_se_connecter">Se connecter</a>
           <button type="button" class="nav-logout-tip" id="nav-logout-tip" data-i18n="nav_se_deconnecter">Se déconnecter</button>
         </span>
-        <a id="nav-notif" class="nav-notif" style="display:none" role="button" tabindex="0" data-i18n-aria="notif_aria" aria-label="Notifications" data-i18n-title="notif_aria" title="Notifications"><svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" xmlns="http://www.w3.org/2000/svg" style="display:block"><path d="M8 16a2 2 0 0 0 2-2H6a2 2 0 0 0 2 2m.995-14.901a1 1 0 1 0-1.99 0A5 5 0 0 0 3 6c0 1.098-.5 6-2 7h14c-1.5-1-2-5.902-2-7 0-2.42-1.72-4.44-4.005-4.901"/></svg><span class="nav-notif-badge" id="nav-notif-badge" style="display:none">0</span></a>
-        <a id="nav-dark" data-i18n-title="nav_dark_title" title="Mode sombre" role="button" tabindex="0" data-i18n-aria="aria_mode_sombre" aria-label="Activer/désactiver le mode sombre" style="display:inline-flex;align-items:center;justify-content:center"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" style="display:block" xmlns="http://www.w3.org/2000/svg"><circle cx="9" cy="9" r="7.25" stroke="currentColor" stroke-width="1.5"/><path d="M9 1.75A7.25 7.25 0 0 1 9 16.25V1.75Z" fill="currentColor"/></svg></a>
-        <button class="btn-lang" id="btn-lang" title="Switch to English" style="background:none;border:none;cursor:pointer;padding:0 2px;line-height:1;vertical-align:middle;"><img src="english.gif" alt="EN" style="display:block"></button>
+        <a id="nav-notif" class="nav-notif nav-outil" style="display:none" role="button" tabindex="0" data-i18n-aria="notif_aria" aria-label="Notifications" data-i18n-title="notif_aria" title="Notifications"><svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" xmlns="http://www.w3.org/2000/svg" style="display:block"><path d="M8 16a2 2 0 0 0 2-2H6a2 2 0 0 0 2 2m.995-14.901a1 1 0 1 0-1.99 0A5 5 0 0 0 3 6c0 1.098-.5 6-2 7h14c-1.5-1-2-5.902-2-7 0-2.42-1.72-4.44-4.005-4.901"/></svg><span class="nav-notif-badge" id="nav-notif-badge" style="display:none">0</span></a>
+        <a id="nav-dark" class="nav-outil" data-i18n-title="nav_dark_title" title="Mode sombre" role="button" tabindex="0" data-i18n-aria="aria_mode_sombre" aria-label="Activer/désactiver le mode sombre" style="display:inline-flex;align-items:center;justify-content:center"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" style="display:block" xmlns="http://www.w3.org/2000/svg"><circle cx="9" cy="9" r="7.25" stroke="currentColor" stroke-width="1.5"/><path d="M9 1.75A7.25 7.25 0 0 1 9 16.25V1.75Z" fill="currentColor"/></svg></a>
+        <button class="btn-lang nav-outil" id="btn-lang" title="Switch to English" style="background:none;border:none;cursor:pointer;padding:0 2px;line-height:1;vertical-align:middle;"><img src="english.gif" alt="EN" style="display:block"></button>
       </nav>
     </div>
   </header>

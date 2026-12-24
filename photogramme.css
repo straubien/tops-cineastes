@@ -138,27 +138,7 @@
 .jp-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 1.6rem 0; }
 
 /* ── Onglets d'etat ─────────────────────────────────────────────────────── */
-/* `flex-wrap` n'est pas decoratif : a quatre onglets, la barre mesure 458 px
-   et deborde d'un telephone de 390. Sans lui, toute la page se decalait
-   lateralement — y compris le jeu. */
-.jp-onglets { display: flex; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 1.8rem; }
-.jp-onglet {
-  font-family: var(--font);
-  font-size: 14px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  padding: 13px 20px;
-  min-height: 46px;
-  background: none;
-  border: none;
-  border-bottom: 3px solid transparent;
-  color: var(--brun-pale);
-  cursor: pointer;
-  transition: color 0.15s, border-color 0.15s;
-}
-.jp-onglet:hover { color: var(--text); }
-.jp-onglet[aria-selected="true"] { color: var(--rouge-texte); border-bottom-color: var(--rouge); }
+/* Leur dessin est celui de tous les onglets du site : style.css, « LES ONGLETS ». */
 .jp-onglet-compte { font-size: 12px; opacity: 0.65; margin-left: 6px; }
 
 /* ── Carte d'une partie ─────────────────────────────────────────────────── */
@@ -899,7 +879,6 @@
   .jp-saisie button { padding: 0 17px; min-height: 48px; font-size: 12px; }
   .jp-verdict { font-size: 15px; min-height: 24px; margin-top: 6px; }
   .jp-jeu-decale { padding-bottom: 130px; }
-  .jp-onglet { padding: 12px 13px; font-size: 13px; }
   .jp-bandeau { gap: 12px; padding: 9px 12px; }
   .jp-scene { max-height: 42vh; }
   .jp-bandeau-etiq { font-size: 10px; letter-spacing: 0.12em; }
@@ -910,7 +889,7 @@
      repousse tout le jeu vers le bas. Le nom reste lisible dans le
      classement ; ici, il ne sert a rien. Regle limitee a cette page :
      photogramme.css n'est charge que par elle. */
-  .jp-nav-user { display: none !important; }
+  .nav-user { display: none !important; }
 }
 
 /* Mouvement reduit : on garde les changements d'etat, on retire le mouvement.
@@ -1218,64 +1197,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .jp-chat-retirer { transition: none; opacity: 1; }
-}
-
-
-/* ════════════════════════════════════════════════════════════════════════
-   L'EN-TÊTE DE LA PAGE  (point 7)
-   ════════════════════════════════════════════════════════════════════════
-   Cette page reprenait le balisage de « submit.html », dont les styles
-   d'en-tête sont écrits en dur DANS submit.html. Résultat ici : le bouton
-   « Déconnexion » s'affichait tel que le navigateur le dessine (gris, Arial,
-   avec son cadre), et le bouton du mode sombre, prévu pour un fond noir,
-   était crème sur crème — donc invisible.
-
-   L'en-tête reprend désormais celui de l'index : barre tripartite, logo au
-   carré rouge, et navigation en blocs. Ce qui suit habille les deux éléments
-   que l'index n'a pas — la mention « Connecté en tant que » et les boutons —
-   pour qu'ils tombent exactement dans le même moule que « .nav a ». */
-
-.jp-nav { align-items: stretch; }
-
-.jp-nav-user,
-.jp-nav-btn {
-  font-family: var(--font);
-  font-size: 17px;
-  font-weight: 500;
-  letter-spacing: 0.1em;
-  color: var(--brun);
-  padding: 7px 16px;
-  border-left: 1px solid var(--border);
-  background: none;
-  border-top: 0;
-  border-right: 0;
-  border-bottom: 0;
-  display: inline-flex;
-  align-items: center;
-  line-height: 1;
-}
-
-/* « Connecte en tant que » et le nom sont deux elements : sans cet ecart,
-   un conteneur « flex » les colle l'un a l'autre, l'espace du HTML etant
-   mange par la mise en page. */
-.jp-nav-user { font-style: italic; gap: 0.33em; }
-.jp-nav-user strong { font-style: normal; font-weight: 600; color: var(--text); }
-
-.jp-nav-btn { cursor: pointer; transition: background 0.2s, color 0.2s; }
-.jp-nav-btn:hover { background: var(--rouge); color: var(--bg); }
-
-/* Les deux icônes : une cible carrée, et pas de fond rouge au survol —
-   le dessin se contente de changer de couleur, comme sur l'index. */
-.jp-nav-icone { padding-left: 12px; padding-right: 12px; }
-.jp-nav-icone:hover { background: none; color: var(--rouge-texte); }
-.jp-nav-icone .btn-lang-img { opacity: 0.75; transition: opacity 0.2s; }
-.jp-nav-icone:hover .btn-lang-img { opacity: 1; }
-
-@media (max-width: 760px), (pointer: coarse) {
-  /* Même cible de 44 px que les autres entrées de la barre (règle A-153
-     de style.css, qui ne connaît que « .nav a »). */
-  .jp-nav-btn { min-height: 44px; border-left: none; }
-  .jp-nav-user { border-left: none; }
 }
 
 

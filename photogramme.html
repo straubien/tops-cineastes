@@ -1,7 +1,7 @@
 ---
 ---
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="fr" class="tc-entre">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -36,12 +36,9 @@
 </head>
 <body>
 
-<!-- L'en-tete reprend celui de l'index : meme barre tripartite, meme logo,
-     meme barre de navigation en blocs. Jusqu'ici cette page reprenait le
-     balisage de « submit.html » SANS reprendre ses styles, qui y sont ecrits
-     en dur : le bouton « Deconnexion » s'affichait donc tel que le navigateur
-     le dessine, et le bouton du mode sombre, en creme sur creme, etait
-     invisible. -->
+<!-- LE MÊME EN-TÊTE SUR TOUTES LES PAGES : mêmes entrées, même ordre, même
+     dessin que dans index.html. Une entrée ajoutée là-bas s'ajoute ici aussi.
+     Aucun style n'est écrit dans ces balises : tout est dans style.css. -->
 <header class="header">
   <div class="header-geo-bar">
     <div class="hgb-main"></div>
@@ -49,15 +46,23 @@
     <div class="hgb-end"></div>
   </div>
   <div class="header-inner">
-    <a class="logo" href="index.html">TOPS<span class="slash-sq">/</span>CINÉASTES</a>
-    <nav class="nav jp-nav">
-      <a href="index.html" data-i18n="nav_index">Index</a>
-      <span class="jp-nav-user" id="header-user" style="display:none">
+    <a class="logo" href="index.html#index">TOPS<span class="slash-sq">/</span>CINÉASTES</a>
+    <nav class="nav">
+      <a href="index.html#index" data-i18n="nav_index">Index</a>
+      <a href="index.html#actualites" data-i18n="nav_actualites">Actualités</a>
+      <a href="index.html#contributeurs" data-i18n="nav_contributeurs">Cinéphiles</a>
+      <a href="index.html#statistiques" data-i18n="nav_statistiques">Statistiques</a>
+      <a href="index.html#thematiques" data-i18n="nav_thematiques">Thèmes</a>
+      <a href="photogramme.html" class="nav-jeu active" aria-current="page" data-i18n-title="nav_photogramme" data-i18n-aria="nav_photogramme" title="Jeu du photogramme" aria-label="Jeu du photogramme"><svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" fill-rule="evenodd" xmlns="http://www.w3.org/2000/svg"><path d="M1.3 4.6 16.3 2.3 16.7 6.4 1.7 8.7Z M5.6 4.0 3.5 7.6 5.9 7.25 8.0 3.65Z M11.3 3.1 9.2 6.7 11.6 6.35 13.7 2.75Z"/><path d="M1.7 9.4h15v6h-15z"/></svg></a>
+      <a href="index.html#mes-tops" id="nav-mes-tops" data-i18n="nav_mes_tops" hidden>Mes tops</a>
+      <a href="submit.html?v=2" id="nav-soumettre" data-i18n="nav_mon_profil" hidden>Mon profil</a>
+      <a href="submit.html?v=2" id="nav-submit" data-i18n="nav_se_connecter">Se connecter</a>
+      <span class="nav-user" id="header-user" style="display:none">
         <span id="jp-entete-libelle" data-i18n="header_connected">Connecté en tant que</span> <strong id="header-name"></strong>
       </span>
-      <button type="button" class="jp-nav-btn" id="btn-logout" style="display:none" data-i18n="nav_se_deconnecter">Se déconnecter</button>
-      <button type="button" class="jp-nav-btn jp-nav-icone" id="btn-dark" data-i18n-title="nav_dark_title" title="Mode sombre" data-i18n-aria="aria_mode_sombre" aria-label="Activer/désactiver le mode sombre"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" style="display:block" xmlns="http://www.w3.org/2000/svg"><circle cx="9" cy="9" r="7.25" stroke="currentColor" stroke-width="1.5"/><path d="M9 1.75A7.25 7.25 0 0 1 9 16.25V1.75Z" fill="currentColor"/></svg></button>
-      <button type="button" class="jp-nav-btn jp-nav-icone btn-lang" id="btn-lang" title="Switch to English"><img src="english.gif" alt="EN" class="btn-lang-img" style="display:block"></button>
+      <button type="button" class="nav-btn" id="btn-logout" style="display:none" data-i18n="nav_se_deconnecter">Se déconnecter</button>
+      <button type="button" class="nav-btn nav-outil" id="btn-dark" data-i18n-title="nav_dark_title" data-i18n-aria="aria_mode_sombre" title="Mode sombre" aria-label="Activer/désactiver le mode sombre"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="9" cy="9" r="7.25" stroke="currentColor" stroke-width="1.5"/><path d="M9 1.75A7.25 7.25 0 0 1 9 16.25V1.75Z" fill="currentColor"/></svg></button>
+      <button type="button" class="nav-btn nav-outil btn-lang" id="btn-lang" title="Switch to English"><img src="english.gif" alt="EN" class="btn-lang-img"></button>
     </nav>
   </div>
 </header>

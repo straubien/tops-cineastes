@@ -22,6 +22,28 @@ var currentContributor = null;
   if(spBack) spBack.addEventListener('click', function(){ sessionStorage.setItem('tc-page', 'index'); });
 })();
 
+// ── L'EN-TETE, CONNECTE OU NON ──────────────────────────────────
+// Les memes entrees que sur l'index : « Mes tops » et « Mon profil » pour un
+// cinephile connecte, « Se connecter » pour un visiteur.
+function majEntete(connecte){
+  document.getElementById('nav-mes-tops').hidden = !connecte;
+  document.getElementById('nav-soumettre').hidden = !connecte;
+  document.getElementById('nav-submit').hidden = connecte;
+  var u = document.getElementById('header-user');
+  u.style.display = connecte ? '' : 'none';
+  u.classList.toggle('connected', connecte);
+  document.getElementById('btn-logout').style.display = connecte ? '' : 'none';
+}
+// Avant meme la reponse du serveur : le nom retenu a la visite precedente dit
+// deja quel en-tete montrer. Sans cela, il changerait sous les yeux.
+(function(){
+  var nom = null;
+  try{ nom = localStorage.getItem('tc-display-name'); }catch(e){}
+  if(!nom) return;
+  document.getElementById('header-name').textContent = formatPrenom(nom);
+  majEntete(true);
+})();
+
 // ── PHOTOS TMDB (cinéastes) ─────────────────────────────────────
 var PHOTOS_TMDB = {};
 var PHOTOS_TMDB_NORM = {};
@@ -279,9 +301,8 @@ async function onLogin(user){
   // Afficher l'interface
   document.getElementById('section-login').style.display = 'none';
   document.getElementById('section-submit').style.display = 'block';
-  document.getElementById('header-user').style.display = 'block';
-  document.getElementById('btn-logout').style.display = 'block';
-  if(data.is_admin) document.getElementById('btn-admin').style.display = 'inline';
+  majEntete(true);
+  if(data.is_admin) document.getElementById('btn-admin').style.display = '';
   if(location.hash !== '#mon-profil') history.pushState(null, '', '#mon-profil');
   document.getElementById('header-name').textContent = formatPrenom(data.display_name);
   var titleEl = document.getElementById('submit-title');
@@ -301,8 +322,8 @@ function onLogout(){
   document.getElementById('section-loading').style.display = 'none';
   document.getElementById('section-login').style.display = 'block';
   document.getElementById('section-submit').style.display = 'none';
-  document.getElementById('header-user').style.display = 'none';
-  document.getElementById('btn-logout').style.display = 'none';
+  majEntete(false);
+  document.getElementById('btn-admin').style.display = 'none';
   if(location.hash !== '#connexion') history.pushState(null, '', '#connexion');
 }
 
