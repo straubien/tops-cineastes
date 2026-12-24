@@ -540,7 +540,6 @@ var TC_TRANSLATIONS = {
     login_pwd_ph: "Mot de passe",
     login_btn: "Se connecter",
     forgot_btn: "Mot de passe oublié ?",
-    header_connected: "Connecté en tant que",
     // Submit.html JS dynamique
     sp_min_cin: "Sélectionnez au moins un cinéaste.",
     sp_empty_item: "Aucun élément ajouté.",
@@ -1433,7 +1432,6 @@ var TC_TRANSLATIONS = {
     login_pwd_ph: "Password",
     login_btn: "Log in",
     forgot_btn: "Forgot your password?",
-    header_connected: "Logged in as",
     // Submit.html JS dynamique
     sp_min_cin: "Please select at least one filmmaker.",
     sp_empty_item: "No item added.",

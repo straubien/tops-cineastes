@@ -95,15 +95,16 @@ body { background: var(--bg); color: var(--text); font-family: var(--font); min-
 .sp-btn-modifier:hover { color: var(--rouge-texte); border-color: var(--rouge); }
 .sp-view { font-family: var(--font); font-size: 19px; line-height: 1.5; color: var(--text); }
 /* Les portraits portent leur nom : au doigt, une infobulle ne s'ouvre pas */
-.sp-view-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 22px 16px; }
-.sp-view-item { min-width: 0; text-align: center; }
+.sp-view-list { display: flex; flex-wrap: wrap; justify-content: center; gap: 22px 16px; }
+.sp-view-item { width: 126px; min-width: 0; text-align: center; }
 .sp-portrait { position: relative; display: block; aspect-ratio: 4 / 5; overflow: hidden; background: var(--bg-subtle); }
 .sp-view-avatar { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; }
 /* Portraits issus de TMDB affichés en noir et blanc sur Mon profil */
 .sp-view-avatar-tmdb { filter: grayscale(1); }
 .sp-view-avatar-empty { font-family: var(--font-display); font-size: 34px; color: var(--brun-pale); }
 .sp-view-nom { display: block; margin-top: 7px; font-family: var(--font-names); font-size: 14px; line-height: 1.2; overflow-wrap: anywhere; }
-.sp-view-list-favoris { grid-template-columns: repeat(3, minmax(0, 180px)); gap: 28px; }
+.sp-view-list-favoris { gap: 28px; }
+.sp-view-list-favoris .sp-view-item { width: 180px; }
 .sp-view-list-favoris .sp-view-nom { font-size: 19px; margin-top: 10px; overflow-wrap: break-word; }
 .sp-view-list-favoris .sp-view-avatar-empty { font-size: 60px; }
 .sp-film { padding: 9px 0; border-bottom: 1px solid var(--border-dim); }
@@ -186,10 +187,12 @@ body { background: var(--bg); color: var(--text); font-family: var(--font); min-
   /* Les champs touchaient les deux bords de l'écran */
   .login-wrap, .setpwd-wrap { margin: 4rem 1.2rem; }
   .page-title { font-size: 30px; }
-  .sp-view-list { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 10px; }
+  .sp-view-list { gap: 16px 10px; }
+  .sp-view-item { width: calc((100% - 20px) / 3); }
   .sp-view-nom { font-size: 12px; }
   .chip-remove { width: 28px; height: 28px; font-size: 18px; }
-  .sp-view-list-favoris { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .sp-view-list-favoris { gap: 12px; }
+  .sp-view-list-favoris .sp-view-item { width: calc((100% - 24px) / 3); }
   .sp-view-list-favoris .sp-view-nom { font-size: 15px; }
   .sp-section-title { font-size: 15px; letter-spacing: 0.1em; }
   .sp-section-header .sp-btn-modifier { padding: 8px 14px; }
@@ -233,11 +236,11 @@ body { background: var(--bg); color: var(--text); font-family: var(--font); min-
       <a href="index.html#mes-tops" id="nav-mes-tops" data-i18n="nav_mes_tops" hidden>Mes tops</a>
       <a href="submit.html?v=2" id="nav-soumettre" data-i18n="nav_mon_profil" hidden class="active" aria-current="page">Mon profil</a>
       <a href="submit.html?v=2" id="nav-submit" data-i18n="nav_se_connecter" class="active" aria-current="page">Se connecter</a>
-      <span class="nav-user" id="header-user" style="display:none">
-        <span class="sr-only" data-i18n="header_connected">Connecté en tant que</span> <strong id="header-name"></strong>
+      <span id="nav-user-wrap" hidden>
+        <a id="nav-compte" role="button" tabindex="0"></a>
+        <span class="nav-menu" id="nav-menu"><a href="admin.html" class="nav-menu-item" id="nav-admin" data-i18n="nav_admin" hidden>Admin</a><button type="button" class="nav-menu-item" id="btn-deconnexion" data-i18n="nav_se_deconnecter">Se déconnecter</button></span>
       </span>
-      <button type="button" class="nav-btn" id="btn-logout" style="display:none" data-i18n="nav_se_deconnecter">Se déconnecter</button>
-      <a id="btn-admin" data-i18n="nav_admin" href="admin.html" style="display:none">Admin</a>
+      <a href="index.html#index" id="nav-notif" class="nav-notif nav-outil" data-i18n-aria="notif_aria" data-i18n-title="notif_aria" aria-label="Notifications" title="Notifications" hidden><svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="M8 16a2 2 0 0 0 2-2H6a2 2 0 0 0 2 2m.995-14.901a1 1 0 1 0-1.99 0A5 5 0 0 0 3 6c0 1.098-.5 6-2 7h14c-1.5-1-2-5.902-2-7 0-2.42-1.72-4.44-4.005-4.901"/></svg><span class="nav-notif-badge" id="nav-notif-badge" hidden></span></a>
       <button type="button" class="nav-btn nav-outil" id="btn-dark" data-i18n-title="nav_dark_title" data-i18n-aria="aria_mode_sombre" title="Mode sombre" aria-label="Activer/désactiver le mode sombre"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="9" cy="9" r="7.25" stroke="currentColor" stroke-width="1.5"/><path d="M9 1.75A7.25 7.25 0 0 1 9 16.25V1.75Z" fill="currentColor"/></svg></button>
       <button type="button" class="nav-btn nav-outil btn-lang" id="btn-lang" title="Switch to English"><img src="english.gif" alt="EN" class="btn-lang-img"></button>
     </nav>

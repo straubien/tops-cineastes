@@ -21,7 +21,7 @@
 .dark .modif-badge.nouveau { background: #1a3a6a; color: #aecbf0; }
 .dark .modif-badge.modification { background: #4d3c0a; color: #f0d878; }
 .dark #submissions-truncated-warning { background: #252019 !important; color: var(--text) !important; }
-.dark .btn-logout { color: rgba(240,236,227,0.4); }
+.dark .btn-logout { color: rgba(240,236,227,0.75); }
 .dark .header-user { color: rgba(240,236,227,0.55); }
 
 
@@ -86,7 +86,7 @@ body {
 .btn-logout {
   font-family: var(--font);
   font-size: 14px;
-  color: rgba(240,236,227,0.4);
+  color: rgba(240,236,227,0.75);
   background: none;
   border: none;
   cursor: pointer;

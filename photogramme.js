@@ -351,35 +351,14 @@ function jpInscrit(){ return jpConnecte() && !jpInvite(); }
 function jpSuisAdmin(){ return !!(JP_MOI && JP_MOI.is_admin); }
 
 function jpMajEntete(){
-  var hu = jpEl('header-user'), bl = jpEl('btn-logout');
-  if(jpConnecte()){
-    jpEl('header-name').textContent = formatContribNamePlain(JP_MOI.display_name);
-    hu.style.display = '';
-    bl.style.display = '';
-  } else {
-    hu.style.display = 'none';
-    bl.style.display = 'none';
-  }
   // Les entrees du site suivent le COMPTE, pas la partie : un invite joue sous
-  // un pseudo, mais n'a ni tops ni profil. Pour un inscrit, le nom suffit ;
-  // « Vous jouez en tant que » ne s'ecrit en toutes lettres que pour l'invite.
-  jpEl('nav-mes-tops').hidden = !jpInscrit();
-  jpEl('nav-soumettre').hidden = !jpInscrit();
-  jpEl('nav-submit').hidden = jpInscrit();
-  hu.classList.toggle('connected', !!jpConnecte());
-  jpEl('jp-entete-libelle').classList.toggle('sr-only', !jpInvite());
-  // L'entete ne dit pas la meme chose a un invite qu'a un cinephile inscrit :
-  // « Connecte en tant que » serait un contresens pour quelqu'un qui n'a pas
-  // de compte, et « Se deconnecter » n'aurait rien a deconnecter.
-  var lib = jpEl('jp-entete-libelle');
-  if(lib){
-    lib.setAttribute('data-i18n', jpInvite() ? 'jp_entete_invite' : 'header_connected');
-    lib.textContent = t(jpInvite() ? 'jp_entete_invite' : 'header_connected');
-  }
-  if(bl){
-    bl.setAttribute('data-i18n', jpInvite() ? 'jp_quitter_invite' : 'nav_se_deconnecter');
-    bl.textContent = t(jpInvite() ? 'jp_quitter_invite' : 'nav_se_deconnecter');
-  }
+  // un pseudo, mais n'a ni tops ni profil. Un inscrit a le meme en-tete que
+  // partout ailleurs ; un invite voit « Vous jouez en tant que » et « Quitter ».
+  tcEnteteMembre(jpInscrit() ? { nom: JP_MOI.display_name, avatar: JP_MOI.avatar_url || null, admin: JP_MOI.is_admin } : null);
+  var invite = jpConnecte() && jpInvite(), hu = jpEl('header-user');
+  if(invite) jpEl('header-name').textContent = formatContribNamePlain(JP_MOI.display_name);
+  hu.style.display = jpEl('btn-logout').style.display = invite ? '' : 'none';
+  hu.classList.toggle('connected', !!invite);
   // ATTENTION AU NOM : « jp-invite-connexion », c'est l'INVITATION a se
   // connecter affichee en haut de la liste des parties. Rien a voir avec les
   // invites du jeu — sinon qu'elle doit maintenant les mentionner.
@@ -5507,7 +5486,7 @@ function jpProtegerImages(){
 function jpBrancher(){
   jpEl('btn-dark').addEventListener('click', toggleDark);
   jpEl('btn-lang').addEventListener('click', toggleLang);
-  jpEl('btn-logout').addEventListener('click', function(){
+  function quitter(){
     // QUITTER EN INVITE EST SANS RETOUR, ET IL FAUT LE DIRE. Une session
     // anonyme ne se rouvre pas : au prochain passage, ce sera un autre
     // visiteur, et le pseudo d'aujourd'hui restera attache a la fiche
@@ -5519,7 +5498,10 @@ function jpBrancher(){
     }
     try{ localStorage.removeItem('tc-display-name'); }catch(e){}
     JP_SB.auth.signOut();
-  });
+  }
+  jpEl('btn-logout').addEventListener('click', quitter);
+  jpEl('btn-deconnexion').addEventListener('click', quitter);
+  tcMenuCompte(jpEl('nav-user-wrap'), jpEl('nav-menu'));
 
   jpEl('btn-login').addEventListener('click', jpSeConnecter);
 
@@ -5757,6 +5739,7 @@ JP_SB.auth.onAuthStateChange(function(evenement, session){
     JP_USER = null;
     JP_MOI = null;
     jpAuthRealtime(null);
+    tcOublierMembre();
     jpMajEntete();
     // ON NE QUITTE PAS LE STUDIO. Une session qui expire au bout d'une heure
     // emportait jusqu'ici une heure de preparation : la page basculait sur la

@@ -25,23 +25,13 @@ var currentContributor = null;
 // ── L'EN-TETE, CONNECTE OU NON ──────────────────────────────────
 // Les memes entrees que sur l'index : « Mes tops » et « Mon profil » pour un
 // cinephile connecte, « Se connecter » pour un visiteur.
-function majEntete(connecte){
-  document.getElementById('nav-mes-tops').hidden = !connecte;
-  document.getElementById('nav-soumettre').hidden = !connecte;
-  document.getElementById('nav-submit').hidden = connecte;
-  var u = document.getElementById('header-user');
-  u.style.display = connecte ? '' : 'none';
-  u.classList.toggle('connected', connecte);
-  document.getElementById('btn-logout').style.display = connecte ? '' : 'none';
-}
+tcMenuCompte(document.getElementById('nav-user-wrap'), document.getElementById('nav-menu'));
 // Avant meme la reponse du serveur : le nom retenu a la visite precedente dit
 // deja quel en-tete montrer. Sans cela, il changerait sous les yeux.
 (function(){
   var nom = null;
   try{ nom = localStorage.getItem('tc-display-name'); }catch(e){}
-  if(!nom) return;
-  document.getElementById('header-name').textContent = formatPrenom(nom);
-  majEntete(true);
+  if(nom) tcEnteteMembre({ nom: nom });
 })();
 
 // ── PHOTOS TMDB (cinéastes) ─────────────────────────────────────
@@ -302,10 +292,8 @@ async function onLogin(user){
   // Afficher l'interface
   document.getElementById('section-login').style.display = 'none';
   document.getElementById('section-submit').style.display = 'block';
-  majEntete(true);
-  if(data.is_admin) document.getElementById('btn-admin').style.display = '';
+  tcEnteteMembre({ nom: data.display_name, avatar: data.avatar_url || null, admin: data.is_admin });
   if(location.hash !== '#mon-profil') history.pushState(null, '', '#mon-profil');
-  document.getElementById('header-name').textContent = formatPrenom(data.display_name);
   var titleEl = document.getElementById('submit-title');
   titleEl.textContent = t('nav_mon_profil') + ' — ';
   var nameSpan = document.createElement('span');
@@ -323,15 +311,15 @@ function onLogout(){
   document.getElementById('section-loading').style.display = 'none';
   document.getElementById('section-login').style.display = 'block';
   document.getElementById('section-submit').style.display = 'none';
-  majEntete(false);
-  document.getElementById('btn-admin').style.display = 'none';
+  tcEnteteMembre(null);
+  tcOublierMembre();
   if(location.hash !== '#connexion') history.pushState(null, '', '#connexion');
 }
 
 async function logout(){
   await sb.auth.signOut();
 }
-document.getElementById('btn-logout').addEventListener('click', logout);
+document.getElementById('btn-deconnexion').addEventListener('click', logout);
 
 tcSyncAuthHashOnPopstate('#mon-profil', function(){ return !!currentContributor; });
 
@@ -1355,6 +1343,7 @@ document.getElementById('btn-upload-avatar').addEventListener('click', async fun
     // base, mais il n'y a plus de profil en memoire a mettre a jour.
     if(!currentContributor) return;
     currentContributor.avatar_url = publicUrl;
+    tcEnteteMembre({ nom: currentContributor.display_name, avatar: publicUrl, admin: currentContributor.is_admin });
     btn.disabled = false; btn.textContent = t('sp_avatar_publish');
     document.getElementById('avatar-success').style.display = 'block';
   } catch(e){ btn.disabled = false; btn.textContent = 'Publier'; alert('Erreur inattendue : '+e.message); }

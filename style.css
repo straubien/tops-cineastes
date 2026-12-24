@@ -1366,6 +1366,10 @@ header.header .nav a { white-space: nowrap; }
   header.header .nav:has(.connected) :is(a, .nav-btn, .nav-user) { font-size: 16px; letter-spacing: 0.05em; padding-left: 11px; padding-right: 11px; }
 }
 
+/* Juste assez serré pour tenir à côté du logo sans le toucher */
+@media (min-width: 1241px) and (max-width: 1340px) {
+  header.header .nav:has(.connected) :is(a, .nav-btn, .nav-user) { letter-spacing: 0.03em; padding-left: 9px; padding-right: 9px; }
+}
 @media (min-width: 761px) and (max-width: 1000px) {
   header.header .nav:has(.connected) :is(a, .nav-btn, .nav-user) { font-size: 15px; letter-spacing: 0.02em; padding-left: 7px; padding-right: 7px; }
 }
@@ -1389,6 +1393,15 @@ header.header .nav a { white-space: nowrap; }
   justify-content: center;
   white-space: nowrap;
 }
+/* Le compte : avatar, prénom et, au survol, le menu qui déconnecte */
+#nav-user-wrap { position: relative; display: inline-flex; align-items: center; }
+#nav-user-wrap.connected > a { cursor: default; }
+.nav-user-avatar { width: 24px; height: 24px; background: var(--rouge); display: inline-flex; align-items: center; justify-content: center; font-family: system-ui, sans-serif; font-size: 10px; font-weight: 700; letter-spacing: 0; color: #f0ece3; overflow: hidden; vertical-align: middle; margin-right: 5px; flex-shrink: 0; }
+.nav-user-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.nav-menu { display: none; position: absolute; top: 100%; right: 0; z-index: 200; background: #1a1a1a; border-top: 2px solid var(--rouge); }
+.nav-menu.ouvert { display: block; }
+header.header .nav .nav-menu .nav-menu-item { display: block; width: 100%; min-height: 0; padding: 9px 16px; border: 0; background: none; font-family: var(--font); font-size: 13px; font-weight: 500; line-height: 1.3; letter-spacing: 0.12em; text-align: left; text-transform: uppercase; white-space: nowrap; color: rgba(240,236,227,0.85); cursor: pointer; }
+header.header .nav .nav-menu .nav-menu-item:is(:hover, :focus-visible) { background: var(--rouge); color: #f0ece3; }
 .nav-user { font-style: italic; gap: 0.33em; }
 .nav-user strong { font-style: normal; font-weight: 600; color: var(--text); }
 .nav-btn { cursor: pointer; transition: background 0.2s, color 0.2s; }
@@ -1398,15 +1411,14 @@ header.header .nav a { white-space: nowrap; }
 .nav a.nav-jeu { display: inline-flex; align-items: center; justify-content: center; padding-left: 14px; padding-right: 14px; }
 header.header .nav .nav-btn.nav-outil { padding-left: 12px; padding-right: 12px; }
 header.header .nav .btn-lang.nav-outil { border-left: 0; padding: 0 2px; }
+/* Les pages légales n'ont pas le bouton de langue : sa place reste réservée,
+   pour que le menu ne bouge pas quand on y entre. */
+header.header .nav #btn-dark:last-child { margin-right: 36px; }
+@media (max-width: 760px) { header.header .nav #btn-dark:last-child { margin-right: 50px; } }
 .nav .btn-lang.nav-outil:hover { background: none; }
 .nav-btn .btn-lang-img { display: block; opacity: 0.7; transition: opacity 0.15s; }
 .nav-btn:hover .btn-lang-img { opacity: 1 !important; }
 
-/* Le nom d'un cinéphile connecté cède la place le premier : « Mon profil » et
-   « Se déconnecter » disent déjà qu'il l'est. Un invité du jeu garde le sien. */
-@media (max-width: 1100px) {
-  .nav-user:has(.sr-only) { display: none !important; }
-}
 
 /* ── LA PAGE NE SE DÉCALE PLUS ───────────────────────────────────────────
    Une page courte n'a pas de barre de défilement, une page longue en a une :
@@ -3165,7 +3177,7 @@ html.tc-entre.tc-fiche-ouverte { scrollbar-gutter: auto; }
   .nav a {
     white-space: nowrap;
   }
-  #nav-submit {
+  #nav-submit, #nav-compte {
     padding: 7px 10px;
   }
 
@@ -3194,6 +3206,14 @@ html.tc-entre.tc-fiche-ouverte { scrollbar-gutter: auto; }
     flex-wrap: nowrap;
     padding-bottom: 6px;
   }
+  /* Les lettres s'estompent du côté où l'alphabet continue ; le filet, non. */
+  .alpha-bar.suite-gauche, .alpha-bar.suite-droite {
+    --g: 0px; --d: 0px;
+    -webkit-mask: linear-gradient(to right, transparent, #000 var(--g), #000 calc(100% - var(--d)), transparent) top / 100% calc(100% - 5px) no-repeat, linear-gradient(#000, #000) bottom / 100% 5px no-repeat;
+    mask: linear-gradient(to right, transparent, #000 var(--g), #000 calc(100% - var(--d)), transparent) top / 100% calc(100% - 5px) no-repeat, linear-gradient(#000, #000) bottom / 100% 5px no-repeat;
+  }
+  .alpha-bar.suite-gauche { --g: 64px; }
+  .alpha-bar.suite-droite { --d: 64px; }
   /* Indicateur visuel de scroll (barre fine) */
   .alpha-bar::-webkit-scrollbar { height: 3px; }
   .alpha-bar::-webkit-scrollbar-track { background: transparent; }
@@ -4801,7 +4821,6 @@ li.tc-nc-sep:not(:first-child) { border-top: 0.5px solid var(--border-dark,#d0c8
     padding-left: 6px;
     padding-right: 6px;
   }
-  #nav-dark { margin-left: 4px; }
   #btn-lang { margin-left: 6px; }
 
   /* Les pages « Mon profil » et « Admin » ont leur propre en-tete, avec les
@@ -4829,6 +4848,8 @@ li.tc-nc-sep:not(:first-child) { border-top: 0.5px solid var(--border-dark,#d0c8
   header.header .header-inner::after { content: ''; order: 1; flex-basis: 100%; }
   header.header .nav > * { order: 2; }
   header.header .nav > .nav-outil { order: 0; }
+  .nav-menu { right: auto; left: 0; }
+  header.header .nav .nav-menu .nav-menu-item { min-height: 44px; }
   header.header .nav :is(a, .nav-btn, .nav-user):not(.nav-outil) { font-size: 12px; letter-spacing: 0.04em; padding: 0 7px; min-height: 40px; border-left: 0; display: inline-flex; align-items: center; }
   header.header .nav > .nav-outil { margin: 0; min-width: 40px; min-height: 44px; border-left: 0; display: inline-flex; align-items: center; justify-content: center; }
 }
@@ -4836,8 +4857,7 @@ li.tc-nc-sep:not(:first-child) { border-top: 0.5px solid var(--border-dark,#d0c8
   header.header .logo { font-size: 18px; letter-spacing: 0.08em; }
   header.header .logo .slash-sq { font-size: 15px; }
   header.header .nav :is(a, .nav-btn, .nav-user):not(.nav-outil) { font-size: 11px; padding: 0 4px; letter-spacing: 0.01em; }
-  /* « !important » : dans index.html, cette marge est écrite dans la balise */
-  header.header .nav :is(#nav-photogramme, .nav-jeu) { padding: 0 7px !important; }
+  header.header .nav a.nav-jeu.nav-jeu.nav-jeu { padding: 0 7px; }
 }
 @media (max-width: 380px) {
   header.header .logo { font-size: 16px; letter-spacing: 0.06em; }
@@ -5150,6 +5170,8 @@ li.tc-nc-sep:not(:first-child) { border-top: 0.5px solid var(--border-dark,#d0c8
 .contrib-avatar-placeholder { background: var(--bg-subtle); color: var(--brun-pale); font-family: var(--font-display); font-weight: 400; letter-spacing: 0.02em; transition: color 0.15s, background 0.15s; }
 .contrib-bubble:hover .contrib-avatar-placeholder { background: var(--rouge); color: #f0ece3; }
 
+/* La bande se pose sur la photo : son épaisseur ne décale plus la rangée */
+.is-avatars .contrib-bubble-band { position: absolute; top: 0; left: 0; right: 0; z-index: 1; }
 .is-avatars .contrib-avatar-wrap { width: 100%; height: auto; aspect-ratio: 1; }
 .is-avatars .contrib-avatar-placeholder { font-size: 64px; }
 .is-avatars .online-dot { right: 8px; bottom: 8px; }

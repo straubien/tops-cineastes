@@ -76,3 +76,81 @@ if(document.readyState==='loading'){
 }else{
   tcUpdateOnlineBanner();
 }
+
+// ── LE COMPTE DANS L'EN-TÊTE ─────────────────────────────────────
+// Le même dessin sur toutes les pages pour un cinéphile connecté : l'avatar et
+// le prénom, qui ouvrent « Se déconnecter », puis la cloche. L'index remplit
+// les siens lui-même (setNavConnecte, index.js) ; les autres pages passent par
+// tcEnteteMembre.
+
+// Le menu s'ouvre au survol, au doigt et au clavier. Le délai laisse le temps
+// de descendre jusqu'à lui sans qu'il disparaisse.
+function tcMenuCompte(wrap,menu){
+  if(!wrap||!menu) return;
+  var attente;
+  function ouvrir(){
+    if(!wrap.classList.contains('connected')) return;
+    clearTimeout(attente);
+    menu.classList.add('ouvert');
+  }
+  function fermer(){
+    clearTimeout(attente);
+    attente=setTimeout(function(){ menu.classList.remove('ouvert'); },200);
+  }
+  wrap.addEventListener('mouseenter',ouvrir);
+  wrap.addEventListener('mouseleave',fermer);
+  wrap.addEventListener('focusin',ouvrir);
+  wrap.addEventListener('focusout',fermer);
+  wrap.addEventListener('click',ouvrir);
+  wrap.addEventListener('keydown',function(e){
+    if(e.key==='Escape'){ clearTimeout(attente);menu.classList.remove('ouvert'); }
+  });
+}
+
+// L'avatar et le nombre de notifications que l'index vient d'afficher. Gardés
+// le temps de la visite seulement : les autres pages montrent ainsi le même
+// en-tête d'emblée, sans rien redemander à la base.
+function tcMemoVisite(cle,valeur){
+  try{
+    if(valeur===undefined) return sessionStorage.getItem(cle);
+    if(valeur) sessionStorage.setItem(cle,valeur); else sessionStorage.removeItem(cle);
+  }catch(e){}
+  return null;
+}
+
+// À la déconnexion, le suivant ne doit rien voir du précédent.
+function tcOublierMembre(){ tcMemoVisite('tc-nav-avatar','');tcMemoVisite('tc-notif-nb',''); }
+
+// membre : { nom, avatar, admin }, ou null pour un visiteur. « avatar » absent :
+// on reprend celui de l'index. null : ce cinéphile n'en a pas.
+function tcEnteteMembre(membre){
+  var el=function(id){ return document.getElementById(id); };
+  var wrap=el('nav-user-wrap'),compte=el('nav-compte'),cloche=el('nav-notif'),admin=el('nav-admin');
+  if(!wrap||!compte) return;
+  el('nav-mes-tops').hidden=el('nav-soumettre').hidden=wrap.hidden=cloche.hidden=!membre;
+  el('nav-submit').hidden=!!membre;
+  wrap.classList.toggle('connected',!!membre);
+  if(admin) admin.hidden=!(membre&&membre.admin);
+  if(!membre) return;
+  if(membre.avatar!==undefined) tcMemoVisite('tc-nav-avatar',membre.avatar||'');
+  var mots=String(membre.nom||'').trim().split(/\s+/),prenom=mots[0]||'';
+  var pastille=document.createElement('span');
+  pastille.className='nav-user-avatar';
+  // Les pages légales ne contactent aucun serveur : elles gardent les initiales.
+  var photo=wrap.hasAttribute('data-sans-photo')?null:tcMemoVisite('tc-nav-avatar');
+  if(photo){
+    var img=document.createElement('img');img.src=photo;img.alt='';pastille.appendChild(img);
+  }else{
+    pastille.textContent=(mots.length>1?mots[0].charAt(0)+mots[mots.length-1].charAt(0):prenom.slice(0,2)).toUpperCase();
+  }
+  compte.textContent='';
+  compte.appendChild(pastille);
+  compte.appendChild(document.createTextNode(prenom.charAt(0).toUpperCase()+prenom.slice(1).toLowerCase()));
+  var nb=tcMemoVisite('tc-notif-nb'),badge=el('nav-notif-badge');
+  badge.hidden=!nb;badge.textContent=nb||'';
+}
+
+// La cloche des autres pages mène à l'index, qui ouvre alors ses notifications.
+document.addEventListener('click',function(e){
+  if(e.target.closest&&e.target.closest('a.nav-notif[href]')) tcMemoVisite('tc-ouvrir-notif','1');
+});

@@ -3513,6 +3513,7 @@ function _buildImpAlpha(){
   });
   tcBarreRoving(bar);
   tcBarreRovingMaj(bar, bar.querySelector('.alpha-col.active'));
+  tcAlphabetBords(bar);
 }
 function _renderImpPanel(){
   _buildImpAlpha();
@@ -3641,6 +3642,22 @@ window.addEventListener('popstate',function(e){
 
 function getLetterData(l){return DATA?DATA.cineastes.filter(function(c){return c.nom.charAt(0).toUpperCase()===l}):[]}
 
+// Sur téléphone, l'alphabet déborde et se fait glisser : ses lettres
+// s'estompent du côté où il en reste, pour qu'on sache qu'il continue.
+function tcAlphabetBords(bar){
+  function maj(){
+    bar.classList.toggle('suite-gauche',bar.scrollLeft>4);
+    bar.classList.toggle('suite-droite',bar.scrollLeft+bar.clientWidth<bar.scrollWidth-4);
+  }
+  if(!bar._tcBords){
+    bar._tcBords=true;
+    bar.addEventListener('scroll',maj,{passive:true});
+    // La barre peut être construite avant d'être visible : sa largeur vient après.
+    if(typeof window.ResizeObserver==='function')new window.ResizeObserver(maj).observe(bar);
+    else window.addEventListener('resize',maj);
+  }
+  maj();
+}
 function buildAlpha(){
   var bar=document.getElementById('alpha-bar');bar.innerHTML='';
   'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').forEach(function(l){
@@ -3656,6 +3673,7 @@ function buildAlpha(){
   // les lettres avec les fleches (motif standard des barres de boutons).
   tcBarreRoving(bar);
   tcBarreRovingMaj(bar, bar.querySelector('.alpha-col.active'));
+  tcAlphabetBords(bar);
 }
 
 function selectLetter(l){
@@ -3888,6 +3906,7 @@ function updateCurrentUser(){
     currentUserJsonName=found.json_name;
     currentUserContribId=found.id;
     currentUserIsAdmin=!!found.is_admin;
+    document.getElementById('nav-admin').hidden=!currentUserIsAdmin;
     var f2=document.getElementById('filter-non-couvert');if(f2)f2.style.display='';
     if(RAV.miens&&tcRavActif())tcMarquerListePerimee();
     tcRavMajInterface();
@@ -3953,6 +3972,9 @@ function tcRemplirBlocsContributeurs(c,contribsDiv){
   // Quels blocs etaient deplies ? Une reconstruction ne doit pas les refermer.
   var ouverts={};
   contribsDiv.querySelectorAll('.fiche-contrib-block.open').forEach(function(b){ ouverts[b.id]=true; });
+  // Ni faire perdre sa place à qui se déplace au clavier.
+  var ici=document.activeElement&&contribsDiv.contains(document.activeElement)&&document.activeElement.closest('.fiche-contrib-block');
+  var iciId=ici?ici.id:null;
   contribsDiv.innerHTML='';
   (c.tops_contributeurs||[]).slice().sort(function(a,b){
     return tcNbFilmsDuTop(b,c.nom)-tcNbFilmsDuTop(a,c.nom);
@@ -3977,10 +3999,11 @@ function tcRemplirBlocsContributeurs(c,contribsDiv){
       tog.innerHTML='&#9660;';
       header.appendChild(tog);
       block.setAttribute('data-block-id',blockId);
-      header.onclick=function(e){e.stopPropagation();toggleAccordeon(this.parentElement.getAttribute('data-block-id'));};
+      tcRendreActivable(header,function(e){ if(e)e.stopPropagation();toggleAccordeon(blockId); });
+      header.setAttribute('aria-expanded',String(!!ouverts[blockId]));
     } else {
       block.setAttribute('data-contrib-name',t);
-      header.onclick=function(e){e.stopPropagation();openContribDetail(this.parentElement.getAttribute('data-contrib-name'));};
+      tcRendreActivable(header,function(e){ if(e)e.stopPropagation();openContribDetail(t); });
     }
     block.appendChild(header);
     // La liste n'est posee que si les films sont la. Sinon le bloc reste
@@ -4013,6 +4036,7 @@ function tcRemplirBlocsContributeurs(c,contribsDiv){
       block.appendChild(cmWrap);
     }
     contribsDiv.appendChild(block);
+    if(blockId===iciId)header.focus({preventScroll:true});
   });
 }
 
@@ -4118,7 +4142,9 @@ function openFiche(c){
 function toggleAccordeon(id){
   var block=document.getElementById(id);
   if(!block)return;
-  block.classList.toggle('open');
+  var ouvert=block.classList.toggle('open');
+  var entete=block.querySelector('.fiche-contrib-header');
+  if(entete)entete.setAttribute('aria-expanded',String(ouvert));
 }
 
 // ── OUVERTURE / FERMETURE ACCESSIBLES DE LA FICHE ──────────────────────
@@ -4932,6 +4958,7 @@ function tcRenderNotifBadge(){
   var badge=document.getElementById('nav-notif-badge');
   if(!badge)return;
   var unread=TC_NOTIF.list.filter(function(n){return !n.is_read;}).length;
+  tcMemoVisite('tc-notif-nb',unread>99?'99+':unread?String(unread):'');
   if(unread>0){ badge.textContent=unread>99?'99+':String(unread); badge.style.display=''; }
   else{ badge.style.display='none'; }
 }
@@ -5040,7 +5067,9 @@ function tcInitNotifications(){
         TC_NOTIF.list=res.data||[];
         TC_NOTIF.loaded=true;
         tcRenderNotifBadge();
-        if(TC_NOTIF.open)tcRenderNotifPanel();
+        // On arrive d'une autre page en ayant touché sa cloche.
+        if(tcMemoVisite('tc-ouvrir-notif')){ tcMemoVisite('tc-ouvrir-notif','');tcOpenNotifPanel(); }
+        else if(TC_NOTIF.open)tcRenderNotifPanel();
       },function(){});
   }catch(e){}
 }
@@ -6578,8 +6607,8 @@ function renderStatistiques(){
     medTops=sortedTops.length%2!==0?sortedTops[mid]:(sortedTops[mid-1]+sortedTops[mid])/2;
   }
   document.getElementById('stats-secondary').innerHTML=
-    mkSecondary(moyTops.toFixed(1),t('stat_tops_moyenne'))
-    +mkSecondary(medTops.toFixed(1),t('stat_tops_mediane'));
+    mkSecondary(tcUneDecimale(moyTops),t('stat_tops_moyenne'))
+    +mkSecondary(tcUneDecimale(medTops),t('stat_tops_mediane'));
 
   // Le brassage sert à départager au hasard les cinéastes à égalité de tops :
   // le classement change donc d'un passage à l'autre, et c'est voulu. Mais on
@@ -6739,6 +6768,11 @@ function renderFilmsRanking(){
 // séparateur, la langue de la page du reste — et le bandeau est refait à chaque
 // changement de langue (cf. tcAfterLangChange), donc les deux écritures
 // paraissent chacune à leur tour.
+// « 158,0 » en français, « 158.0 » en anglais.
+function tcUneDecimale(n){
+  var anglais=(document.documentElement.getAttribute('lang')||'fr')==='en';
+  return n.toLocaleString(anglais?'en-US':'fr-FR',{minimumFractionDigits:1,maximumFractionDigits:1});
+}
 function statPctRattaches(part,total){
   var anglais=(document.documentElement.getAttribute('lang')||'fr')==='en';
   // Un index vide n'arrive qu'avant l'arrivée des données : le bandeau affiche
@@ -7745,12 +7779,9 @@ if(sessionStorage.getItem('tc-entered') || tcPageDeLAdresse()){ enterSite(); }
       // Construire FAVORIS à partir de cineaste_coeur
       res.data.forEach(function(c){
         if(c.cineaste_coeur && Array.isArray(c.cineaste_coeur) && c.cineaste_coeur.length && c.json_name){
-          FAVORIS[c.json_name] = c.cineaste_coeur.map(function(name){
-            // Convertir "Pier Paolo PASOLINI" → "Pier Paolo Pasolini"
-            return name.replace(/\b([A-ZÀ-Ü]{2,})\b/g, function(m){
-              return m.charAt(0) + m.slice(1).toLowerCase();
-            });
-          });
+          // Écrits comme le cinéphile les a saisis : « Pier Paolo PASOLINI »,
+          // la même casse que dans « Mon profil » et les autres cinéastes.
+          FAVORIS[c.json_name] = c.cineaste_coeur;
         }
         if(c.avatar_url && c.json_name) AVATAR_URLS[c.json_name] = c.avatar_url;
       });
@@ -8053,11 +8084,10 @@ if(sessionStorage.getItem('tc-entered') || tcPageDeLAdresse()){ enterSite(); }
     var link = document.getElementById('nav-submit');
     var prenom = formatPrenomNav(displayName);
     link.innerHTML = buildNavAvatarHtml(currentUserJsonName, displayName) + (prenom || 'Mon espace');
-    link.title = 'Session active';
     link.removeAttribute('href');
-    link.style.cursor = 'default';
-    link.style.opacity = '0.7';
-    link.style.color = '';
+    link.setAttribute('role','button');
+    link.setAttribute('tabindex','0');
+    updateNavAvatar();
     document.getElementById('nav-user-wrap').classList.add('connected');
     document.getElementById('nav-soumettre').style.display = '';
     document.getElementById('nav-mes-tops').style.display = '';
@@ -8068,6 +8098,7 @@ if(sessionStorage.getItem('tc-entered') || tcPageDeLAdresse()){ enterSite(); }
   function updateNavAvatar(){
     if(!currentUserJsonName) return;
     var url = AVATAR_URLS[currentUserJsonName];
+    tcMemoVisite('tc-nav-avatar', url||'');
     if(!url) return;
     var avatarEl = document.querySelector('#nav-submit .nav-user-avatar');
     if(!avatarEl) return;
@@ -8077,11 +8108,11 @@ if(sessionStorage.getItem('tc-entered') || tcPageDeLAdresse()){ enterSite(); }
   function setNavDeconnecte(){
     var link = document.getElementById('nav-submit');
     link.textContent = t('nav_se_connecter');
-    link.title = '';
     link.setAttribute('href', 'submit.html?v=2');
-    link.style.cursor = '';
-    link.style.opacity = '';
-    link.style.color = '';
+    link.removeAttribute('role');
+    link.removeAttribute('tabindex');
+    document.getElementById('nav-admin').hidden = true;
+    tcOublierMembre();
     document.getElementById('nav-user-wrap').classList.remove('connected');
     document.getElementById('nav-soumettre').style.display = 'none';
     document.getElementById('nav-mes-tops').style.display = 'none';
@@ -8121,22 +8152,7 @@ if(sessionStorage.getItem('tc-entered') || tcPageDeLAdresse()){ enterSite(); }
     sbAuth.auth.signOut();
   });
 
-  // Tooltip déconnexion : JS avec délai pour éviter la disparition prématurée
-  (function(){
-    var wrap = document.getElementById('nav-user-wrap');
-    var tip = document.getElementById('nav-logout-tip');
-    var hideTimer;
-    function showTip(){ if(!wrap.classList.contains('connected'))return; clearTimeout(hideTimer); tip.style.display='block'; }
-    function hideTip(){ hideTimer=setTimeout(function(){ tip.style.display='none'; },200); }
-    wrap.addEventListener('mouseenter', showTip);
-    wrap.addEventListener('mouseleave', hideTip);
-    tip.addEventListener('mouseenter', function(){ clearTimeout(hideTimer); });
-    tip.addEventListener('mouseleave', hideTip);
-    // Clavier : l'infobulle n'apparaissait qu'au survol de la souris, donc
-    // se deconnecter etait impossible sans souris. Cf. audit B-01, A-012.
-    wrap.addEventListener('focusin', showTip);
-    wrap.addEventListener('focusout', hideTip);
-  })();
+  tcMenuCompte(document.getElementById('nav-user-wrap'), document.getElementById('nav-menu'));
 })();
 
 // ── TOPS THÉMATIQUES (rendu public + fiche) ──────────────────
@@ -8274,7 +8290,8 @@ function openFicheThematique(themeNom){
       tog.innerHTML = '&#9660;';
       header.appendChild(tog);
       block.setAttribute('data-block-id', blockId);
-      header.onclick = function(e){ e.stopPropagation(); toggleAccordeon(this.parentElement.getAttribute('data-block-id')); };
+      tcRendreActivable(header, function(e){ if(e)e.stopPropagation(); toggleAccordeon(blockId); });
+      header.setAttribute('aria-expanded', 'false');
     }
     block.appendChild(header);
     if(hasFilms){
