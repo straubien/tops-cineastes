@@ -5003,16 +5003,22 @@ li.tc-nc-sep:not(:first-child) { border-top: 0.5px solid var(--border-dark,#d0c8
   .frise-barre { top: 0; height: 9px; }
   .frise-dates { display: none; }
 }
-/* ── LES ASSOCIATIONS : une catégorie, puis ses courants ── */
+/* ── LES ASSOCIATIONS : une catégorie, puis ce qu'elle contient ── */
 .frise-groupe { position: relative; padding: 6px 0; }
 .frise-groupe + .frise-groupe { margin-top: 26px; }
-.frise-groupe .is-categorie .frise-nom { font-size: 21px; color: var(--rouge-texte); }
+.frise-groupe .is-categorie .frise-nom { color: var(--rouge-texte); }
+.frise-corps > .frise-groupe > .is-categorie:first-of-type .frise-nom { font-size: 21px; }
 .frise-voile { position: absolute; top: 0; bottom: 0; right: 0; left: calc(var(--frise-nom) + 16px); pointer-events: none; }
 .frise-voile i { position: absolute; top: 0; bottom: 0; background: rgba(163, 48, 37, 0.08); }
 .dark .frise-voile i { background: rgba(200, 80, 66, 0.16); }
+/* Une catégorie placée dans une autre : un filet rouge réunit ses courants. */
+.frise-groupe .frise-groupe { margin-top: 8px; }
+.frise-groupe .frise-groupe::before { content: ''; position: absolute; top: 12px; bottom: 12px; left: calc(var(--frise-nom) + 7px); width: 2px; background: var(--rouge); pointer-events: none; }
 @media (max-width: 760px) {
   .frise-voile { left: 0; }
-  .frise-groupe .is-categorie .frise-nom { font-size: 19px; }
+  .frise-corps > .frise-groupe > .is-categorie:first-of-type .frise-nom { font-size: 19px; }
+  .frise-groupe .frise-groupe::before { left: 0; }
+  .frise-groupe .frise-groupe .frise-nom { padding-left: 11px; }
 }
 
 /* Les deux couleurs s'expliquent sur les boutons mêmes */

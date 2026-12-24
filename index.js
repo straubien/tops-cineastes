@@ -6464,25 +6464,57 @@ function renderCourantDurees(el,keys){
 }
 
 // ── LA TROISIÈME LECTURE : LES ASSOCIATIONS ───────────────────────────
-// Chaque catégorie, puis les courants que l'administration lui a associés
-// (colonne courants.associes, onglet « Associations » du back-office), sur la
-// même échelle de temps que la chronologie. Le voile rouge derrière un groupe
-// est la durée de la catégorie : on lit d'un coup d'œil quels courants
-// tiennent dedans et lesquels la précèdent.
+// Chaque catégorie, puis ce que l'administration lui a associé (colonne
+// courants.associes, onglet « Associations » du back-office), sur la même
+// échelle de temps que la chronologie. Le voile rouge derrière un groupe est
+// la durée de la catégorie : on lit d'un coup d'œil ce qui tient dedans et ce
+// qui la déborde.
+//
+// Une catégorie peut en contenir une autre. Celle-ci paraît alors DANS le
+// groupe de la première, avec ses propres courants, et non une seconde fois
+// à part. Les courants viennent avant les sous-catégories : placés après, ils
+// sembleraient appartenir à la dernière.
 //
 // `keys` est la liste déjà filtrée des entrées visibles : une entrée sensible,
 // sans cinéaste ou supprimée du catalogue ne paraît donc pas ici non plus.
-// Une catégorie sans courant associé n'est pas montrée.
+// Une catégorie sans association n'est pas montrée.
 function tcFriseAssociations(keys){
-  return keys.filter(function(k){return tcCourantType(Number(k))==='categorie';}).map(function(k){
-    var r=(_TC_COURANTS_CACHE&&_TC_COURANTS_CACHE[k])||{};
-    var lies={};
+  var estCategorie=function(k){return tcCourantType(Number(k))==='categorie';};
+  var contenu={},placee={},montree={};
+  keys.filter(estCategorie).forEach(function(k){
+    var r=(_TC_COURANTS_CACHE&&_TC_COURANTS_CACHE[k])||{},lies={};
     (r.associes||[]).forEach(function(id){lies[Number(id)]=true;});
     // On parcourt `keys` et non `associes` : l'ordre reste le chronologique.
-    return {categorie:k,courants:keys.filter(function(c){
-      return lies[Number(c)]&&tcCourantType(Number(c))!=='categorie';
-    })};
-  }).filter(function(g){return g.courants.length;});
+    contenu[k]=keys.filter(function(c){return lies[Number(c)]&&Number(c)!==Number(k);});
+    contenu[k].forEach(function(c){placee[c]=true;});
+  });
+  // `chemin` : les catégories déjà ouvertes au-dessus. L'administration refuse
+  // les boucles ; si la base en contenait une, elle s'arrêterait ici.
+  var groupe=function(k,chemin){
+    montree[k]=true;
+    chemin=chemin.concat(k);
+    return {categorie:k,
+      courants:contenu[k].filter(function(c){return !estCategorie(c);}),
+      groupes:contenu[k].filter(function(c){return estCategorie(c)&&chemin.indexOf(c)===-1;})
+        .map(function(c){return groupe(c,chemin);})};
+  };
+  var pleines=keys.filter(function(k){return contenu[k]&&contenu[k].length;});
+  var racines=pleines.filter(function(k){return !placee[k];}).map(function(k){return groupe(k,[]);});
+  pleines.forEach(function(k){if(!montree[k])racines.push(groupe(k,[]));});
+  return racines;
+}
+function tcFriseGroupeHtml(g,ech){
+  var r=(_TC_COURANTS_CACHE&&_TC_COURANTS_CACHE[g.categorie])||{},voile='';
+  if(!g.courants.length&&!g.groupes.length)return tcFriseLigneHtml(g.categorie,ech);
+  if(r.annee_debut){
+    var x1=ech.pos(r.annee_debut),x2=r.annee_fin?ech.pos(r.annee_fin+1):100;
+    voile='<div class="frise-voile" aria-hidden="true"><i style="left:'+x1.toFixed(2)+'%;width:'+(x2-x1).toFixed(2)+'%"></i></div>';
+  }
+  return '<div class="frise-groupe" role="group" aria-label="'+escapeHtml(tcCourantLabel(Number(g.categorie)))+'">'+voile
+    +tcFriseLigneHtml(g.categorie,ech)
+    +g.courants.map(function(k){return tcFriseLigneHtml(k,ech);}).join('')
+    +g.groupes.map(function(s){return tcFriseGroupeHtml(s,ech);}).join('')
+  +'</div>';
 }
 var _tcAssociationsSignature=null;
 function renderCourantAssociations(el,groupes,keys){
@@ -6492,17 +6524,7 @@ function renderCourantAssociations(el,groupes,keys){
   if(signature===_tcAssociationsSignature&&el.children.length)return;
   _tcAssociationsSignature=signature;
   var ech=tcFriseEchelle(keys);
-  tcFrisePoser(el,ech,groupes.map(function(g){
-    var r=(_TC_COURANTS_CACHE&&_TC_COURANTS_CACHE[g.categorie])||{},voile='';
-    if(r.annee_debut){
-      var x1=ech.pos(r.annee_debut),x2=r.annee_fin?ech.pos(r.annee_fin+1):100;
-      voile='<div class="frise-voile" aria-hidden="true"><i style="left:'+x1.toFixed(2)+'%;width:'+(x2-x1).toFixed(2)+'%"></i></div>';
-    }
-    return '<div class="frise-groupe" role="group" aria-label="'+escapeHtml(tcCourantLabel(Number(g.categorie)))+'">'+voile
-      +tcFriseLigneHtml(g.categorie,ech)
-      +g.courants.map(function(k){return tcFriseLigneHtml(k,ech);}).join('')
-    +'</div>';
-  }).join(''));
+  tcFrisePoser(el,ech,groupes.map(function(g){return tcFriseGroupeHtml(g,ech);}).join(''));
 }
 
 var _tcDureesSignature=null;

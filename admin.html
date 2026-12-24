@@ -79,24 +79,41 @@
       Pensez à lever le blocage dans l'onglet « Réglages » une fois les rattachements terminés.
     </div>
 
-    <!-- Tabs -->
-    <div class="tabs">
-      <button class="tab active" data-tab="dashboard">Tableau de bord</button>
-      <button class="tab" data-tab="import">Import manuel</button>
-      <button class="tab" data-tab="submissions">Soumissions</button>
-      <button class="tab" data-tab="propositions">Propositions cinéastes</button>
-      <button class="tab" data-tab="comments">Commentaires</button>
-      <button class="tab" data-tab="fiche">Fiche cinéaste</button>
-      <button class="tab" data-tab="thematiques">Tops thématiques</button>
-      <button class="tab" data-tab="courants">Courants</button>
-      <button class="tab" data-tab="courants-gestion">Gestion des courants</button>
-      <button class="tab" data-tab="courants-associations">Associations</button>
-      <button class="tab" data-tab="courants-types">Types d'entrée</button>
-      <button class="tab" data-tab="statistiques">Statistiques</button>
-      <button class="tab" data-tab="activite">Activité</button>
-      <button class="tab" data-tab="reglages">Réglages</button>
-      <button class="tab" data-tab="mur">Mur d'accueil</button>
-    </div>
+    <button type="button" class="adm-menu-btn" id="adm-menu-btn" aria-expanded="false" aria-controls="adm-nav"><span id="adm-menu-titre">Tableau de bord</span><span class="adm-n" id="adm-menu-n" hidden></span></button>
+    <!-- La navigation : les mêmes quinze sections, rangées par usage. Les
+         compteurs reprennent ceux du tableau de bord, sans lecture de plus. -->
+    <nav class="tabs adm-nav" id="adm-nav" aria-label="Sections de l'administration">
+      <div class="adm-groupe">
+        <button class="tab active" data-tab="dashboard"><span>Tableau de bord</span></button>
+      </div>
+      <div class="adm-groupe">
+        <div class="adm-groupe-titre">À traiter</div>
+        <button class="tab" data-tab="submissions"><span>Soumissions</span><span class="adm-n" data-compteur="submissions" hidden></span></button>
+        <button class="tab" data-tab="propositions"><span>Propositions de cinéastes</span><span class="adm-n" data-compteur="propositions" hidden></span></button>
+        <button class="tab" data-tab="courants"><span>Propositions de courants</span><span class="adm-n" data-compteur="courants" hidden></span></button>
+        <button class="tab" data-tab="thematiques"><span>Tops thématiques</span><span class="adm-n" data-compteur="thematiques" hidden></span></button>
+        <button class="tab" data-tab="comments"><span>Commentaires</span></button>
+      </div>
+      <div class="adm-groupe">
+        <div class="adm-groupe-titre">Catalogue</div>
+        <button class="tab" data-tab="fiche"><span>Fiche cinéaste</span></button>
+        <button class="tab" data-tab="courants-gestion"><span>Gestion des courants</span></button>
+        <button class="tab" data-tab="courants-associations"><span>Associations</span></button>
+        <button class="tab" data-tab="courants-types"><span>Types d'entrée</span></button>
+        <button class="tab" data-tab="import"><span>Import manuel</span></button>
+      </div>
+      <div class="adm-groupe">
+        <div class="adm-groupe-titre">Suivi</div>
+        <button class="tab" data-tab="statistiques"><span>Statistiques</span></button>
+        <button class="tab" data-tab="activite"><span>Activité</span></button>
+      </div>
+      <div class="adm-groupe">
+        <div class="adm-groupe-titre">Site</div>
+        <button class="tab" data-tab="mur"><span>Mur d'accueil</span></button>
+        <button class="tab" data-tab="reglages"><span>Réglages</span></button>
+      </div>
+    </nav>
+    <div class="adm-contenu">
 
     <!-- ── TAB 1 : DASHBOARD ── -->
     <div class="tab-panel visible" id="panel-dashboard">
@@ -186,9 +203,10 @@
       <div class="section-title">Soumissions</div>
       <div class="sub-filters">
         <!-- CORRECTIF BUG 1 : ajout du filtre "Rejetés" -->
-        <button class="sub-filter" data-filter="approved">Validés</button>
         <button class="sub-filter active" data-filter="pending">En attente</button>
+        <button class="sub-filter" data-filter="approved">Validés</button>
         <button class="sub-filter" data-filter="rejected">Rejetés</button>
+        <input type="search" class="autocomplete-input adm-recherche" id="submissions-recherche" aria-label="Rechercher un cinéaste" placeholder="Rechercher un cinéaste…" autocomplete="off" hidden>
       </div>
       <div id="submissions-error" style="display:none;color:#fff;background:var(--rouge);padding:10px 16px;margin-bottom:1rem;font-size:15px;"></div>
       <div id="submissions-truncated-warning" style="display:none;color:#555;background:#f4f0e8;padding:8px 16px;margin-bottom:1rem;font-size:13px;border-radius:4px;"></div>
@@ -210,8 +228,9 @@
     <div class="tab-panel" id="panel-propositions">
       <div class="section-title">Propositions d'ajout de cinéastes</div>
       <div class="sub-filters">
-        <button class="sub-filter" data-prop-filter="approved">Validés</button>
         <button class="sub-filter active" data-prop-filter="pending">En attente</button>
+        <button class="sub-filter" data-prop-filter="approved">Validés</button>
+        <input type="search" class="autocomplete-input adm-recherche" id="propositions-recherche" aria-label="Rechercher un cinéaste" placeholder="Rechercher un cinéaste…" autocomplete="off" hidden>
       </div>
       <div id="propositions-list"></div>
     </div>
@@ -245,6 +264,7 @@
          recherche placé juste au-dessus, il se confondait avec lui. -->
     <div class="tab-panel" id="panel-fiche">
       <div class="section-title">Fiche cinéaste — toutes les données</div>
+      <details class="adm-aide"><summary>Mode d'emploi</summary>
       <div style="font-size:13px;color:var(--brun-pale);margin-bottom:1rem;max-width:720px;">
         Un seul endroit pour piloter une ligne de la table <em>cineastes</em>&nbsp;: nom, dates,
         statut, pays de carrière, photo TMDB, lien Facebook, et les quatre emplacements de
@@ -258,6 +278,7 @@
         l'œuvre s'est faite — et non la nationalité&nbsp;: le second sert aux carrières en deux
         temps (Sirk, Tarkovski…), pas aux doubles nationalités.
       </div>
+      </details>
 
       <!-- « Rechercher un cinéaste », et non plus « Cinéaste » : ce champ-ci
            OUVRE une fiche, celui du renommage la RENOMME, et les deux
@@ -334,16 +355,6 @@
     <div class="tab-panel" id="panel-thematiques">
       <div class="section-title">Tops thématiques — modération</div>
 
-      <div class="admin-create-thematic" style="background:var(--bg-card,#1a1a2e);border:1px solid var(--border,#333);border-radius:8px;padding:16px 20px;margin-bottom:1.5rem;">
-        <div style="font-weight:600;margin-bottom:10px;font-size:15px;">Créer un nouveau thème</div>
-        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
-          <input type="text" id="new-thematic-nom" aria-label="Nom du nouveau thème" placeholder="Nom du thème (ex. : Giallo, Nouveau Cinéma Argentin…)"
-            style="flex:1;min-width:200px;padding:8px 12px;border-radius:6px;border:1px solid var(--border,#555);background:var(--bg,#111);color:inherit;font-size:14px;" />
-          <button id="btn-create-thematic" style="padding:8px 18px;border-radius:6px;background:var(--vert,#27ae60);border:none;cursor:pointer;font-size:14px;white-space:nowrap;">Créer</button>
-        </div>
-        <div id="thematiques-create-error" style="display:none;color:var(--rouge-texte,#e74c3c);font-size:13px;margin-top:8px;"></div>
-      </div>
-
       <div class="sub-filters" id="thematiques-filters">
         <button class="sub-filter active" data-thematic-filter="pending">En attente</button>
         <button class="sub-filter" data-thematic-filter="approved">Validés</button>
@@ -351,6 +362,13 @@
       </div>
       <div id="thematiques-error" style="display:none;color:#fff;background:var(--rouge);padding:10px 16px;margin-bottom:1rem;font-size:15px;"></div>
       <div id="thematiques-list"></div>
+
+      <div class="section-title adm-suite">Créer un nouveau thème</div>
+      <div class="adm-creation">
+        <input type="text" class="autocomplete-input" id="new-thematic-nom" aria-label="Nom du nouveau thème" placeholder="ex. Giallo, Nouveau Cinéma argentin…">
+        <button class="btn-primary" id="btn-create-thematic">Créer</button>
+      </div>
+      <div id="thematiques-create-error" style="display:none;color:var(--rouge-texte);font-size:15px;margin-top:8px;"></div>
     </div>
 
     <!-- ── TAB 8 : COURANTS ── -->
@@ -361,6 +379,7 @@
         <button class="sub-filter active" data-courant-filter="pending">En attente</button>
         <button class="sub-filter" data-courant-filter="approved">Validés</button>
         <button class="sub-filter" data-courant-filter="rejected">Rejetés</button>
+        <input type="search" class="autocomplete-input adm-recherche" id="courants-recherche" aria-label="Rechercher un cinéaste" placeholder="Rechercher un cinéaste…" autocomplete="off" hidden>
       </div>
       <div id="courants-error" style="display:none;color:#fff;background:var(--rouge);padding:10px 16px;margin-bottom:1rem;font-size:15px;"></div>
       <div id="courants-list"></div>
@@ -373,6 +392,7 @@
            onglet-ci ne s'occupe plus que du CATALOGUE de référence, c'est-à-dire
            des courants eux-mêmes, indépendamment de qui s'y rattache. -->
       <div class="section-title">Catalogue des courants (référence, bilingue)</div>
+      <details class="adm-aide"><summary>Mode d'emploi</summary>
       <div style="font-size:13px;color:var(--brun-pale);margin-bottom:1rem;">
         Ajoutez ici un courant avant qu'il ne soit proposable dans « Mes tops » ou affectable à une fiche cinéaste.
         Les noms français et anglais des entrées existantes sont modifiables ci-dessous ; renommer une entrée
@@ -395,7 +415,9 @@
         et le back-office, lui, affiche toujours tout — sans quoi l'éditeur de rattachements effacerait au premier
         enregistrement un courant qu'il ne voit pas.
       </div>
+      </details>
 
+      <details class="adm-ajout"><summary>Ajouter un courant au catalogue</summary>
       <div class="import-form">
         <div class="courant-gestion-fields">
           <div class="field-wrap">
@@ -426,29 +448,33 @@
         </div>
         <button class="btn-primary" id="courant-gestion-btn-add">Ajouter au catalogue</button>
       </div>
+      </details>
 
       <div id="courant-gestion-error" style="display:none;color:#fff;background:var(--rouge);padding:10px 16px;margin:1rem 0;font-size:15px;"></div>
-      <div class="section-title" style="margin-top:1.5rem;">Courants existants</div>
+      <div class="adm-ligne-titre">
+        <div class="section-title">Courants existants</div>
+        <input type="search" class="autocomplete-input adm-recherche" id="courant-gestion-recherche" aria-label="Rechercher un courant" placeholder="Rechercher un courant…" autocomplete="off">
+      </div>
       <!-- La barre de lettres : elle réduit la liste à une initiale du nom
            français. Remplie par admin.js à chaque rendu du catalogue
            (renderCourantGestionLettres) ; seules les initiales réellement
            présentes y figurent. -->
       <div class="sub-filters courant-lettres" id="courant-gestion-lettres" role="group" aria-label="Filtrer le catalogue par initiale"></div>
-      <div class="courant-gestion-list-head">
-        <span>Type</span><span>Drapeau</span><span>Nom (français)</span><span>Nom (anglais)</span><span>Pays</span><span>Début</span><span>Fin</span><span>Sensible</span><span></span>
-      </div>
       <div id="courant-gestion-list"></div>
     </div>
 
     <!-- ── ASSOCIATIONS : une catégorie, ses courants (troisième frise) ── -->
     <div class="tab-panel" id="panel-courants-associations">
-      <div class="section-title">Associer les catégories aux courants</div>
+      <div class="section-title">Associer courants et catégories</div>
+      <details class="adm-aide"><summary>Mode d'emploi</summary>
       <div style="font-size:13px;color:var(--brun-pale);margin-bottom:1rem;">
-        Chaque catégorie peut être associée à un ou plusieurs courants, et un même courant peut l'être à plusieurs
-        catégories. Ces associations dessinent la frise <strong>Associations</strong> de la page
+        Chaque catégorie peut contenir un ou plusieurs courants, et d'autres catégories. Une même entrée peut être
+        placée dans plusieurs catégories. Ces associations dessinent la frise <strong>Associations</strong> de la page
         <em>Statistiques</em>. Elles ne modifient aucune fiche de cinéaste.<br>
-        Une catégorie sans courant associé n'apparaît pas dans cette frise.
+        Une catégorie placée dans une autre apparaît à l'intérieur de celle-ci, avec ses propres courants.
+        Une catégorie sans association n'apparaît pas dans cette frise.
       </div>
+      </details>
       <div id="courant-assoc-error" style="display:none;color:#fff;background:var(--rouge);padding:10px 16px;margin:1rem 0;font-size:15px;"></div>
       <div id="courant-assoc-list"></div>
     </div>
@@ -456,6 +482,7 @@
     <!-- ── TAB 10 : LES TYPES D'ENTRÉE (courant, catégorie, école, collectif…) ── -->
     <div class="tab-panel" id="panel-courants-types">
       <div class="section-title">Types d'entrée</div>
+      <details class="adm-aide"><summary>Mode d'emploi</summary>
       <div style="font-size:13px;color:var(--brun-pale);margin-bottom:1rem;">
         « Courant » et « Catégorie » n'étaient pas des données mais deux valeurs figées dans la base : ajouter
         « École » ou « Studio » demandait d'y toucher. Ce sont désormais des lignes modifiables ici.<br>
@@ -464,6 +491,7 @@
         exactement comme un courant. Les deux types de base peuvent être renommés, mais pas supprimés ;
         un type encore affecté à un cinéaste non plus.
       </div>
+      </details>
 
       <div class="import-form">
         <div class="courant-gestion-fields">
@@ -504,6 +532,7 @@
     <!-- ── TAB 11 : STATISTIQUES ── -->
     <div class="tab-panel" id="panel-statistiques">
       <div class="section-title">Cinéastes rattachés aux catégories et courants</div>
+      <details class="adm-aide"><summary>Mode d'emploi</summary>
       <div style="font-size:13px;color:var(--brun-pale);margin-bottom:1rem;">
         Nombre de fiches cinéaste où chaque courant / catégorie du catalogue est affecté
         (colonnes courant, courant 2 ou courant 3). Se met à jour automatiquement.
@@ -511,6 +540,7 @@
         échelle&nbsp;: comparer une entrée à 240 fiches et une entrée à 7 sur la même règle ne
         montrait plus rien. Le dernier palier, replié, liste ce qui n'est rattaché à aucune fiche.
       </div>
+      </details>
       <div id="stats-error" style="display:none;color:#fff;background:var(--rouge);padding:10px 16px;margin-bottom:1rem;font-size:15px;"></div>
 
       <div id="stats-chart" class="stats-chart"></div>
@@ -527,6 +557,7 @@
          tableau de détail. ── -->
     <div class="tab-panel" id="panel-activite">
       <div class="section-title">Activité des cinéphiles</div>
+      <details class="adm-aide"><summary>Comment lire ces chiffres</summary>
       <p class="act-intro">
         Qui vient sur le site, à quelle fréquence, et ce qu'il y fait : les connexions,
         le Jeu du photogramme, les propositions et les commentaires.
@@ -545,6 +576,7 @@
         n'existe nulle part et ne peut pas être reconstitué. Toutes les autres colonnes,
         elles, remontent bien à la création du site.
       </p>
+      </details>
       <div id="activite-error" style="display:none;color:#fff;background:var(--rouge);padding:10px 16px;margin-bottom:1rem;font-size:15px;"></div>
       <div id="activite-vue"></div>
     </div>
@@ -556,7 +588,7 @@
            l'afficher ou non (initReglagesVerrou), d'où le display:none initial. -->
       <div id="reglages-verrou-wrap" style="display:none;">
         <div class="section-title">Blocage temporaire des validations</div>
-        <div style="font-size:13px;color:var(--brun-pale);margin-bottom:1.2rem;max-width:640px;">
+        <div style="font-size:15px;line-height:1.5;color:var(--brun-pale);margin-bottom:1.2rem;max-width:640px;">
           Le temps d'une séance de rattachements, suspend tous les gestes de modération de
           Thoracentèse RUBIS — soumissions, propositions de cinéastes, tops thématiques,
           courants, import manuel. À chaque tentative, il lit le message qui lui explique
@@ -575,7 +607,7 @@
         <div style="height:2.4rem;"></div>
       </div>
       <div class="section-title">Onglet public « Affinités » — calcul du pourcentage</div>
-      <div style="font-size:13px;color:var(--brun-pale);margin-bottom:1.2rem;max-width:640px;">
+      <div style="font-size:15px;line-height:1.5;color:var(--brun-pale);margin-bottom:1.2rem;max-width:640px;">
         Détermine comment se calcule le « % d'affinité » affiché entre deux cinéphiles comparés.
         Le score brut (points communs pondérés ★★/★/•) reste toujours le même ; seule la façon
         de le ramener à un pourcentage change.
@@ -596,7 +628,7 @@
       <div id="reglages-error" style="display:none;color:#fff;background:var(--rouge);padding:10px 16px;margin:1rem 0;font-size:15px;max-width:520px;"></div>
 
       <div class="section-title" style="margin-top:2rem;">Poids des points communs (score brut)</div>
-      <div style="font-size:13px;color:var(--brun-pale);margin-bottom:1.2rem;max-width:640px;">
+      <div style="font-size:15px;line-height:1.5;color:var(--brun-pale);margin-bottom:1.2rem;max-width:640px;">
         Détermine le nombre de points ajouté au score brut pour chaque point commun trouvé, selon
         son type. Ce score brut est ensuite ramené en pourcentage par la méthode de calcul ci-dessus.
       </div>
@@ -658,6 +690,7 @@
       <div id="mur-error" style="display:none;color:#fff;background:var(--rouge);padding:10px 16px;margin:1rem 0;font-size:15px;max-width:640px;"></div>
     </div>
 
+    </div><!-- /adm-contenu -->
   </div>
 </div>
 

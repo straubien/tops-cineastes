@@ -156,7 +156,13 @@ tcWithRetryTimeout(function(){ return loadAllCineastesAdmin(0, 1000); }).then(fu
   rows = rows || [];
   DATA = { cineastes: rows };
   cineastesIndex = rows.map(function(c){ return c&&c.nom; }).filter(function(n){ return typeof n==='string'; });
-  if(currentUser){ renderDashboard(); populateContribSelect(); }
+  if(currentUser){
+    renderDashboard();
+    populateContribSelect();
+    // Les places proposées se lisent sur la fiche : les cartes dessinées avant
+    // l'arrivée de l'index sont refaites, sans rien relire.
+    if(_courantRows && _courantFilter === 'pending') renderCourantProposals(_courantRows);
+  }
 });
 
 // Catalogue des courants (id -> libellés FR/EN), nécessaire pour afficher les
@@ -233,7 +239,7 @@ async function onLogin(user){
   document.getElementById('section-admin').style.display = 'block';
   document.getElementById('header-user').style.display = 'block';
   document.getElementById('btn-logout').style.display = 'block';
-  if(location.hash !== '#dashboard') history.pushState(null, '', '#dashboard');
+  var ongletDemande = location.hash.slice(1);
   document.getElementById('header-name').textContent = res.data.display_name;
 
   // Blocage temporaire des validations : la section de réglage n'apparaît pas
@@ -248,6 +254,7 @@ async function onLogin(user){
   loadProposals();
   startDashboardAutoRefresh();
   startStatsAutoRefresh();
+  if(!admOuvrirOnglet(ongletDemande)) admOuvrirOnglet('dashboard');
 }
 
 // Rafraîchit automatiquement le dashboard pour refléter les changements Supabase
@@ -295,12 +302,127 @@ tcSyncAuthHashOnPopstate('#dashboard', function(){ return !!currentContributor; 
 // ═══════════════════════════════════════════════════════════════
 // TABS
 // ═══════════════════════════════════════════════════════════════
+// Chaque section a son adresse (admin.html#submissions) : un rechargement
+// revient où l'on était, et le bouton Retour du navigateur passe d'une section
+// à la précédente au lieu de quitter l'administration.
+var _admDepuisHistorique = false;
+function admBoutonOnglet(clef){
+  return /^[a-z-]+$/.test(clef || '') ? document.querySelector('.tab[data-tab="' + clef + '"]') : null;
+}
+function admOuvrirOnglet(clef){
+  var b = admBoutonOnglet(clef);
+  if(b) b.click();
+  return !!b;
+}
+function admOngletOuvert(tab){
+  var adresse = '#' + tab.getAttribute('data-tab');
+  if(!_admDepuisHistorique && location.hash !== adresse) history.pushState(null, '', adresse);
+  document.querySelectorAll('.tab').forEach(function(t){
+    if(t === tab) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current');
+  });
+  document.getElementById('adm-menu-titre').textContent = tab.firstElementChild.textContent;
+  admMenu(false);
+  window.scrollTo(0, 0);
+}
+function admMenu(ouvert){
+  document.getElementById('adm-nav').classList.toggle('ouvert', ouvert);
+  document.getElementById('adm-menu-btn').setAttribute('aria-expanded', ouvert ? 'true' : 'false');
+}
+document.getElementById('adm-menu-btn').addEventListener('click', function(){
+  admMenu(this.getAttribute('aria-expanded') !== 'true');
+});
+window.addEventListener('popstate', function(){
+  if(!currentContributor) return;
+  _admDepuisHistorique = true;
+  admOuvrirOnglet(location.hash.slice(1));
+  _admDepuisHistorique = false;
+});
+
+// Les compteurs de la navigation : ceux que le tableau de bord vient de lire.
+function admCompteurs(parOnglet){
+  var total = 0;
+  document.querySelectorAll('[data-compteur]').forEach(function(el){
+    var n = parOnglet[el.getAttribute('data-compteur')] || 0;
+    total += n;
+    el.textContent = n;
+    el.hidden = !n;
+  });
+  var t = document.getElementById('adm-menu-n');
+  t.textContent = total + ' à traiter';
+  t.hidden = !total;
+}
+
+// ── CE QUE PARTAGENT LES FILES DE MODÉRATION ──────────────────────────────
+// Une carte traitée quitte la liste, et la liste reste où elle est : rien
+// n'est relu, le défilement et les autres cartes ouvertes ne bougent pas. Le
+// focus passe au bouton « Valider » de la carte suivante.
+function admRetirerCarte(card, messageVide){
+  if(!card || !card.parentNode) return;
+  var liste = card.parentNode;
+  var suivante = card.nextElementSibling || card.previousElementSibling;
+  card.remove();
+  if(!liste.children.length){
+    liste.innerHTML = '<div class="empty-state">' + messageVide + '</div>';
+    return;
+  }
+  var b = suivante && suivante.querySelector('.btn-approve, .prop-btn-approve');
+  if(b) b.focus({ preventScroll: true });
+}
+// Les boutons d'une carte en attente se tiennent dans son en-tête, à la place
+// de la pastille « En attente » que le filtre dit déjà : toujours au même
+// endroit, quelle que soit la longueur du top.
+function admActionsEnTete(header, actions){
+  var pastille = header.querySelector('.submission-status');
+  if(pastille) pastille.remove();
+  actions.classList.add('en-tete');
+  actions.addEventListener('click', function(e){ e.stopPropagation(); });
+  header.appendChild(actions);
+}
+// Une recherche dans l'historique : le nom est d'abord retrouvé dans l'index
+// déjà en mémoire (donc sans souci d'accents), et seules les lignes de ces
+// cinéastes-là sont demandées à la base.
+var ADM_HISTORIQUE = 50;
+function admNomsCherches(texte){
+  var q = normStr(texte.trim());
+  if(q.length < 2) return null;
+  return cineastesIndex.filter(function(n){
+    if(normStr(n).indexOf(q) !== -1) return true;
+    var p = n.split(', ');
+    return p.length === 2 && normStr(p[1] + ' ' + p[0]).indexOf(q) !== -1;
+  }).slice(0, 40);
+}
+function admBrancherRecherche(id, charger){
+  var el = document.getElementById(id), attente;
+  el.addEventListener('input', function(){
+    clearTimeout(attente);
+    attente = setTimeout(charger, 350);
+  });
+}
+function admRecherche(id){ return document.getElementById(id).value; }
+function admMontrerRecherche(id, visible){ document.getElementById(id).hidden = !visible; }
+function admNoteHistorique(container, nb, texte){
+  if(nb < ADM_HISTORIQUE) return;
+  var p = document.createElement('p');
+  p.className = 'adm-note-liste';
+  p.textContent = 'Les ' + ADM_HISTORIQUE + (texte ? ' premiers résultats. Précisez le nom pour réduire la liste.'
+    : ' plus récents. Pour retrouver un élément plus ancien, cherchez le cinéaste.');
+  container.appendChild(p);
+}
+
+// Une saisie non enregistrée retient la page : fermer l'onglet du navigateur
+// ou recharger demande confirmation.
+window.addEventListener('beforeunload', function(e){
+  if(!currentContributor) return;
+  if(document.querySelector('#section-admin .a-modifs') || ficheSlotsModifies()){ e.preventDefault(); e.returnValue = ''; }
+});
+
 document.querySelectorAll('.tab').forEach(function(tab){
   tab.addEventListener('click', function(){
     document.querySelectorAll('.tab').forEach(function(t){ t.classList.remove('active'); });
     document.querySelectorAll('.tab-panel').forEach(function(p){ p.classList.remove('visible'); });
     tab.classList.add('active');
     document.getElementById('panel-' + tab.getAttribute('data-tab')).classList.add('visible');
+    admOngletOuvert(tab);
     isDashboardTabActive = tab.getAttribute('data-tab') === 'dashboard';
     isStatsTabActive = tab.getAttribute('data-tab') === 'statistiques';
     if(isDashboardTabActive) renderDashboard();
@@ -311,7 +433,8 @@ document.querySelectorAll('.tab').forEach(function(tab){
     // Les TYPES d'abord : le catalogue des courants s'en sert pour remplir
     // ses sélecteurs. Les deux lectures partent en parallèle, et chacune
     // redessine ce qui la concerne quand elle revient.
-    if(tab.getAttribute('data-tab') === 'courants-gestion'){ loadCourantTypes(); loadCourantCatalogue(); }
+    if(tab.getAttribute('data-tab') === 'courants-gestion'){ loadCourantTypes();
+      loadCourantCatalogue(); }
     if(tab.getAttribute('data-tab') === 'courants-associations') loadCourantAssociations();
     // Onglet « Types d'entrée » : il ne lit que sa propre table.
     if(tab.getAttribute('data-tab') === 'courants-types') loadCourantTypes();
@@ -330,6 +453,22 @@ document.querySelectorAll('.tab').forEach(function(tab){
 // ═══════════════════════════════════════════════════════════════
 // DASHBOARD
 // ═══════════════════════════════════════════════════════════════
+// Une soumission arrivée pendant que la page est ouverte : le tableau de bord
+// la comptait, la liste ne la montrait pas. La file n'est relue que si le
+// compte a changé, et jamais pendant qu'une correction est en cours.
+var _admDernierCompte = {};
+function admSuivreFiles(n){
+  [['submissions', 'submissions-list', allSubmissions, loadSubmissions, _subsPretes],
+   ['propositions', 'propositions-list', allProposals, loadProposals, _propsPretes]].forEach(function(f){
+    if(!f[4]) return;
+    var ici = f[2].filter(function(x){ return x.status === 'pending'; }).length;
+    if(n[f[0]] === ici || _admDernierCompte[f[0]] === n[f[0]]) return;
+    if(document.querySelector('#' + f[1] + ' .a-modifs')) return;
+    _admDernierCompte[f[0]] = n[f[0]];
+    f[3]();
+  });
+}
+
 // ── Files d'attente de modération affichées sur le tableau de bord ──
 var DASH_QUEUES = [
   { table: 'submissions',        label: 'Soumissions de tops',  tab: 'submissions' },
@@ -479,10 +618,12 @@ async function renderDashboard(force){
   }));
   var queueGrid = document.getElementById('dash-queue-grid');
   queueGrid.innerHTML = '';
+  var parOnglet = {};
   DASH_QUEUES.forEach(function(q, i){
     var res = queueCounts[i];
     if(res && res.error) dashCountError = true;
     var n = (res && res.count) || 0;
+    parOnglet[q.tab] = n;
     var card = document.createElement('button');
     card.type = 'button';
     card.className = 'dash-queue-card' + (n > 0 ? ' has-pending' : '');
@@ -493,6 +634,9 @@ async function renderDashboard(force){
     });
     queueGrid.appendChild(card);
   });
+
+  admCompteurs(parOnglet);
+  if(!dashCountError) admSuivreFiles(parOnglet);
 
   var warnMsgs = [];
   if(jsonWarnings.length) warnMsgs.push('⚠ Fichier(s) JSON inaccessible(s) : ' + jsonWarnings.join(', ') + ' — comptages partiels.');
@@ -747,14 +891,33 @@ document.getElementById('btn-reset-import').addEventListener('click', function()
 // ═══════════════════════════════════════════════════════════════
 // FENETRE DE CONFIRMATION GENERIQUE
 // ═══════════════════════════════════════════════════════════════
-function showConfirmModal(message, onConfirm){
+// `opts` : { oui: le verbe du bouton, danger: true pour un geste qui supprime }.
+// Un geste ordinaire donne le focus au bouton d'action : Entrée confirme. Un
+// geste qui supprime le donne à « Annuler », et son bouton est rouge. Échap
+// ferme dans les deux cas.
+function showConfirmModal(message, onConfirm, opts){
+  opts = opts || {};
+  var avant = document.activeElement;
   var overlay = document.createElement('div');
   overlay.className = 'confirm-overlay';
   var box = document.createElement('div');
-  box.className = 'confirm-box';
-  var msg = document.createElement('p');
-  msg.className = 'confirm-message';
-  msg.textContent = message;
+  box.className = 'confirm-box' + (opts.danger ? ' danger' : '');
+  box.setAttribute('role', 'alertdialog');
+  box.setAttribute('aria-modal', 'true');
+  // La question en tête, le détail dessous : le premier paragraphe est ce
+  // qu'on doit lire, le reste ce qu'on vérifie.
+  var coupe = message.indexOf('\n\n');
+  var titre = document.createElement('p');
+  titre.className = 'confirm-titre';
+  titre.textContent = coupe === -1 ? message : message.slice(0, coupe);
+  box.setAttribute('aria-label', titre.textContent);
+  box.appendChild(titre);
+  if(coupe !== -1){
+    var msg = document.createElement('p');
+    msg.className = 'confirm-message';
+    msg.textContent = message.slice(coupe + 2);
+    box.appendChild(msg);
+  }
   var actions = document.createElement('div');
   actions.className = 'confirm-actions';
   var noBtn = document.createElement('button');
@@ -762,17 +925,27 @@ function showConfirmModal(message, onConfirm){
   noBtn.textContent = 'Annuler';
   var yesBtn = document.createElement('button');
   yesBtn.className = 'confirm-btn-yes';
-  yesBtn.textContent = 'Confirmer';
-  function close(){ if(overlay.parentNode) document.body.removeChild(overlay); }
+  yesBtn.textContent = opts.oui || 'Confirmer';
+  function close(){
+    document.removeEventListener('keydown', touche, true);
+    if(overlay.parentNode) document.body.removeChild(overlay);
+    if(avant && avant.isConnected && avant.focus) avant.focus({ preventScroll: true });
+  }
+  function touche(e){
+    if(e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); close(); }
+    // Le focus reste entre les deux boutons tant que la fenêtre est ouverte.
+    if(e.key === 'Tab'){ e.preventDefault(); (document.activeElement === noBtn ? yesBtn : noBtn).focus(); }
+  }
   noBtn.addEventListener('click', close);
   overlay.addEventListener('click', function(e){ if(e.target === overlay) close(); });
   yesBtn.addEventListener('click', function(){ close(); onConfirm(); });
+  document.addEventListener('keydown', touche, true);
   actions.appendChild(noBtn);
   actions.appendChild(yesBtn);
-  box.appendChild(msg);
   box.appendChild(actions);
   overlay.appendChild(box);
   document.body.appendChild(overlay);
+  (opts.danger ? noBtn : yesBtn).focus();
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -896,49 +1069,42 @@ var approvedTopSubsByKey = {}; // "contributor_id|cineaste" -> [submission ids]
 
 function topKey(contributorId, cineaste){ return contributorId + '|' + cineaste; }
 
-function loadLegacyTopsKeys(offset, pageSize){
-  return tcWithRetryTimeout(function(){
-    return sb.from('tops').select('contributor_id, cineaste_nom')
-      .order('id', { ascending: true })
-      .range(offset, offset + pageSize - 1);
-  })
-    .then(function(res){
-      if(res && res.error) return; // détection non critique : on n'échoue pas
-      var rows = res.data || [];
-      rows.forEach(function(row){
-        if(row.contributor_id && row.cineaste_nom) legacyTopsKeys.add(topKey(row.contributor_id, row.cineaste_nom));
-      });
-      if(rows.length === pageSize) return loadLegacyTopsKeys(offset + pageSize, pageSize);
-    });
-}
-
-async function loadModificationDetectionData(){
-  legacyTopsKeys = new Set();
-  approvedTopSubsByKey = {};
-  // Détection "Nouveau/Modification" : utile mais NON critique. On l'isole dans
-  // un try/catch pour qu'un incident réseau ici ne bloque JAMAIS le chargement
-  // des soumissions (loadSubmissions l'attend en tête).
+// SEULS LES TOPS AFFICHÉS SONT CHERCHÉS. La détection téléchargeait les douze
+// mille lignes de « tops » (un mégaoctet) à la connexion, puis de nouveau après
+// chaque validation, pour situer trois ou quatre soumissions. Elle demande
+// maintenant les lignes de ces cinéphiles-là, pour ces cinéastes-là.
+async function loadModificationDetectionData(rows){
+  if(!legacyTopsKeys) legacyTopsKeys = new Set();
+  var ids = {}, noms = {};
+  rows.forEach(function(s){
+    var cin = s.parsed_json && s.parsed_json.cineaste;
+    if(!s.contributor_id || !cin) return;
+    ids[s.contributor_id] = true;
+    noms[cin] = true;
+  });
+  ids = Object.keys(ids);
+  noms = Object.keys(noms);
+  // Utile mais NON critique : un incident réseau ici ne bloque jamais la liste.
   try {
-    await loadLegacyTopsKeys(0, 1000);
-
-    // Soumissions approuvées — paginées (db.max_rows plafonne à ~1000 lignes/requête).
-    async function loadApprovedForModif(offset, pageSize){
-      var res = await tcWithRetryTimeout(function(){ return sb.from('submissions').select('id, contributor_id, type:parsed_json->>type, cineaste:parsed_json->>cineaste').eq('status', 'approved').order('id', { ascending: true }).range(offset, offset + pageSize - 1); });
-      if(res && res.error) return;
-      var rows = res.data || [];
-      rows.forEach(function(s){
-        // Deux champs seulement, et non parsed_json entier : la liste des
-        // films, qui en fait l'essentiel du poids, ne sert à rien ici.
-        var type = s.type || 'top';
-        var cineaste = s.cineaste;
-        if(type !== 'top' || !s.contributor_id || !cineaste) return;
-        var key = topKey(s.contributor_id, cineaste);
-        if(!approvedTopSubsByKey[key]) approvedTopSubsByKey[key] = [];
-        approvedTopSubsByKey[key].push(s.id);
+    for(var i = 0; i < noms.length; i += 40){
+      var lot = noms.slice(i, i + 40);
+      var res = await Promise.all([
+        tcWithRetryTimeout(function(){
+          return sb.from('tops').select('contributor_id, cineaste_nom').in('contributor_id', ids).in('cineaste_nom', lot);
+        }),
+        tcWithRetryTimeout(function(){
+          return sb.from('submissions').select('id, contributor_id, type:parsed_json->>type, cineaste:parsed_json->>cineaste')
+            .eq('status', 'approved').in('contributor_id', ids).in('parsed_json->>cineaste', lot);
+        })
+      ]);
+      (res[0].data || []).forEach(function(r){ legacyTopsKeys.add(topKey(r.contributor_id, r.cineaste_nom)); });
+      (res[1].data || []).forEach(function(r){
+        if((r.type || 'top') !== 'top' || !r.cineaste) return;
+        var key = topKey(r.contributor_id, r.cineaste);
+        var liste = approvedTopSubsByKey[key] || (approvedTopSubsByKey[key] = []);
+        if(liste.indexOf(r.id) === -1) liste.push(r.id);
       });
-      if(rows.length === pageSize) await loadApprovedForModif(offset + pageSize, pageSize);
     }
-    await loadApprovedForModif(0, 1000);
   } catch(err){
     console.error('loadModificationDetectionData: détection ignorée (erreur réseau):', err);
   }
@@ -956,31 +1122,86 @@ function isTopModification(s){
 }
 
 // Filtres
-document.querySelectorAll('.sub-filter').forEach(function(btn){
+// Le sélecteur vise les SEULS filtres des soumissions. Il visait `.sub-filter`,
+// classe que portent aussi ceux des propositions, des courants et des tops
+// thématiques : un clic là-bas vidait la liste d'ici, qui affichait « Aucune
+// soumission » alors que des tops attendaient.
+document.querySelectorAll('[data-filter]').forEach(function(btn){
   btn.addEventListener('click', function(){
-    document.querySelectorAll('.sub-filter').forEach(function(b){ b.classList.remove('active'); });
+    document.querySelectorAll('[data-filter]').forEach(function(b){ b.classList.remove('active'); });
     btn.classList.add('active');
     currentFilter = btn.getAttribute('data-filter');
-    renderSubmissions();
+    admMontrerRecherche('submissions-recherche', currentFilter !== 'pending');
+    if(currentFilter === 'pending') renderSubmissions(); else chargerSoumissionsTraitees();
   });
 });
+admBrancherRecherche('submissions-recherche', function(){ chargerSoumissionsTraitees(); });
 
 function renderSubmissions(){
   var container = document.getElementById('submissions-list');
-  var filtered = allSubmissions.filter(function(s){
-    if(currentFilter === 'all') return true;
-    if(currentFilter === 'pending') return s.status === 'pending';
-    if(currentFilter === 'approved') return s.status === 'approved';
-    if(currentFilter === 'rejected') return s.status === 'rejected';
-    var type = (s.parsed_json && s.parsed_json.type) || 'top';
-    return type === currentFilter;
-  });
+  var filtered = (currentFilter === 'pending' ? allSubmissions : _subsTraitees)
+    .filter(function(s){ return s.status === currentFilter; });
   container.innerHTML = '';
   if(!filtered.length){
-    container.innerHTML = '<div class="empty-state">' + 'Aucune soumission' + '</div>';
+    container.innerHTML = '<div class="empty-state">' + admVideSoumissions() + '</div>';
     return;
   }
   filtered.forEach(function(s){ buildSubmissionCard(s, container); });
+  if(currentFilter !== 'pending') admNoteHistorique(container, filtered.length, admRecherche('submissions-recherche').trim());
+}
+function admVideSoumissions(){
+  return currentFilter === 'pending' ? 'Rien en attente. Tout est à jour.' : 'Aucune soumission';
+}
+
+// Les soumissions déjà traitées ne sont lues que si on les demande.
+var _subsTraitees = [];
+var _subsJeton = 0;
+async function chargerSoumissionsTraitees(){
+  var statut = currentFilter;
+  if(statut === 'pending') return;
+  var container = document.getElementById('submissions-list');
+  var noms = admNomsCherches(admRecherche('submissions-recherche'));
+  var jeton = ++_subsJeton;
+  showSubmissionsError('');
+  if(noms && !noms.length){ _subsTraitees = []; renderSubmissions(); return; }
+  container.innerHTML = '<div class="empty-state">Chargement…</div>';
+  var res;
+  try {
+    res = await tcWithRetryTimeout(function(){
+      var r = sb.from('submissions').select('*, contributors(display_name)').eq('status', statut);
+      if(noms) r = r.in('parsed_json->>cineaste', noms);
+      return r.order('submitted_at', { ascending: false }).limit(ADM_HISTORIQUE);
+    });
+    if(res.error) throw res.error;
+  } catch(err){
+    if(jeton !== _subsJeton) return;
+    showSubmissionsError('Erreur de chargement des soumissions : ' + friendlyError(err));
+    container.innerHTML = '';
+    return;
+  }
+  var rows = (res.data || []).map(admNommerSoumission);
+  await loadModificationDetectionData(rows);
+  if(jeton !== _subsJeton || currentFilter !== statut) return;
+  _subsTraitees = rows;
+  renderSubmissions();
+}
+function admNommerSoumission(s){
+  s.contributor_name = (s.contributors && s.contributors.display_name) || s.contributor_name || '—';
+  return s;
+}
+
+// Une soumission vient d'être validée ou rejetée : la page suit la base sans
+// la relire. L'historique, lui, est relu quand on l'ouvre.
+function admSoumissionTraitee(id, parsedJson){
+  var s = allSubmissions.find(function(x){ return x.id === id; });
+  allSubmissions = allSubmissions.filter(function(x){ return x.id !== id; });
+  if(parsedJson && s && s.contributor_id && parsedJson.cineaste && (parsedJson.type || 'top') === 'top'){
+    approvedTopSubsByKey[topKey(s.contributor_id, parsedJson.cineaste)] = [id];
+  }
+  if(currentFilter === 'pending'){
+    var corps = document.getElementById('sub-' + id);
+    admRetirerCarte(corps && corps.closest('.submission-card'), admVideSoumissions());
+  }
 }
 
 function buildSubmissionCard(s, container){
@@ -1116,7 +1337,7 @@ function buildSubmissionCard(s, container){
     // Bouton editer
     var editBtn = document.createElement('button');
     editBtn.className = 'btn-edit';
-    editBtn.textContent = 'Modifier avant validation';
+    editBtn.textContent = 'Modifier';
     var editZone = document.createElement('div');
     editZone.className = 'edit-zone';
 
@@ -1141,14 +1362,27 @@ function buildSubmissionCard(s, container){
       editTextarea.value = s.parsed_json && s.parsed_json.texte ? s.parsed_json.texte : '';
     }
 
+    // UNE CORRECTION TAPÉE COMPTE, QUE L'ÉDITEUR SOIT RESTÉ OUVERT OU NON. Le
+    // refermer avant de valider la perdait sans un mot, et c'est le top
+    // d'origine qui partait en ligne.
+    var texteOrigine = editTextarea.value;
+    if(typeof s._brouillon === 'string') editTextarea.value = s._brouillon;
+    var estCorrige = function(){ return editTextarea.value !== texteOrigine; };
+    var suivreCorrection = function(){
+      // La correction suit la soumission : changer de filtre ne la perd pas.
+      s._brouillon = estCorrige() ? editTextarea.value : null;
+      card.classList.toggle('a-modifs', estCorrige());
+      approveBtn.textContent = estCorrige() ? 'Valider corrigé' : 'Valider';
+    };
+    editTextarea.addEventListener('input', suivreCorrection);
     editBtn.addEventListener('click', function(){
-      editZone.classList.toggle('visible');
-      editBtn.textContent = editZone.classList.contains('visible') ? 'Fermer l\'éditeur' : 'Modifier avant validation';
+      var ouvert = editZone.classList.toggle('visible');
+      if(ouvert){ body.classList.add('visible'); editTextarea.focus({ preventScroll: true }); }
+      editBtn.textContent = ouvert ? 'Fermer' : 'Modifier';
     });
 
     editZone.appendChild(editTextarea);
-    body.appendChild(editBtn);
-    body.appendChild(editZone);
+    body.insertBefore(editZone, body.firstChild);
 
     // Actions valider/rejeter
     var actionsDiv = document.createElement('div');
@@ -1162,19 +1396,19 @@ function buildSubmissionCard(s, container){
       if(await tcValidationBloquee()) return;
       var cineasteTxt = s.parsed_json && s.parsed_json.cineaste;
       var confirmMsg = (type === 'top' && cineasteTxt)
-        ? 'Confirmer la validation du top de ' + contribName + ' pour ' + cineasteTxt + ' ?'
-        : 'Confirmer la validation de cette soumission de ' + contribName + ' ?';
+        ? 'Valider le top de ' + contribName + ' pour ' + cineasteTxt + ' ?'
+        : 'Valider cette soumission de ' + contribName + ' ?';
+      if(estCorrige()) confirmMsg += '\n\nLe texte publié sera celui que vous avez corrigé.';
       showConfirmModal(confirmMsg, async function(){
         approveBtn.disabled = true;
         approveBtn.textContent = 'Validation…';
         try{
-          // Si editeur ouvert, sauvegarder
-          var ok = editZone.classList.contains('visible')
+          var ok = estCorrige()
             ? await updateSubmissionWithEdit(s.id, s, type, editTextarea.value)
             : await updateSubmission(s.id, 'approved', s);
           if(!ok){
             approveBtn.disabled = false;
-            approveBtn.textContent = 'Valider';
+            approveBtn.textContent = estCorrige() ? 'Valider corrigé' : 'Valider';
           }
         }catch(err){
           console.error('Erreur lors de la validation:', err);
@@ -1182,7 +1416,7 @@ function buildSubmissionCard(s, container){
           approveBtn.disabled = false;
           approveBtn.textContent = 'Valider';
         }
-      });
+      }, { oui: 'Valider' });
     });
 
     var rejectBtn = document.createElement('button');
@@ -1192,7 +1426,8 @@ function buildSubmissionCard(s, container){
     rejectBtn.addEventListener('click', async function(e){
       e.stopPropagation();
       if(await tcValidationBloquee()) return;
-      showConfirmModal('Confirmer le rejet de cette soumission de ' + contribName + ' ?', async function(){
+      showConfirmModal((type === 'top' && s.parsed_json && s.parsed_json.cineaste
+        ? 'Rejeter le top de ' + contribName + ' pour ' + s.parsed_json.cineaste : 'Rejeter cette soumission de ' + contribName) + ' ?', async function(){
         approveBtn.disabled = true;
         rejectBtn.disabled = true;
         rejectBtn.textContent = 'Rejet…';
@@ -1210,12 +1445,16 @@ function buildSubmissionCard(s, container){
           rejectBtn.disabled = false;
           rejectBtn.textContent = 'Rejeter';
         }
-      });
+      }, { oui: 'Rejeter', danger: true });
     });
 
-    actionsDiv.appendChild(approveBtn);
+    actionsDiv.appendChild(editBtn);
     actionsDiv.appendChild(rejectBtn);
-    body.appendChild(actionsDiv);
+    actionsDiv.appendChild(approveBtn);
+    admActionsEnTete(header, actionsDiv);
+    if(estCorrige()) suivreCorrection();
+    // Le contenu à juger est sous les yeux, sans clic.
+    body.classList.add('visible');
   }
 
   // ── DÉVALIDER UN TOP DÉJÀ VALIDÉ ───────────────────────────────────────
@@ -1242,7 +1481,7 @@ function buildSubmissionCard(s, container){
     devTopBtn.addEventListener('click', async function(e){
       e.stopPropagation();
       if(await tcValidationBloquee()) return;
-      devaliderTop(s, devTopBtn);
+      devaliderTop(s, devTopBtn, card);
     });
     devActions.appendChild(devTopBtn);
     body.appendChild(devActions);
@@ -1267,82 +1506,44 @@ function buildSubmissionCard(s, container){
   container.appendChild(card);
 }
 
+// LA FILE D'ATTENTE, ET ELLE SEULE. Toutes les soumissions en attente restent
+// chargées, quelle que soit leur date ; les validées et les rejetées ne sont
+// lues qu'à l'ouverture de leur filtre (chargerSoumissionsTraitees).
+var _subsPretes = false;
 async function loadSubmissions(){
-  await loadModificationDetectionData();
-
   var container = document.getElementById('submissions-list');
-  var truncWarn = document.getElementById('submissions-truncated-warning');
   showSubmissionsError('');
-
-  var SUBMISSIONS_LIMIT = 50;
-  var countRes = await tcWithRetryTimeout(function(){ return sb.from('submissions').select('id', { count: 'exact', head: true }); });
-  var totalCount = (countRes && typeof countRes.count === 'number') ? countRes.count : null;
-
-  // Les soumissions "pending" doivent TOUTES rester visibles pour validation,
-  // quelle que soit leur date (une modification peut faire repasser en pending
-  // une ligne dont le submitted_at d'origine est ancien) : on les charge donc
-  // sans limite, paginées par blocs de 1000.
-  var pendingRows = [];
-  async function loadAllPendingSubmissions(offset, pageSize){
-    var r = await tcWithRetryTimeout(function(){
-      return sb.from('submissions')
-        .select('*, contributors(display_name)')
-        .eq('status', 'pending')
-        .order('submitted_at', { ascending: false })
-        .range(offset, offset + pageSize - 1);
-    });
-    if(r && r.error) throw r.error;
-    var rows = r.data || [];
-    pendingRows = pendingRows.concat(rows);
-    if(rows.length === pageSize) await loadAllPendingSubmissions(offset + pageSize, pageSize);
-  }
-
-  var res;
+  var rows = [];
   try {
-    await loadAllPendingSubmissions(0, 1000);
-    // Soumissions déjà traitées (approved/rejected) : les 50 plus récentes
-    // suffisent pour l'historique, comme avant.
-    res = await tcWithRetryTimeout(function(){
-      return sb.from('submissions')
-        .select('*, contributors(display_name)')
-        .neq('status', 'pending')
-        .order('submitted_at', { ascending: false })
-        .limit(SUBMISSIONS_LIMIT);
-    });
+    for(var offset = 0; ; offset += 1000){
+      var r = await tcWithRetryTimeout(function(){
+        return sb.from('submissions')
+          .select('*, contributors(display_name)')
+          .eq('status', 'pending')
+          .order('submitted_at', { ascending: false })
+          .range(offset, offset + 999);
+      });
+      if(r && r.error) throw r.error;
+      rows = rows.concat(r.data || []);
+      if((r.data || []).length < 1000) break;
+    }
   } catch(err){
+    // Une ERREUR ne doit pas s'afficher comme « rien en attente ».
     allSubmissions = [];
     var subErrMsg = 'Erreur de chargement des soumissions : ' + friendlyError(err);
     showSubmissionsError(subErrMsg);
-    container.innerHTML = '<div class="empty-state">' + escapeHtml(subErrMsg) + '</div>';
-    if(truncWarn) truncWarn.style.display = 'none';
+    if(currentFilter === 'pending') container.innerHTML = '<div class="empty-state">' + escapeHtml(subErrMsg) + '</div>';
     return;
   }
-
-  // Échec silencieux corrigé : une ERREUR de chargement ne doit PAS s'afficher
-  // comme « Aucune soumission ». On distingue explicitement les deux cas.
-  if(res && res.error){
-    allSubmissions = [];
-    var subErrMsg2 = 'Erreur de chargement des soumissions : ' + friendlyError(res.error);
-    showSubmissionsError(subErrMsg2);
-    container.innerHTML = '<div class="empty-state">' + escapeHtml(subErrMsg2) + '</div>';
-    if(truncWarn) truncWarn.style.display = 'none';
-    return;
-  }
-  var allRows = pendingRows.concat((res && res.data) || []);
-  if(!allRows.length){
-    allSubmissions = [];
-    container.innerHTML = '<div class="empty-state">' + 'Aucune soumission' + '</div>';
-    if(truncWarn) truncWarn.style.display = 'none';
-    return;
-  }
-  allSubmissions = allRows.map(function(s){
-    s.contributor_name = (s.contributors && s.contributors.display_name) || s.contributor_name || '—';
-    return s;
+  rows.forEach(admNommerSoumission);
+  await loadModificationDetectionData(rows);
+  allSubmissions.forEach(function(a){
+    var b = typeof a._brouillon === 'string' && rows.find(function(x){ return x.id === a.id; });
+    if(b) b._brouillon = a._brouillon;
   });
-  // Le bandeau de troncature n'est plus affiché (cf. demande produit) : les
-  // 50 soumissions les plus récentes restent chargées, sans message.
-  if(truncWarn) truncWarn.style.display = 'none';
-  renderSubmissions();
+  allSubmissions = rows;
+  _subsPretes = true;
+  if(currentFilter === 'pending') renderSubmissions();
 }
 
 async function updateSubmissionWithEdit(id, s, type, editedText){
@@ -1384,8 +1585,11 @@ async function updateSubmissionWithEdit(id, s, type, editedText){
   if(!res.data || !res.data.length){ showSubmissionsError('La validation n\'a pas abouti — vérifiez les droits de la table submissions.'); return false; }
   await applySubmissionToContributor(s, newParsedJson);
   await removeLegacyTopDuplicate(s, newParsedJson);
-  showAdminNotice('✓ Soumission validée (avec modifications) et prise en compte.', true);
-  loadSubmissions();
+  // Le cinéphile est prévenu comme pour une validation sans retouche : ce
+  // chemin-ci l'oubliait.
+  admNotifierTopValide(s, newParsedJson);
+  showAdminNotice('✓ Soumission validée avec vos corrections.', true);
+  admSoumissionTraitee(id, newParsedJson);
   renderDashboard(true);
   return true;
 }
@@ -1478,6 +1682,18 @@ async function applySubmissionToContributor(submission, parsedJson){
   else if(!res.data || !res.data.length){ console.error('Mise à jour profil contributeur : 0 lignes affectées'); showSubmissionsError('La mise à jour du profil contributeur n\'a pas abouti — vérifiez les droits de la table contributors.'); }
 }
 
+// Notifier le cinéphile que son top soumis ou modifié a été validé.
+function admNotifierTopValide(submission, parsedJson){
+  if(!submission.contributor_id) return;
+  var cineaste = (parsedJson && parsedJson.cineaste) || null;
+  admCreateNotification({
+    recipient_contributor_id: submission.contributor_id,
+    type: 'top_approved',
+    cineaste_nom: cineaste,
+    data: { cineaste_nom: cineaste }
+  });
+}
+
 async function updateSubmission(id, status, submission){
   showSubmissionsError('');
   var update = { status: status, reviewed_at: new Date().toISOString() }; // date de validation/revue
@@ -1496,18 +1712,10 @@ async function updateSubmission(id, status, submission){
   if(status === 'approved' && submission){
     await applySubmissionToContributor(submission, submission.parsed_json);
     await removeLegacyTopDuplicate(submission, submission.parsed_json);
-    // Notifier le cinéphile que son top soumis/modifié a été validé.
-    if(submission.contributor_id){
-      admCreateNotification({
-        recipient_contributor_id: submission.contributor_id,
-        type: 'top_approved',
-        cineaste_nom: (submission.parsed_json && submission.parsed_json.cineaste) || null,
-        data: { cineaste_nom: (submission.parsed_json && submission.parsed_json.cineaste) || null }
-      });
-    }
+    admNotifierTopValide(submission, submission.parsed_json);
   }
   showAdminNotice(status === 'approved' ? '✓ Soumission validée et prise en compte.' : '✓ Soumission rejetée et prise en compte.', true);
-  loadSubmissions();
+  admSoumissionTraitee(id, status === 'approved' ? update.parsed_json : null);
   renderDashboard(true);
   return true;
 }
@@ -1526,7 +1734,7 @@ async function updateSubmission(id, status, submission){
 // de lecture ne montre à chacun que sa propre boîte. Un décompte fait depuis
 // le navigateur annoncerait donc toujours « 0 notification », juste avant
 // d'en supprimer une. C'est déjà la raison des deux autres dévalidations.
-async function devaliderTop(s, btn){
+async function devaliderTop(s, btn, card){
   if(btn) btn.disabled = true;
   var res;
   try {
@@ -1566,11 +1774,12 @@ async function devaliderTop(s, btn){
       + 'revalidée ou rejetée. Son texte et ses films sont conservés tels quels — rien de ce '
       + 'que le cinéphile a écrit n\'est perdu.'
       + '\nL\'actualité du top disparaît du fil, puisqu\'elle se lit sur le statut.',
-    function(){ appliquerDevalidationTop(s, btn); }
+    function(){ appliquerDevalidationTop(s, btn, card); },
+    { oui: 'Dévalider', danger: true }
   );
 }
 
-async function appliquerDevalidationTop(s, btn){
+async function appliquerDevalidationTop(s, btn, card){
   if(btn) btn.disabled = true;
   var res;
   try {
@@ -1588,7 +1797,9 @@ async function appliquerDevalidationTop(s, btn){
   var r = res.data || {};
   showAdminNotice('Top de ' + (r.cinephile || s.contributor_name || '?') + ' pour '
     + (r.cineaste || '?') + ' dévalidé — la soumission est de nouveau en attente.', true);
-  loadSubmissions();
+  _subsTraitees = _subsTraitees.filter(function(x){ return x.id !== s.id; });
+  if(currentFilter !== 'pending') admRetirerCarte(card, admVideSoumissions());
+  loadSubmissions();   // la file d'attente seule : quelques lignes
   // La soumission repart en attente : le tableau de bord doit le montrer tout
   // de suite. `true` passe outre le cache de 25 s, sans quoi les compteurs
   // resteraient ceux d'avant la dévalidation.
@@ -1612,45 +1823,109 @@ var allProposals = [];
 
 document.querySelectorAll('[data-prop-filter]').forEach(function(btn){
   btn.addEventListener('click', function(){
+    var enCours = document.querySelector('#propositions-list .a-modifs');
+    if(enCours){
+      showConfirmModal('Abandonner les corrections en cours ?\n\nUne proposition a été modifiée sans être enregistrée.', function(){
+        enCours.parentNode.innerHTML = '';
+        btn.click();
+      }, { oui: 'Abandonner', danger: true });
+      return;
+    }
     document.querySelectorAll('[data-prop-filter]').forEach(function(b){ b.classList.remove('active'); });
     btn.classList.add('active');
     currentPropFilter = btn.getAttribute('data-prop-filter');
-    renderProposals();
+    admMontrerRecherche('propositions-recherche', currentPropFilter !== 'pending');
+    if(currentPropFilter === 'pending') renderProposals(); else chargerPropositionsValidees();
   });
 });
 
+admBrancherRecherche('propositions-recherche', function(){ chargerPropositionsValidees(); });
+
+// La file d'attente seule. L'historique — plus de mille propositions — n'est lu
+// qu'à l'ouverture de son filtre, cinquante à la fois, ou par la recherche : la
+// liste s'arrêtait aux cinq cents plus récentes, et les autres ne pouvaient
+// plus être dévalidées.
+var _propsPretes = false;
 async function loadProposals(){
   var container = document.getElementById('propositions-list');
-  container.innerHTML = '<div class="empty-state">' + 'Chargement…' + '</div>';
-
   var res;
   try {
     res = await tcWithRetryTimeout(function(){
-      return sb.from('cineaste_proposals')
-        .select('*')
-        .order('submitted_at', { ascending: false })
-        .limit(500);
+      return sb.from('cineaste_proposals').select('*').eq('status', 'pending')
+        .order('submitted_at', { ascending: false }).limit(1000);
     });
+    if(res.error) throw res.error;
   } catch(err){
-    container.innerHTML = '<div class="empty-state">' + 'Erreur : ' + escapeHtml(friendlyError(err)) + '</div>'; return;
+    if(currentPropFilter === 'pending') container.innerHTML = '<div class="empty-state">Erreur : ' + escapeHtml(friendlyError(err)) + '</div>';
+    return;
   }
+  allProposals = res.data || [];
+  _propsPretes = true;
+  if(currentPropFilter === 'pending') renderProposals();
+}
 
-  if(res.error){ container.innerHTML = '<div class="empty-state">' + 'Erreur : ' + escapeHtml(friendlyError(res.error)) + '</div>'; return; }
-  if(!res.data || !res.data.length){ allProposals = []; container.innerHTML = '<div class="empty-state">' + 'Aucune proposition.' + '</div>'; return; }
-
-  allProposals = res.data;
+var _propsValidees = [];
+var _propsJeton = 0;
+async function chargerPropositionsValidees(){
+  if(currentPropFilter === 'pending') return;
+  var container = document.getElementById('propositions-list');
+  var noms = admNomsCherches(admRecherche('propositions-recherche'));
+  var jeton = ++_propsJeton;
+  if(noms && !noms.length){ _propsValidees = []; renderProposals(); return; }
+  container.innerHTML = '<div class="empty-state">Chargement…</div>';
+  var res;
+  try {
+    res = await tcWithRetryTimeout(function(){
+      var r = sb.from('cineaste_proposals').select('*').eq('status', 'approved');
+      // La table sépare nom et prénom : on demande les noms de famille, et le
+      // tri fin se fait ici.
+      if(noms) r = r.in('nom', noms.map(function(n){ return n.split(', ')[0]; }));
+      return r.order('submitted_at', { ascending: false }).limit(ADM_HISTORIQUE);
+    });
+    if(res.error) throw res.error;
+  } catch(err){
+    if(jeton === _propsJeton) container.innerHTML = '<div class="empty-state">Erreur : ' + escapeHtml(friendlyError(err)) + '</div>';
+    return;
+  }
+  if(jeton !== _propsJeton || currentPropFilter === 'pending') return;
+  _propsValidees = (res.data || []).filter(function(p){
+    return !noms || noms.indexOf(cineasteNomFromProposal(p)) !== -1;
+  });
   renderProposals();
+}
+
+// Une proposition approuvée ou dévalidée quitte la liste affichée.
+function admPropositionTraitee(p, card){
+  allProposals = allProposals.filter(function(x){ return x.id !== p.id; });
+  _propsValidees = _propsValidees.filter(function(x){ return x.id !== p.id; });
+  admRetirerCarte(card, admVidePropositions());
+}
+function admVidePropositions(){
+  return currentPropFilter === 'pending' ? 'Rien en attente. Tout est à jour.' : 'Aucune proposition.';
 }
 
 function renderProposals(){
   var container = document.getElementById('propositions-list');
-  var filtered = allProposals.filter(function(p){ return p.status === currentPropFilter; });
+  var rows = currentPropFilter === 'pending' ? allProposals : _propsValidees;
   container.innerHTML = '';
-  if(!filtered.length){
-    container.innerHTML = '<div class="empty-state">' + 'Aucune proposition.' + '</div>';
+  if(!rows.length){
+    container.innerHTML = '<div class="empty-state">' + admVidePropositions() + '</div>';
     return;
   }
-  filtered.forEach(function(p){ buildProposalCard(p, container); });
+  rows.forEach(function(p){ buildProposalCard(p, container); });
+  if(currentPropFilter !== 'pending') admNoteHistorique(container, rows.length, admRecherche('propositions-recherche').trim());
+}
+
+// Un champ de l'éditeur sous son intitulé : un texte d'aide grisé disparaît
+// dès que le champ est rempli, et il ne reste que des nombres sans nom.
+function admChamp(etiquette, champ){
+  var w = document.createElement('label');
+  w.className = 'adm-champ';
+  var t = document.createElement('span');
+  t.textContent = etiquette;
+  w.appendChild(t);
+  w.appendChild(champ);
+  return w;
 }
 
 // Les dates d'un membre : « 1944–2024 », « 1944 », « ?–1983 », ou '' si rien
@@ -1729,7 +2004,7 @@ function buildProposalCard(p, container){
       // Deux boutons s'en servent désormais — « Enregistrer », qui écrit les
       // corrections en laissant la proposition en attente, et « Approuver »,
       // qui les écrit et crée la fiche dans la foulée.
-      var editBtn = document.createElement('button'); editBtn.className = 'btn-edit'; editBtn.textContent = 'Modifier la proposition';
+      var editBtn = document.createElement('button'); editBtn.className = 'btn-edit'; editBtn.textContent = 'Modifier';
       var editZone = document.createElement('div'); editZone.className = 'edit-zone';
 
       var prenomInput = document.createElement('input');
@@ -1765,13 +2040,13 @@ function buildProposalCard(p, container){
       photoInput.value = p.photo_tmdb || ''; photoInput.placeholder = '/abcXYZ123.jpg';
 
       var editRow1 = document.createElement('div'); editRow1.className = 'prop-edit-row';
-      editRow1.appendChild(prenomInput); editRow1.appendChild(nomInput);
+      editRow1.appendChild(admChamp('Prénom', prenomInput)); editRow1.appendChild(admChamp('Nom', nomInput));
       var editRow2 = document.createElement('div'); editRow2.className = 'prop-edit-row';
-      editRow2.appendChild(paysSelect); editRow2.appendChild(pays2Select); editRow2.appendChild(pays3Select);
+      editRow2.appendChild(admChamp('Pays de carrière', paysSelect)); editRow2.appendChild(admChamp('Second pays', pays2Select)); editRow2.appendChild(admChamp('Troisième pays', pays3Select));
       var editRow2b = document.createElement('div'); editRow2b.className = 'prop-edit-row';
-      editRow2b.appendChild(naissanceInput); editRow2b.appendChild(decesInput);
+      editRow2b.appendChild(admChamp('Année de naissance', naissanceInput)); editRow2b.appendChild(admChamp('Année de décès', decesInput));
       var editRow3 = document.createElement('div'); editRow3.className = 'prop-edit-row';
-      editRow3.appendChild(photoInput);
+      editRow3.appendChild(admChamp('Photo TMDB', photoInput));
 
       editZone.appendChild(editRow1); editZone.appendChild(editRow2); editZone.appendChild(editRow2b); editZone.appendChild(editRow3);
 
@@ -1798,14 +2073,21 @@ function buildProposalCard(p, container){
         photo2Input.value = p.photo_tmdb2 || ''; photo2Input.placeholder = '/abcXYZ123.jpg';
 
         var editRow4 = document.createElement('div'); editRow4.className = 'prop-edit-row';
-        editRow4.appendChild(naissance2Input); editRow4.appendChild(deces2Input); editRow4.appendChild(photo2Input);
+        editRow4.appendChild(admChamp('Année de naissance', naissance2Input)); editRow4.appendChild(admChamp('Année de décès', deces2Input)); editRow4.appendChild(admChamp('Photo TMDB', photo2Input));
         editZone.appendChild(editRow4);
       }
 
       editBtn.addEventListener('click', function(){
-        editZone.classList.toggle('visible');
-        editBtn.textContent = editZone.classList.contains('visible') ? 'Fermer l\'éditeur' : 'Modifier la proposition';
+        var ouvert = editZone.classList.toggle('visible');
+        editBtn.textContent = ouvert ? 'Fermer' : 'Modifier';
+        saveBtn.hidden = !ouvert && !modifiee;
       });
+      // Comme pour les tops : une correction tapée compte, même si l'éditeur a
+      // été refermé avant d'approuver.
+      var modifiee = false;
+      var noter = function(){ modifiee = true; card.classList.add('a-modifs'); };
+      editZone.addEventListener('input', noter);
+      editZone.addEventListener('change', noter);
 
       // ── LA LECTURE DE L'ÉDITEUR, UNE FOIS POUR LES DEUX BOUTONS ──────────
       // « Enregistrer » et « Approuver » écrivent exactement les mêmes colonnes :
@@ -1816,7 +2098,7 @@ function buildProposalCard(p, container){
       // `false` (l'éditeur est fermé, il n'y a rien à écrire) et `null` (un
       // contrôle a refusé la saisie, le message est déjà à l'écran).
       var lireEditeur = function(){
-        if(!editZone.classList.contains('visible')) return false;
+        if(!modifiee) return false;
         // Le nom est pris TEL QUEL, sans .toUpperCase() : voir le
         // commentaire sur nomInput ci-dessus.
         var editedNom = nomInput.value.trim();
@@ -1869,7 +2151,7 @@ function buildProposalCard(p, container){
       // impossible — fermer l'éditeur perdait la saisie. Ce bouton écrit les
       // corrections dans cineaste_proposals et NE TOUCHE PAS au statut : la
       // proposition reste en attente, et la fiche n'est pas créée.
-      var saveBtn = document.createElement('button'); saveBtn.className = 'prop-btn-save'; saveBtn.textContent = 'Enregistrer';
+      var saveBtn = document.createElement('button'); saveBtn.className = 'prop-btn-save'; saveBtn.textContent = 'Enregistrer sans approuver'; saveBtn.hidden = true;
 
       // PLUS DE BOUTON « REJETER », ET C'EST VOLONTAIRE. Aucune proposition n'a
       // jamais été rejetée : ce qui ne va pas dans une proposition se corrige
@@ -1885,9 +2167,10 @@ function buildProposalCard(p, container){
         var confirmName = editFields
           ? ((editFields.prenom ? editFields.prenom + ' ' : '') + editFields.nom)
           : nomComplet;
-        showConfirmModal('Confirmer l\'approbation de la proposition « ' + confirmName + ' » ?', function(){
-          updateProposal(p, 'approved', approveBtn, saveBtn, editFields);
-        });
+        showConfirmModal('Approuver « ' + confirmName + ' » ?\n\nLa fiche est créée dans l\'index et le cinéphile est prévenu.'
+          + (editFields ? '\nVos corrections seront prises en compte.' : ''), function(){
+          updateProposal(p, 'approved', approveBtn, saveBtn, editFields, card);
+        }, { oui: 'Approuver' });
       });
 
       // Pas de confirmation ici, à la différence de l'approbation : un
@@ -1897,19 +2180,18 @@ function buildProposalCard(p, container){
         var lus = lireEditeur();
         if(lus === null) return;
         if(!lus){
-          showAdminNotice('Ouvrez « Modifier la proposition » pour corriger la proposition avant de l\'enregistrer.', false);
+          showAdminNotice('Aucune correction à enregistrer.', false);
           return;
         }
-        enregistrerProposition(p, lus, saveBtn, approveBtn);
+        enregistrerProposition(p, lus, saveBtn, approveBtn, card);
       });
 
-      actionsEl.appendChild(saveBtn); actionsEl.appendChild(approveBtn);
+      actionsEl.appendChild(editBtn); actionsEl.appendChild(saveBtn); actionsEl.appendChild(approveBtn);
 
       footer.appendChild(byEl); footer.appendChild(actionsEl);
       card.appendChild(headerEl);
-      card.appendChild(editBtn);
-      card.appendChild(editZone);
       card.appendChild(footer);
+      card.appendChild(editZone);
       container.appendChild(card);
       return;
     } else {
@@ -1937,7 +2219,7 @@ function buildProposalCard(p, container){
         devCinBtn.title = 'Supprimer la fiche créée, retirer la notification, et remettre la proposition en attente';
         devCinBtn.addEventListener('click', async function(){
           if(await tcValidationBloquee()) return;
-          devaliderCineaste(p, devCinBtn);
+          devaliderCineaste(p, devCinBtn, card);
         });
         actionsEl.appendChild(devCinBtn);
       }
@@ -1972,7 +2254,7 @@ function cineasteNomFromProposal(p){
 // quelqu'un est le choix de cette personne, pas une dépendance technique :
 // la fenêtre le signale, la fonction n'y touche pas. C'est déjà la règle de
 // tc_admin_supprimer_cineaste.
-async function devaliderCineaste(p, btn){
+async function devaliderCineaste(p, btn, card){
   if(btn) btn.disabled = true;
   var res;
   try {
@@ -2009,7 +2291,7 @@ async function devaliderCineaste(p, btn){
     showConfirmModal('La fiche de « ' + r.cineaste + ' » n\'existe déjà plus.\n\n'
       + 'Remettre quand même la proposition en attente, et supprimer '
       + nb(r.notifications) + ' notification(s) ?',
-      function(){ appliquerDevalidationCineaste(p, btn); });
+      function(){ appliquerDevalidationCineaste(p, btn, card); }, { oui: 'Remettre en attente', danger: true });
     return;
   }
 
@@ -2031,11 +2313,12 @@ async function devaliderCineaste(p, btn){
       + (nb(r.favoris) ? '\n\n' + nb(r.favoris) + ' cinéphile(s) l\'ont en favori : ces listes ne sont PAS modifiées.' : '')
       + '\n\nLa proposition repart en attente, avec ses champs tels qu\'ils sont aujourd\'hui : '
       + 'la revalider recréera la fiche. Cette action est irréversible.',
-    function(){ appliquerDevalidationCineaste(p, btn); }
+    function(){ appliquerDevalidationCineaste(p, btn, card); },
+    { oui: 'Dévalider', danger: true }
   );
 }
 
-async function appliquerDevalidationCineaste(p, btn){
+async function appliquerDevalidationCineaste(p, btn, card){
   if(btn) btn.disabled = true;
   var res;
   try {
@@ -2061,7 +2344,8 @@ async function appliquerDevalidationCineaste(p, btn){
   }
   showAdminNotice('Proposition « ' + r.cineaste + ' » dévalidée — la fiche est retirée de l\'index '
     + 'et la proposition est de nouveau en attente.', true);
-  loadProposals();
+  admPropositionTraitee(p, card);
+  loadProposals();   // la file d'attente seule : quelques lignes
   // Le tableau de bord compte les fiches sur DATA.cineastes, qui vient de
   // perdre la sienne, et les propositions en attente sur la base, qui vient
   // d'en regagner une. `true` passe outre le cache de 25 s : sans lui, les
@@ -2139,12 +2423,12 @@ async function insertCineasteFromProposal(p){
 //
 // L'UPDATE est idempotent (les valeurs sont fixes) : le réessai automatique de
 // tcWithRetryTimeout est donc sans danger, contrairement à l'INSERT d'une fiche.
-async function enregistrerProposition(p, editFields, btn, autreBtn){
+async function enregistrerProposition(p, editFields, btn, autreBtn, card){
   var id = p.id;
   if(btn){ btn.disabled = true; btn.textContent = 'Enregistrement…'; }
   if(autreBtn) autreBtn.disabled = true;
   var rendre = function(){
-    if(btn){ btn.disabled = false; btn.textContent = 'Enregistrer'; }
+    if(btn){ btn.disabled = false; btn.textContent = 'Enregistrer sans approuver'; }
     if(autreBtn) autreBtn.disabled = false;
   };
   var res;
@@ -2167,7 +2451,9 @@ async function enregistrerProposition(p, editFields, btn, autreBtn){
   // d'être enregistré, et non la saisie d'origine.
   Object.assign(p, editFields);
   showAdminNotice('✓ Modifications enregistrées. La proposition reste en attente.', true);
-  loadProposals();
+  var neuve = document.createElement('div');
+  buildProposalCard(p, neuve);
+  card.replaceWith(neuve.firstElementChild);
 }
 
 // `autreBtn` est le second bouton de la carte — « Enregistrer » depuis que le
@@ -2177,7 +2463,7 @@ async function enregistrerProposition(p, editFields, btn, autreBtn){
 // Le statut 'rejected' n'est plus atteignable depuis l'interface (plus de
 // bouton « Rejeter ») ; le traitement reste ci-dessous pour que la fonction
 // demeure exacte, et parce qu'il garantit qu'un rejet ne créerait pas de fiche.
-async function updateProposal(p, status, approveBtn, autreBtn, editFields){
+async function updateProposal(p, status, approveBtn, autreBtn, editFields, card){
   var id = p.id;
   approveBtn.disabled = true; if(autreBtn) autreBtn.disabled = true;
   var updatePayload = { status: status, reviewed_at: new Date().toISOString() };
@@ -2199,7 +2485,7 @@ async function updateProposal(p, status, approveBtn, autreBtn, editFields){
 
   if(status === 'rejected'){
     showAdminNotice('✓ Proposition rejetée et prise en compte.', true);
-    loadProposals();
+    admPropositionTraitee(p, card);
     return;
   }
 
@@ -2219,7 +2505,7 @@ async function updateProposal(p, status, approveBtn, autreBtn, editFields){
     r = await insertCineasteFromProposal(p);
   } catch(err){
     showAdminNotice('Proposition approuvée, mais l\'ajout du cinéaste a échoué : ' + friendlyError(err), false);
-    loadProposals();
+    admPropositionTraitee(p, card);
     return;
   }
   if(r.skipped){
@@ -2246,7 +2532,7 @@ async function updateProposal(p, status, approveBtn, autreBtn, editFields){
   // Un nom vient d'entrer dans l'index : l'onglet du site, s'il est ouvert à
   // côté, le montre sans attendre (cf. admPrevenirLeSite).
   admPrevenirLeSite();
-  loadProposals();
+  admPropositionTraitee(p, card);
   // LE `true` EST INDISPENSABLE : sans lui, le cache de 25 s du tableau de
   // bord (DASH_CACHE_TTL) renvoie les compteurs d'avant — la tuile des
   // cinéastes comme la carte « Propositions de cinéastes », qui vient de
@@ -2307,9 +2593,11 @@ async function loadCommentsAdmin(force){
 function renderCommentsAdmin(rows, nameById){
   var container = document.getElementById('comments-list');
   container.innerHTML = '';
-  if(!rows.length){ container.innerHTML = '<p>' + 'Aucun commentaire.' + '</p>'; return; }
+  if(!rows.length){ container.innerHTML = '<div class="empty-state">Aucun commentaire.</div>'; return; }
   rows.forEach(function(cm){
-    var card = document.createElement('div'); card.className = 'cm-card';
+    var card = document.createElement('div'); card.className = 'cm-card' + (cm.parent_comment_id ? ' reponse' : '');
+    card.setAttribute('data-id', cm.id);
+    if(cm.parent_comment_id) card.setAttribute('data-parent', cm.parent_comment_id);
     var meta = document.createElement('div'); meta.className = 'cm-card-meta';
     meta.innerHTML = '<b>' + escapeHtml(nameById[cm.author_contributor_id] || '?') + '</b>'
       + ' — top de <b>' + escapeHtml(nameById[cm.top_contributor_id] || '?') + '</b> sur <b>' + escapeHtml(cm.cineaste_nom) + '</b>'
@@ -2318,16 +2606,19 @@ function renderCommentsAdmin(rows, nameById){
     var body = document.createElement('div'); body.className = 'cm-card-body'; body.textContent = cm.body;
     var footer = document.createElement('div'); footer.className = 'cm-card-footer';
     var delBtn = document.createElement('button'); delBtn.className = 'cm-btn-delete'; delBtn.textContent = 'Supprimer';
-    delBtn.addEventListener('click', function(){ deleteCommentAdmin(cm.id, delBtn); });
+    delBtn.addEventListener('click', function(){ deleteCommentAdmin(cm, nameById[cm.author_contributor_id] || '?', delBtn); });
     footer.appendChild(delBtn);
     card.appendChild(meta); card.appendChild(body); card.appendChild(footer);
     container.appendChild(card);
   });
 }
 
-function deleteCommentAdmin(id, delBtn){
+function deleteCommentAdmin(cm, auteur, delBtn){
+  var id = cm.id;
+  var extrait = String(cm.body || '').trim();
+  if(extrait.length > 160) extrait = extrait.slice(0, 160) + '…';
   // Confirmation via la modale cohérente du site (au lieu de confirm() natif).
-  showConfirmModal('Supprimer ce commentaire (et ses éventuelles réponses) ?', async function(){
+  showConfirmModal('Supprimer ce commentaire de ' + auteur + ' ?\n\n« ' + extrait + ' »\n\nSes éventuelles réponses partent avec lui. Cette action est irréversible.', async function(){
     delBtn.disabled = true;
     var res;
     try {
@@ -2340,9 +2631,19 @@ function deleteCommentAdmin(id, delBtn){
     if(res.error){ showAdminNotice('Erreur : ' + friendlyError(res.error), false); delBtn.disabled = false; return; }
     if(!res.data || !res.data.length){ showAdminNotice('Erreur : droits insuffisants.', false); delBtn.disabled = false; return; }
     showAdminNotice('✓ Commentaire supprimé.', true);
-    commentsAdminLoaded = false; // CORRECTIF BUG 5 : réinitialise le guard pour forcer le rechargement
-    loadCommentsAdmin(true);
-  });
+    // La carte et ses réponses quittent la liste, sans relire les autres.
+    var liste = document.getElementById('comments-list');
+    var partis = [String(id)];
+    for(var i = 0; i < partis.length; i++){
+      Array.prototype.forEach.call(liste.children, function(el){
+        if(el.getAttribute('data-parent') === partis[i]) partis.push(el.getAttribute('data-id'));
+      });
+    }
+    Array.prototype.slice.call(liste.children).forEach(function(el){
+      if(partis.indexOf(el.getAttribute('data-id')) !== -1) el.remove();
+    });
+    if(!liste.children.length) liste.innerHTML = '<div class="empty-state">Aucun commentaire.</div>';
+  }, { oui: 'Supprimer', danger: true });
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -2651,6 +2952,7 @@ var _ficheAdmDuoEdite = null;   // état de la case « duo » en cours d'éditio
 function renderFicheAdm(){
   var host = document.getElementById('fiche-adm-result');
   if(!host) return;
+  host.classList.toggle('a-modifs', _ficheAdmDuoEdite !== null);
   var row = _ficheAdmRow;
   if(!row){ host.innerHTML = ''; return; }
   host.innerHTML = '';
@@ -3431,8 +3733,7 @@ async function ficheAdmPreparerSuppression(btn){
     'Supprimer définitivement « ' + nom + ' » de la base ?\n\nSeront supprimés avec la fiche :\n' + recap
       + (reserves.length ? '\n\n' + reserves.join('\n') : '')
       + '\n\nCette action est irréversible.',
-    function(){ ficheAdmSupprimer(nom, btn); }
-  );
+    function(){ ficheAdmSupprimer(nom, btn); }, { oui: 'Supprimer', danger: true });
 }
 
 // Écriture effective. AUCUNE RELANCE : la fonction est idempotente, mais la
@@ -3522,11 +3823,40 @@ function ficheAdmVider(){
   _ficheAdmDuoEdite = null;
   ficheAdmErreur(null);
   var host = document.getElementById('fiche-adm-result');
-  if(host) host.innerHTML = '';
+  if(host){ host.innerHTML = ''; host.classList.remove('a-modifs'); }
   var wrap = document.getElementById('fiche-adm-courants-wrap');
   if(wrap) wrap.style.display = 'none';
   ficheAdmAfficherDanger(false);
 }
+
+// Les rattachements affichés diffèrent-ils de ceux de la fiche ?
+function ficheSlotsModifies(){
+  if(!_courantFicheSelected || !DATA) return false;
+  var c = DATA.cineastes.find(function(x){ return x.nom === _courantFicheSelected; });
+  if(!c) return false;
+  return _courantFicheSlots.filter(Boolean).map(Number).join() !== tcCourantIds(c).filter(Boolean).map(Number).join();
+}
+(function(){
+  var host = document.getElementById('fiche-adm-result');
+  var noter = function(){ host.classList.add('a-modifs'); };
+  host.addEventListener('input', noter);
+  host.addEventListener('change', noter);
+  // Reprendre la recherche referme la fiche ouverte. S'il y reste une saisie
+  // non enregistrée, on le demande d'abord.
+  var champ = document.getElementById('courant-fiche-cineaste-input');
+  champ.addEventListener('focus', function(){
+    if(!_ficheAdmNom || !(host.classList.contains('a-modifs') || ficheSlotsModifies())) return;
+    champ.blur();
+    showConfirmModal('Abandonner les modifications de « ' + _ficheAdmNom + ' » ?\n\nElles ne sont pas enregistrées.', function(){
+      champ.value = '';
+      _courantFicheSelected = null;
+      _courantFicheSlots = [];
+      document.getElementById('courant-fiche-result').innerHTML = '';
+      ficheAdmVider();
+      champ.focus();
+    }, { oui: 'Abandonner', danger: true });
+  });
+})();
 
 function initFicheAdmin(){
   initCourantFicheSearch();
@@ -3628,8 +3958,8 @@ function buildThematicCard(row){
   var actionsHtml = '';
   if(row.status === 'pending'){
     actionsHtml = '<div class="submission-actions">'
-      + '<button class="btn-approve" data-id="' + row.id + '">Valider</button>'
       + '<button class="btn-reject" data-id="' + row.id + '">Rejeter</button>'
+      + '<button class="btn-approve" data-id="' + row.id + '">Valider</button>'
       + '</div>';
   }
 
@@ -3646,16 +3976,22 @@ function buildThematicCard(row){
       e.stopPropagation();
       if(await tcValidationBloquee()) return;
       showConfirmModal('Valider le top thématique « ' + row.theme_nom + ' » de ' + contribName + ' ?', function(){
-        approveThematic(row.id, apprBtn, rejBtn);
-      });
+        approveThematic(row.id, apprBtn, rejBtn, card);
+      }, { oui: 'Valider' });
     });
     rejBtn.addEventListener('click', async function(e){
       e.stopPropagation();
       if(await tcValidationBloquee()) return;
-      showConfirmModal('Confirmer le rejet du top thématique de ' + contribName + ' ?', function(){
-        rejectThematic(row.id, apprBtn, rejBtn);
-      });
+      showConfirmModal('Rejeter le top thématique « ' + row.theme_nom + ' » de ' + contribName + ' ?', function(){
+        rejectThematic(row.id, apprBtn, rejBtn, card);
+      }, { oui: 'Rejeter', danger: true });
     });
+  }
+
+  if(row.status === 'pending'){
+    var enTete = body.querySelector('.submission-actions');
+    if(enTete) admActionsEnTete(header, enTete);
+    body.classList.add('visible');
   }
 
   card.appendChild(header);
@@ -3663,7 +3999,7 @@ function buildThematicCard(row){
   return card;
 }
 
-async function approveThematic(id, apprBtn, rejBtn){
+async function approveThematic(id, apprBtn, rejBtn, card){
   if(apprBtn) apprBtn.disabled = true;
   if(rejBtn) rejBtn.disabled = true;
   function reenable(){ if(apprBtn) apprBtn.disabled = false; if(rejBtn) rejBtn.disabled = false; }
@@ -3676,15 +4012,15 @@ async function approveThematic(id, apprBtn, rejBtn){
   if(res.error){ admErreur(null, res.error); reenable(); return; }
   // Vérification anti-échec silencieux (blocage RLS renvoyant data vide sans erreur).
   if(!res.data || !res.data.length){ showAdminNotice('La validation n\'a pas abouti — vérifiez les droits de la table thematic_tops.', false); reenable(); return; }
-  showAdminNotice('Top thématique validé.', true);
-  loadThematicTops();
+  showAdminNotice('✓ Top thématique validé.', true);
+  admRetirerCarte(card, 'Rien en attente. Tout est à jour.');
   // Une ligne de moins en attente : la carte « Tops thématiques » du tableau
   // de bord doit le montrer tout de suite. `true` passe outre le cache de
   // 25 s (DASH_CACHE_TTL), qui renverrait sinon le compteur d'avant.
   renderDashboard(true);
 }
 
-async function rejectThematic(id, apprBtn, rejBtn){
+async function rejectThematic(id, apprBtn, rejBtn, card){
   if(apprBtn) apprBtn.disabled = true;
   if(rejBtn) rejBtn.disabled = true;
   function reenable(){ if(apprBtn) apprBtn.disabled = false; if(rejBtn) rejBtn.disabled = false; }
@@ -3696,8 +4032,8 @@ async function rejectThematic(id, apprBtn, rejBtn){
   } catch(err){ admErreur(null, err); reenable(); return; }
   if(res.error){ admErreur(null, res.error); reenable(); return; }
   if(!res.data || !res.data.length){ showAdminNotice('Le rejet n\'a pas abouti — vérifiez les droits de la table thematic_tops.', false); reenable(); return; }
-  showAdminNotice('Top thématique rejeté.', true);
-  loadThematicTops();
+  showAdminNotice('✓ Top thématique rejeté.', true);
+  admRetirerCarte(card, 'Rien en attente. Tout est à jour.');
   // Un rejet sort la ligne de la file d'attente exactement comme une
   // validation : même compteur, même rafraîchissement forcé.
   renderDashboard(true);
@@ -3761,16 +4097,20 @@ async function createThematic(){
 // ═══════════════════════════════════════════════════════════════
 
 var _courantFilter = 'pending'; // filtre actif
+var _courantRows = null;
+admBrancherRecherche('courants-recherche', function(){ loadCourantProposals(); });
 
 document.querySelectorAll('[data-courant-filter]').forEach(function(btn){
   btn.addEventListener('click', function(){
     _courantFilter = btn.getAttribute('data-courant-filter');
     document.querySelectorAll('[data-courant-filter]').forEach(function(b){ b.classList.remove('active'); });
     btn.classList.add('active');
+    admMontrerRecherche('courants-recherche', _courantFilter !== 'pending');
     loadCourantProposals();
   });
 });
 
+var _courantJeton = 0;
 async function loadCourantProposals(){
   var listEl = document.getElementById('courants-list');
   var errEl = document.getElementById('courants-error');
@@ -3778,13 +4118,22 @@ async function loadCourantProposals(){
   listEl.innerHTML = '<div class="empty-state">Chargement…</div>';
   if(errEl) errEl.style.display = 'none';
 
+  // LES VALIDÉES VONT DE LA PLUS RÉCENTE À LA PLUS ANCIENNE. Elles étaient
+  // demandées dans l'ordre inverse, et la base s'arrête à mille lignes : sur
+  // plus de trois mille, seules les plus vieilles s'affichaient, et la
+  // validation de la veille ne pouvait pas être défaite.
+  var statut = _courantFilter;
+  var attente = statut === 'pending';
+  var noms = attente ? null : admNomsCherches(admRecherche('courants-recherche'));
+  if(noms && !noms.length){ _courantJeton++; renderCourantProposals([]); return; }
+  var jeton = ++_courantJeton;
   var res;
   try {
     res = await tcWithRetryTimeout(function(){
-      return sb.from('courant_proposals')
-        .select('*, contributors(display_name)')
-        .eq('status', _courantFilter)
-        .order('submitted_at', { ascending: true });
+      var r = sb.from('courant_proposals').select('*, contributors(display_name)').eq('status', statut);
+      if(noms) r = r.in('cineaste_nom', noms);
+      r = r.order('submitted_at', { ascending: attente });
+      return attente ? r : r.limit(ADM_HISTORIQUE);
     });
   } catch(err){
     admErreur(errEl, err, 'chargement');
@@ -3798,19 +4147,29 @@ async function loadCourantProposals(){
     return;
   }
 
-  renderCourantProposals(res.data || []);
+  if(jeton !== _courantJeton) return;
+  _courantRows = res.data || [];
+  renderCourantProposals(_courantRows);
 }
 
+function admVideCourants(){
+  return _courantFilter === 'pending' ? 'Rien en attente. Tout est à jour.' : 'Aucune proposition.';
+}
+function admCourantTraite(row, card){
+  _courantRows = (_courantRows || []).filter(function(x){ return x.id !== row.id; });
+  admRetirerCarte(card, admVideCourants());
+}
 function renderCourantProposals(rows){
   var listEl = document.getElementById('courants-list');
   listEl.innerHTML = '';
   if(!rows.length){
-    listEl.innerHTML = '<div class="empty-state">Aucune proposition.</div>';
+    listEl.innerHTML = '<div class="empty-state">' + admVideCourants() + '</div>';
     return;
   }
   rows.forEach(function(row){
     listEl.appendChild(buildCourantCard(row));
   });
+  if(_courantFilter !== 'pending') admNoteHistorique(listEl, rows.length, admRecherche('courants-recherche').trim());
 }
 
 function buildCourantCard(row){
@@ -3850,8 +4209,8 @@ function buildCourantCard(row){
     if(canValidateCourants){
       actionsHtml = courantRangChoixHtml(row)
         + '<div class="submission-actions">'
-        + '<button class="btn-approve" data-id="' + row.id + '">Valider</button>'
         + '<button class="btn-reject" data-id="' + row.id + '">Rejeter</button>'
+        + '<button class="btn-approve" data-id="' + row.id + '">Valider</button>'
         + '</div>';
     } else {
       actionsHtml = '<div class="submission-actions">'
@@ -3888,7 +4247,7 @@ function buildCourantCard(row){
     if(devBtn) devBtn.addEventListener('click', async function(e){
       e.stopPropagation();
       if(await tcValidationBloquee()) return;
-      devaliderCourant(row, devBtn);
+      devaliderCourant(row, devBtn, card);
     });
   }
 
@@ -3905,16 +4264,22 @@ function buildCourantCard(row){
       showConfirmModal('Valider le courant « ' + row.courant + ' » pour ' + row.cineaste_nom + ' ?'
         + '\n\nPlace dans la chronologie : ' + courantRangLibelle(row.cineaste_nom, rang)
         + '\nCet ordre suit la carrière : il ne classe pas par importance.', function(){
-        approveCourant(row, apprBtn, rejBtn, rang);
-      });
+        approveCourant(row, apprBtn, rejBtn, rang, card);
+      }, { oui: 'Valider' });
     });
     rejBtn.addEventListener('click', async function(e){
       e.stopPropagation();
       if(await tcValidationBloquee()) return;
-      showConfirmModal('Confirmer le rejet de la proposition de courant de ' + contribName + ' ?', function(){
-        rejectCourant(row.id, apprBtn, rejBtn);
-      });
+      showConfirmModal('Rejeter « ' + row.courant + ' » pour ' + row.cineaste_nom + ', proposé par ' + contribName + ' ?', function(){
+        rejectCourant(row, apprBtn, rejBtn, card);
+      }, { oui: 'Rejeter', danger: true });
     });
+  }
+
+  if(row.status === 'pending'){
+    var enTete = body.querySelector('.submission-actions');
+    if(enTete) admActionsEnTete(header, enTete);
+    body.classList.add('visible');
   }
 
   card.appendChild(header);
@@ -3937,7 +4302,7 @@ function buildCourantCard(row){
 //
 // LE RANG VIENT DE L'ADMIN, qui l'a vu prérempli avec le souhait du cinéphile
 // (colonne rang_souhaite). null vaut « à la suite ».
-async function approveCourant(row, apprBtn, rejBtn, rang){
+async function approveCourant(row, apprBtn, rejBtn, rang, card){
   if(apprBtn) apprBtn.disabled = true;
   if(rejBtn) rejBtn.disabled = true;
   function reenable(){ if(apprBtn) apprBtn.disabled = false; if(rejBtn) rejBtn.disabled = false; }
@@ -3987,7 +4352,9 @@ async function approveCourant(row, apprBtn, rejBtn, rang){
   showAdminNotice('Courant « ' + row.courant + ' » validé pour ' + row.cineaste_nom
     + (r.deja_present ? ' (il y était déjà rattaché — seule la proposition a été validée).'
                       : ' au rang ' + r.rang + '.'), true);
-  loadCourantProposals();
+  admCourantTraite(row, card);
+  // Une autre proposition sur la même fiche : ses places ont changé.
+  if(_courantFilter === 'pending' && _courantRows.some(function(x){ return x.cineaste_nom === row.cineaste_nom; })) renderCourantProposals(_courantRows);
   // La carte « Propositions de courants » du tableau de bord vient de perdre
   // une ligne en attente ; le cache de 25 s la montrerait encore.
   renderDashboard(true);
@@ -4002,7 +4369,7 @@ async function approveCourant(row, apprBtn, rejBtn, rang){
 // notification » avant d'en supprimer une qui n'existait pas, ou taire un
 // rattachement déjà retiré ailleurs, ce serait demander d'approuver à
 // l'aveugle.
-async function devaliderCourant(row, btn){
+async function devaliderCourant(row, btn, card){
   if(btn) btn.disabled = true;
   var res;
   try {
@@ -4037,11 +4404,12 @@ async function devaliderCourant(row, btn){
       + 'revalidée ou refusée.'
       + (nb(r.rattachements) === 0 ? '\nAucun rattachement à retirer : il a déjà été défait ailleurs.' : '')
       + '\nL\'actualité du rattachement disparaît du fil, puisqu\'elle se lit sur le statut.',
-    function(){ appliquerDevalidationCourant(row, btn); }
+    function(){ appliquerDevalidationCourant(row, btn, card); },
+    { oui: 'Dévalider', danger: true }
   );
 }
 
-async function appliquerDevalidationCourant(row, btn){
+async function appliquerDevalidationCourant(row, btn, card){
   if(btn) btn.disabled = true;
   var res;
   try {
@@ -4060,7 +4428,7 @@ async function appliquerDevalidationCourant(row, btn){
   admDetacherEnMemoire(row.cineaste_nom, r.courant);
   showAdminNotice('« ' + row.courant + ' » dévalidé pour ' + row.cineaste_nom
     + ' — la proposition est de nouveau en attente.', true);
-  loadCourantProposals();
+  admCourantTraite(row, card);
   // La proposition repart en attente : la carte « Propositions de courants »
   // doit le montrer tout de suite, sans attendre l'expiration du cache.
   renderDashboard(true);
@@ -4147,7 +4515,8 @@ function courantRangLibelle(cineasteNom, rang){
   return 'rang ' + rang + ' — avant ' + apres;
 }
 
-async function rejectCourant(id, apprBtn, rejBtn){
+async function rejectCourant(row, apprBtn, rejBtn, card){
+  var id = row.id;
   if(apprBtn) apprBtn.disabled = true;
   if(rejBtn) rejBtn.disabled = true;
   function reenable(){ if(apprBtn) apprBtn.disabled = false; if(rejBtn) rejBtn.disabled = false; }
@@ -4159,8 +4528,9 @@ async function rejectCourant(id, apprBtn, rejBtn){
   } catch(err){ admErreur(null, err); reenable(); return; }
   if(res.error){ admErreur(null, res.error); reenable(); return; }
   if(!res.data || !res.data.length){ showAdminNotice('Le rejet n\'a pas abouti — vérifiez les droits de la table courant_proposals.', false); reenable(); return; }
-  showAdminNotice('Proposition de courant rejetée.', true);
-  loadCourantProposals();
+  showAdminNotice('✓ Proposition de courant rejetée.', true);
+  admCourantTraite(row, card);
+  renderDashboard(true);
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -4328,7 +4698,7 @@ function renderCourantTypeCatalogue(){
         showConfirmModal('Supprimer le type « ' + ty.nom_fr + ' » ? Les entrées du catalogue qui l\'utilisent encore '
           + 'empêcheront la suppression.', function(){
           deleteCourantType(ty.cle, ty.nom_fr, delBtn);
-        });
+        }, { oui: 'Supprimer', danger: true });
       });
     }
     actionsCell.appendChild(saveBtn);
@@ -4484,7 +4854,7 @@ async function loadCourantCatalogue(){
   var listEl = document.getElementById('courant-gestion-list');
   var errEl = document.getElementById('courant-gestion-error');
   if(!listEl) return;
-  listEl.innerHTML = '<div class="empty-state">Chargement…</div>';
+  if(!listEl.querySelector('.cat-ligne')) listEl.innerHTML = '<div class="empty-state">Chargement…</div>';
   if(errEl) errEl.style.display = 'none';
 
   var res;
@@ -4542,17 +4912,6 @@ function courantDescChamp(etiquette, valeur){
   wrap.appendChild(label);
   wrap.appendChild(champ);
   return { wrap: wrap, champ: champ };
-}
-
-// L'intitulé du bouton dit l'état du texte sans qu'on ait à déplier : on
-// parcourt un catalogue de cent trente lignes pour repérer celles qui
-// manquent, pas pour ouvrir les cent trente.
-function courantDescEtiquette(row){
-  var fr = (row.description_fr || '').trim();
-  var en = (row.description_en || '').trim();
-  if(fr && en) return 'Présentation ✓';
-  if(fr || en) return 'Présentation ½';
-  return 'Présentation —';
 }
 
 // ── LE CATALOGUE SE PREND PAR LA LETTRE ───────────────────────────
@@ -4623,8 +4982,15 @@ function renderCourantGestionLettres(rows){
   });
 }
 
+document.getElementById('courant-gestion-recherche').addEventListener('input', function(){
+  renderCourantCatalogue(_courantCatalogueRows);
+});
+
 function renderCourantCatalogue(rows){
   var listEl = document.getElementById('courant-gestion-list');
+  // Une ligne en cours de correction traverse les rendus telle quelle, en tête
+  // de liste si le filtre ne la montre plus.
+  var brouillons = Array.prototype.slice.call(listEl.querySelectorAll('.cat-ligne.a-modifs'));
   listEl.innerHTML = '';
   if(!rows.length){
     renderCourantGestionLettres(rows);
@@ -4634,14 +5000,57 @@ function renderCourantCatalogue(rows){
   // La barre d'abord : c'est elle qui corrige au besoin la lettre mémorisée,
   // et le filtre ci-dessous la lit.
   renderCourantGestionLettres(rows);
-  var visibles = _courantGestionLettre
-    ? rows.filter(function(r){ return courantGestionInitiale(r.nom_fr) === _courantGestionLettre; })
-    : rows;
+  // La recherche porte sur tout le catalogue, dans les deux langues, et passe
+  // devant la lettre choisie.
+  var q = normStr(admRecherche('courant-gestion-recherche').trim());
+  document.getElementById('courant-gestion-lettres').hidden = !!q;
+  var visibles = q
+    ? rows.filter(function(r){ return normStr((r.nom_fr || '') + ' ' + (r.nom_en || '')).indexOf(q) !== -1; })
+    : _courantGestionLettre
+      ? rows.filter(function(r){ return courantGestionInitiale(r.nom_fr) === _courantGestionLettre; })
+      : rows;
+  brouillons.forEach(function(el){ listEl.appendChild(el); });
+  var gardees = brouillons.map(function(el){ return el.getAttribute('data-id'); });
+  visibles = visibles.filter(function(r){ return gardees.indexOf(String(r.id)) === -1; });
+  if(!visibles.length && !brouillons.length){ listEl.innerHTML = '<div class="empty-state">Aucun courant ne correspond.</div>'; return; }
+  var usages = compteCourantsParFiche();
   var paysGroups = typeof tcCountrySelectOptions === 'function' ? tcCountrySelectOptions() : { iso: [], historic: [] };
   visibles.forEach(function(row){
     var rowEl = document.createElement('div');
-    rowEl.className = 'courant-row';
+    rowEl.className = 'cat-ligne';
+    rowEl.setAttribute('data-id', row.id);
 
+    // UNE LIGNE QUI SE LIT, PUIS UN FORMULAIRE. Les cent soixante-six entrées
+    // affichaient chacune leurs neuf champs et leurs quatre boutons : trente
+    // mille pixels de page, et « Supprimer » à portée d'un clic distrait. La
+    // ligne dit l'essentiel ; ses champs ne sont fabriqués qu'à l'ouverture.
+    var tete = document.createElement('button');
+    tete.type = 'button';
+    tete.className = 'cat-tete';
+    tete.setAttribute('aria-expanded', 'false');
+    var dessinerTete = function(){
+      var n = usages[Number(row.id)] || 0;
+      tete.innerHTML = '<span class="cat-drapeau">' + (typeof tcFlagHtml === 'function' ? tcFlagHtml(row.pays, 'courant-row-flag') : '') + '</span>'
+        + '<span class="cat-noms"><span class="cat-fr">' + escapeHtml(row.nom_fr || '') + '</span>'
+        + (row.nom_en && row.nom_en !== row.nom_fr ? '<span class="cat-en">' + escapeHtml(row.nom_en) + '</span>' : '') + '</span>'
+        + '<span class="cat-type">' + escapeHtml(tcCourantTypeLabel(row.type))
+        + (row.adulte ? '<em>Sensible</em>' : '')
+        + (!(row.description_fr || '').trim() || !(row.description_en || '').trim() ? '<em>Présentation à compléter</em>' : '') + '</span>'
+        + '<span class="cat-dates">' + escapeHtml(courantAssocDates(row)) + '</span>'
+        + '<span class="cat-n">' + n.toLocaleString('fr-FR') + (n > 1 ? ' fiches' : ' fiche') + '</span>'
+        + '<span class="cat-chevron" aria-hidden="true">▾</span>';
+    };
+    dessinerTete();
+    rowEl.appendChild(tete);
+    var fabrique = false;
+    tete.addEventListener('click', function(){
+      if(!fabrique){ fabrique = true; fabriquer(); }
+      var ouvert = rowEl.classList.toggle('ouverte');
+      tete.setAttribute('aria-expanded', ouvert ? 'true' : 'false');
+    });
+    listEl.appendChild(rowEl);
+
+    function fabriquer(){
     var typeSel = document.createElement('select');
     typeSel.className = 'contrib-select';
     // La liste des types vient de la table « courant_types » : elle contient
@@ -4658,9 +5067,6 @@ function renderCourantCatalogue(rows){
       typeSel.insertBefore(orphelin, typeSel.firstChild);
       typeSel.value = row.type;
     }
-
-    var flagCell = document.createElement('div');
-    flagCell.innerHTML = typeof tcFlagHtml === 'function' ? tcFlagHtml(row.pays, 'courant-row-flag') : '';
 
     var frInput = document.createElement('input');
     frInput.type = 'text';
@@ -4695,14 +5101,9 @@ function renderCourantCatalogue(rows){
     finInput.value = row.annee_fin || '';
     finInput.placeholder = 'Fin';
 
-    // ── LE TEXTE DE PRÉSENTATION, SUR SA PROPRE LIGNE ────────────────
-    // Deux zones de saisie qui occupent toute la largeur de la carte : un
-    // paragraphe ne se compose pas dans une case de cent cinquante pixels.
-    // Elles sont repliées par défaut — cent trente entrées dépliées feraient
-    // un catalogue de plusieurs mètres — et le bouton « Présentation » les
-    // ouvre. Le compteur dit si le texte existe déjà, sans avoir à déplier.
+    // Les deux textes de présentation, sur toute la largeur.
     var descCell = document.createElement('div');
-    descCell.className = 'courant-row-desc';
+    descCell.className = 'cat-presentations';
     var descFr = courantDescChamp('Présentation (français)', row.description_fr || '');
     var descEn = courantDescChamp('Présentation (anglais)', row.description_en || '');
     descCell.appendChild(descFr.wrap);
@@ -4729,7 +5130,7 @@ function renderCourantCatalogue(rows){
     adulteChk.type = 'checkbox';
     adulteChk.checked = !!row.adulte;
     var adulteTxt = document.createElement('span');
-    adulteTxt.textContent = 'Sensible';
+    adulteTxt.textContent = 'Contenu sensible, masqué par défaut sur le site public';
     adulteWrap.appendChild(adulteChk);
     adulteWrap.appendChild(adulteTxt);
 
@@ -4755,30 +5156,25 @@ function renderCourantCatalogue(rows){
         descriptionFr: descriptionFr,
         descriptionEn: descriptionEn
       }, saveBtn).then(function(ok){
-        // L'intitulé du bouton suit l'état réel du texte — mais seulement si
-        // la base a dit oui : sur un échec, il doit continuer d'annoncer ce
-        // qui est enregistré, pas ce qui vient d'être tapé.
+        // La ligne ne change que si la base a dit oui.
         if(!ok) return;
+        rowEl.classList.remove('a-modifs');
+        saveBtn.disabled = true;
+        row.type = typeSel.value;
+        row.nom_fr = frInput.value.trim();
+        row.nom_en = enInput.value.trim();
+        row.pays = paysSel.value || null;
+        row.annee_debut = debutInput.value ? parseInt(debutInput.value, 10) : null;
+        row.annee_fin = finInput.value ? parseInt(finInput.value, 10) : null;
         row.description_fr = descriptionFr;
         row.description_en = descriptionEn;
         // La ligne gardée en mémoire suit la base : sans cela, un second
         // « Enregistrer » sans rien retoucher renverrait l'ancienne valeur.
         row.adulte = adulteChk.checked;
-        descBtn.textContent = courantDescEtiquette(row);
+        dessinerTete();
       });
     });
 
-    var descBtn = document.createElement('button');
-    descBtn.className = 'btn-reject courant-row-desc-btn';
-    descBtn.type = 'button';
-    descBtn.textContent = courantDescEtiquette(row);
-    descBtn.title = 'Afficher ou masquer le texte de présentation affiché sur la fiche publique.';
-    descBtn.setAttribute('aria-expanded', 'false');
-    descBtn.addEventListener('click', function(){
-      var ouvert = rowEl.classList.toggle('desc-ouverte');
-      descBtn.setAttribute('aria-expanded', ouvert ? 'true' : 'false');
-      if(ouvert) descFr.champ.focus();
-    });
     // Retire l'entrée de TOUTES les fiches, avec les propositions et les
     // notifications qui la mentionnent, mais la laisse au catalogue. C'est le
     // geste qui manquait : le « Supprimer » ci-dessous refuse tant qu'une
@@ -4796,57 +5192,41 @@ function renderCourantCatalogue(rows){
     delBtn.className = 'btn-reject';
     delBtn.textContent = 'Supprimer';
     delBtn.addEventListener('click', function(){
-      showConfirmModal('Supprimer le courant « ' + row.nom_fr + ' » du catalogue ?', function(){
+      showConfirmModal('Supprimer le courant « ' + row.nom_fr + ' » du catalogue ?\n\nCette action est irréversible.', function(){
         deleteCourantFromCatalogue(row.id, row.nom_fr, delBtn);
-      });
+      }, { oui: 'Supprimer', danger: true });
     });
-    actionsCell.appendChild(saveBtn);
-    actionsCell.appendChild(descBtn);
+    // Les deux gestes lourds à gauche, l'enregistrement à droite : jamais
+    // côte à côte.
+    detachBtn.className = 'cat-btn-danger';
+    delBtn.className = 'cat-btn-danger';
+    actionsCell.className = 'cat-actions';
     actionsCell.appendChild(detachBtn);
     actionsCell.appendChild(delBtn);
+    actionsCell.appendChild(saveBtn);
+    saveBtn.disabled = true;
 
-    paysSel.addEventListener('change', function(){
-      flagCell.innerHTML = typeof tcFlagHtml === 'function' ? tcFlagHtml(paysSel.value, 'courant-row-flag') : '';
-    });
+    var grille = document.createElement('div');
+    grille.className = 'cat-grille';
+    grille.appendChild(admChamp('Nom français', frInput));
+    grille.appendChild(admChamp('Nom anglais', enInput));
+    grille.appendChild(admChamp('Type', typeSel));
+    grille.appendChild(admChamp('Drapeau', paysSel));
+    grille.appendChild(admChamp('Début', debutInput));
+    grille.appendChild(admChamp('Fin', finInput));
 
-    // Résumé cliquable affiché seul sur mobile (une ligne par courant) ;
-    // le clic déplie le reste des champs (édition) via la classe "expanded".
-    var mobileHeader = document.createElement('div');
-    mobileHeader.className = 'courant-row-mobile-header';
-    var mobileType = document.createElement('span');
-    mobileType.className = 'courant-row-mobile-type';
-    // Le libellé EXACT du type (« École », « Studio »…), et non sa famille :
-    // c'est le catalogue de l'administrateur, il doit s'y reconnaître.
-    mobileType.textContent = tcCourantTypeLabel(row.type);
-    var mobileFlag = document.createElement('div');
-    mobileFlag.innerHTML = typeof tcFlagHtml === 'function' ? tcFlagHtml(row.pays, 'courant-row-flag') : '';
-    var mobileNom = document.createElement('span');
-    mobileNom.className = 'courant-row-nom-fr';
-    mobileNom.textContent = row.nom_fr;
-    var mobileChevron = document.createElement('span');
-    mobileChevron.className = 'courant-row-mobile-chevron';
-    mobileChevron.textContent = '▾';
-    mobileHeader.appendChild(mobileType);
-    mobileHeader.appendChild(mobileFlag);
-    mobileHeader.appendChild(mobileNom);
-    mobileHeader.appendChild(mobileChevron);
-    mobileHeader.addEventListener('click', function(){
-      rowEl.classList.toggle('expanded');
-    });
-
-    rowEl.appendChild(mobileHeader);
-    rowEl.appendChild(typeSel);
-    rowEl.appendChild(flagCell);
-    rowEl.appendChild(frInput);
-    rowEl.appendChild(enInput);
-    rowEl.appendChild(paysSel);
-    rowEl.appendChild(debutInput);
-    rowEl.appendChild(finInput);
-    rowEl.appendChild(adulteWrap);
-    rowEl.appendChild(actionsCell);
-    rowEl.appendChild(descCell);
-
-    listEl.appendChild(rowEl);
+    var editeur = document.createElement('div');
+    editeur.className = 'cat-editeur';
+    editeur.appendChild(grille);
+    editeur.appendChild(descCell);
+    editeur.appendChild(adulteWrap);
+    editeur.appendChild(actionsCell);
+    // « Enregistrer » ne s'allume que s'il y a quelque chose à enregistrer.
+    var noter = function(){ rowEl.classList.add('a-modifs'); saveBtn.disabled = false; };
+    editeur.addEventListener('input', noter);
+    editeur.addEventListener('change', noter);
+    rowEl.appendChild(editeur);
+    }
   });
 }
 
@@ -5004,8 +5384,7 @@ async function purgerCourantPartout(row, btn){
     'Retirer « ' + row.nom_fr + ' » de toutes les fiches cinéaste ?\n\n' + recap
       + '\n\nLes propositions rejetées sont conservées : elles gardent la trace d\'un refus.'
       + '\nL\'entrée reste au catalogue, libre de tout rattachement. Cette action est irréversible.',
-    function(){ appliquerPurgeCourant(row, btn); }
-  );
+    function(){ appliquerPurgeCourant(row, btn); }, { oui: 'Détacher partout', danger: true });
 }
 
 // Écriture effective : un seul appel RPC, donc une seule transaction, et
@@ -5117,11 +5496,11 @@ async function addCourantToCatalogue(){
 var _courantGestionBtnAdd = document.getElementById('courant-gestion-btn-add');
 if(_courantGestionBtnAdd) _courantGestionBtnAdd.addEventListener('click', addCourantToCatalogue);
 
-// ── ASSOCIATIONS : UNE CATÉGORIE, SES COURANTS ────────────────────────────
-// Chaque catégorie du catalogue peut être associée à un ou plusieurs courants.
-// Le lien vit sur la ligne de la catégorie (courants.associes, une liste
-// d'identifiants) : il suit donc les droits d'écriture du catalogue, et le
-// site public le reçoit avec le catalogue, sans lecture de plus. C'est lui
+// ── ASSOCIATIONS : CE QUE CONTIENT UNE CATÉGORIE ──────────────────────────
+// Chaque catégorie du catalogue peut contenir des courants et d'autres
+// catégories. Le lien vit sur la ligne de la catégorie (courants.associes, une
+// liste d'identifiants) : il suit donc les droits d'écriture du catalogue, et
+// le site public le reçoit avec le catalogue, sans lecture de plus. C'est lui
 // que dessine la troisième frise des Statistiques.
 //
 // CE N'EST PAS UN RATTACHEMENT : aucune fiche de cinéaste n'est touchée, dans
@@ -5171,14 +5550,32 @@ function courantAssocPlat(s){
   return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
 }
 
+function courantAssocEstCategorie(row){ return tcCourantTypeFamille(row.type) === 'categorie'; }
+
+// Vrai si la catégorie `depuis` contient `cible`, directement ou par une autre
+// catégorie. Placer `depuis` sous `cible` fermerait alors une boucle.
+function courantAssocContient(depuis, cible, vus){
+  vus = vus || {};
+  if(vus[depuis]) return false;
+  vus[depuis] = true;
+  var row = _assocRows.find(function(r){ return Number(r.id) === depuis; });
+  return !!row && courantAssocEstCategorie(row) && (row.associes || []).map(Number).some(function(id){
+    return id === cible || courantAssocContient(id, cible, vus);
+  });
+}
+
 function courantAssocLigne(row){
-  var courants = _assocRows.filter(function(r){ return tcCourantTypeFamille(r.type) !== 'categorie'; })
-    .sort(function(a, b){ return (a.annee_debut || 9999) - (b.annee_debut || 9999); });
-  // Un courant supprimé du catalogue, ou devenu une catégorie, n'est plus
-  // proposé : il disparaît aussi de la liste au prochain enregistrement.
+  // Les courants d'abord, puis les catégories, chacun dans l'ordre des dates.
+  var entrees = _assocRows.filter(function(r){ return Number(r.id) !== Number(row.id); })
+    .sort(function(a, b){
+      return (courantAssocEstCategorie(a) - courantAssocEstCategorie(b))
+        || (a.annee_debut || 9999) - (b.annee_debut || 9999);
+    });
+  // Une entrée supprimée du catalogue n'est plus proposée : elle disparaît
+  // aussi de la liste au prochain enregistrement.
   var garder = function(ids){
     var voulus = (ids || []).map(Number);
-    return courants.map(function(c){ return Number(c.id); }).filter(function(id){ return voulus.indexOf(id) !== -1; });
+    return entrees.map(function(c){ return Number(c.id); }).filter(function(id){ return voulus.indexOf(id) !== -1; });
   };
   var enBase = garder(row.associes), choix = enBase.slice();
 
@@ -5198,9 +5595,9 @@ function courantAssocLigne(row){
   var champ = document.createElement('input');
   champ.type = 'text';
   champ.className = 'autocomplete-input';
-  champ.placeholder = 'Ajouter un courant…';
+  champ.placeholder = 'Ajouter un courant ou une catégorie…';
   champ.autocomplete = 'off';
-  champ.setAttribute('aria-label', 'Ajouter un courant à ' + row.nom_fr);
+  champ.setAttribute('aria-label', 'Ajouter un courant ou une catégorie à ' + row.nom_fr);
   var menu = document.createElement('div');
   menu.className = 'autocomplete-dropdown';
   champWrap.appendChild(champ);
@@ -5215,9 +5612,9 @@ function courantAssocLigne(row){
 
   var dessiner = function(){
     puces.innerHTML = '';
-    courants.filter(function(c){ return choix.indexOf(Number(c.id)) !== -1; }).forEach(function(c){
+    entrees.filter(function(c){ return choix.indexOf(Number(c.id)) !== -1; }).forEach(function(c){
       var puce = document.createElement('span');
-      puce.className = 'courant-assoc-puce';
+      puce.className = 'courant-assoc-puce' + (courantAssocEstCategorie(c) ? ' is-categorie' : '');
       puce.innerHTML = tcFlagHtml(c.pays, 'courant-assoc-flag') + '<span>' + escapeHtml(c.nom_fr) + '</span>';
       var x = document.createElement('button');
       x.type = 'button';
@@ -5232,7 +5629,7 @@ function courantAssocLigne(row){
       puce.appendChild(x);
       puces.appendChild(puce);
     });
-    if(!choix.length) puces.innerHTML = '<span class="courant-slot-vide">Aucun courant associé</span>';
+    if(!choix.length) puces.innerHTML = '<span class="courant-slot-vide">Aucune association</span>';
     var modifiee = choix.slice().sort().join() !== enBase.slice().sort().join();
     ligne.classList.toggle('is-modifiee', modifiee);
     bouton.disabled = !modifiee;
@@ -5242,16 +5639,24 @@ function courantAssocLigne(row){
   var fermer = function(){ menu.classList.remove('visible'); actif = -1; };
   var ouvrir = function(){
     var mots = courantAssocPlat(champ.value).split(/\s+/).filter(Boolean);
-    var trouves = courants.filter(function(c){
+    var trouves = entrees.filter(function(c){
       var nom = courantAssocPlat(c.nom_fr);
       return choix.indexOf(Number(c.id)) === -1 && mots.every(function(m){ return nom.indexOf(m) !== -1; });
     });
+    var titre = null;
     menu.innerHTML = trouves.length
       ? trouves.map(function(c){
-          return '<div class="autocomplete-item" data-id="' + Number(c.id) + '">' + tcFlagHtml(c.pays, 'courant-assoc-flag')
-            + ' ' + escapeHtml(c.nom_fr) + ' <em>' + courantAssocDates(c) + '</em></div>';
+          var categorie = courantAssocEstCategorie(c), html = '';
+          if(titre !== categorie) html = '<div class="courant-assoc-titre">' + (categorie ? 'Catégories' : 'Courants') + '</div>';
+          titre = categorie;
+          var texte = tcFlagHtml(c.pays, 'courant-assoc-flag') + ' ' + escapeHtml(c.nom_fr);
+          // Montrée mais inerte, avec la raison : absente, on la croirait oubliée.
+          return html + (categorie && courantAssocContient(Number(c.id), Number(row.id))
+            ? '<div class="courant-assoc-rien">' + texte + ' — contient déjà cette catégorie</div>'
+            : '<div class="autocomplete-item" data-id="' + Number(c.id) + '">' + texte
+              + ' <em>' + courantAssocDates(c) + '</em></div>');
         }).join('')
-      : '<div class="courant-assoc-rien">Aucun courant ne correspond.</div>';
+      : '<div class="courant-assoc-rien">Aucune entrée ne correspond.</div>';
     actif = -1;
     menu.scrollTop = 0;
     menu.classList.add('visible');
@@ -5292,6 +5697,15 @@ function courantAssocLigne(row){
 
   bouton.addEventListener('click', async function(){
     var envoi = garder(choix);
+    // Le menu écarte déjà les boucles, mais une autre ligne a pu être
+    // enregistrée depuis que celle-ci est en cours de modification.
+    var boucle = entrees.find(function(c){
+      return envoi.indexOf(Number(c.id)) !== -1 && courantAssocContient(Number(c.id), Number(row.id));
+    });
+    if(boucle){
+      showAdminNotice('Impossible : « ' + boucle.nom_fr + ' » contient déjà « ' + row.nom_fr + ' ». Retirez l\'une des deux associations.', false);
+      return;
+    }
     bouton.disabled = true;
     var res;
     try {
@@ -5309,8 +5723,8 @@ function courantAssocLigne(row){
     row.associes = envoi;
     dessiner();
     showAdminNotice('« ' + row.nom_fr + ' » : ' + (envoi.length
-      ? envoi.length + (envoi.length > 1 ? ' courants associés.' : ' courant associé.')
-      : 'plus aucun courant associé.'), true);
+      ? envoi.length + (envoi.length > 1 ? ' associations enregistrées.' : ' association enregistrée.')
+      : 'plus aucune association.'), true);
   });
 
   ligne.appendChild(tete);
@@ -7793,8 +8207,12 @@ async function murSave(){
 async function murReset(){
   var err = document.getElementById('mur-error');
   if(err) err.style.display = 'none';
-  if(!confirm('Rétablir le mur par défaut ?\n\nLa liste enregistrée sera supprimée et le site '
-    + 'reviendra aux trente-six portraits inscrits dans style.css.')) return;
+  showConfirmModal('Rétablir le mur par défaut ?\n\nLa liste enregistrée sera supprimée et le site '
+    + 'reviendra aux trente-six portraits inscrits dans style.css.', murAppliquerReset,
+    { oui: 'Rétablir', danger: true });
+}
+async function murAppliquerReset(){
+  var err = document.getElementById('mur-error');
   var res;
   try {
     res = await tcWithRetryTimeout(function(){
