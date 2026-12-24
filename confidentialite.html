@@ -10,7 +10,7 @@
      aucun style n'est ecrit en dur dans le HTML. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; base-uri 'self'; form-action 'self';">
 <meta name="robots" content="index,follow">
-<meta name="description" content="Ce que le site TOPS / CINÉASTES enregistre, pourquoi, combien de temps, et comment exercer vos droits.">
+<meta name="description" content="Données personnelles traitées par TOPS / CINÉASTES, finalités, durées de conservation et droits des utilisateurs.">
 <title>Confidentialité — TOPS / CINÉASTES</title>
 <!-- Doit s'executer avant le premier affichage : c'est ce fichier qui pose le
      mode sombre. Sans lui, cette page restait blanche pour quelqu'un qui lit
@@ -51,154 +51,196 @@
 <div class="doc-date">Dernière révision : {{ site.maj_confidentialite }}</div>
 
 <p class="doc-chapo">
-  Cette page dit ce que le site enregistre à votre sujet, pourquoi, pendant
-  combien de temps, et ce que vous pouvez exiger. Elle est écrite pour être
-  lue, pas pour me protéger : si un passage vous paraît obscur, écrivez-moi.
+  Cette page présente les données personnelles traitées par
+  TOPS / CINÉASTES, les raisons de ce traitement, les durées de conservation
+  et les droits dont vous disposez.
 </p>
 
 <nav class="doc-sommaire" aria-labelledby="sommaire-titre">
   <div class="doc-sommaire-titre" id="sommaire-titre">Sur cette page</div>
   <ol>
-    <li><a href="#responsable">Qui est responsable</a></li>
-    <li><a href="#visiteur">Si vous ne faites que consulter le site</a></li>
-    <li><a href="#compte">Si vous avez un compte de cinéphile</a></li>
-    <li><a href="#base-legale">Sur quelle base légale</a></li>
-    <li><a href="#duree">Combien de temps</a></li>
-    <li><a href="#prestataires">Qui d'autre voit ces données</a></li>
+    <li><a href="#responsable">Responsable du traitement</a></li>
+    <li><a href="#visiteur">Consultation du site</a></li>
+    <li><a href="#compte">Compte de cinéphile</a></li>
+    <li><a href="#jeu">Jeu du photogramme</a></li>
+    <li><a href="#base-legale">Bases légales</a></li>
+    <li><a href="#duree">Durées de conservation</a></li>
+    <li><a href="#prestataires">Destinataires et prestataires</a></li>
     <li><a href="#droits">Vos droits</a></li>
-    <li><a href="#modifications">Modifications de cette page</a></li>
+    <li><a href="#modifications">Modifications</a></li>
   </ol>
 </nav>
 
-<h2 id="responsable">Qui est responsable</h2>
+<h2 id="responsable">Responsable du traitement</h2>
 <p>
-  <b>Mathieu Muzard</b>, administrateur du site —
-  <span data-courriel>{{ site.courriel_compte }} (arobase) {{ site.courriel_domaine }}.{{ site.courriel_ext }}</span>.
-</p>
-<p>
-  Je tiens TOPS / CINÉASTES à titre personnel. Il n'y a derrière ce site ni
-  société, ni service juridique, ni personne d'autre à qui vos données
-  seraient transmises.
+  Le responsable du traitement est <b>Mathieu Muzard</b>, éditeur du site à
+  titre personnel et non professionnel. Contact : <span data-courriel>{{ site.courriel_compte }} (arobase) {{ site.courriel_domaine }}.{{ site.courriel_ext }}</span>.
 </p>
 
-<h2 id="visiteur">Si vous ne faites que consulter le site</h2>
+<h2 id="visiteur">Consultation du site</h2>
 <p>
-  <b>Aucun compte, aucun cookie, aucune inscription.</b> Le site ne dépose
-  aucun cookie, ni le sien ni celui d'un tiers.
+  La consultation du site ne nécessite ni compte ni inscription.
+  <b>L'éditeur ne dépose aucun cookie</b> et ne diffuse aucune publicité.
 </p>
-<p>Il garde seulement, dans votre navigateur et sur votre appareil :</p>
+<p>Le site enregistre dans votre navigateur, sur votre appareil :</p>
 <ul>
-  <li>une copie de l'index des cinéastes, pour que la page s'affiche vite
-      quand vous revenez ;</li>
-  <li>la page où vous étiez, votre langue, et votre choix de mode sombre.</li>
+  <li>une copie de l'index des cinéastes, qui accélère l'affichage ;</li>
+  <li>vos préférences et votre navigation : langue, mode sombre, dernière
+      page ouverte, derniers éléments affichés ;</li>
+  <li>si vous vous connectez, votre session et votre nom d'affichage.</li>
 </ul>
 <p>
-  Ces informations ne quittent jamais votre appareil, et disparaissent dès que
-  vous videz les données du site dans votre navigateur.
+  Ces éléments servent uniquement au fonctionnement du site. Vous pouvez les
+  supprimer à tout moment en effaçant les données du site dans votre
+  navigateur.
 </p>
 <p>
-  La fréquentation est mesurée par <b>GoatCounter</b>, qui ne pose pas de
-  cookie et ne constitue aucun profil publicitaire.
+  <b>Mesure de fréquentation.</b> L'outil GoatCounter produit des statistiques
+  agrégées : pages vues, site de provenance, navigateur, système, pays, langue
+  et largeur d'écran. Il n'utilise pas de cookie et ne conserve pas les
+  adresses IP.
+</p>
+<p>
+  <b>Rapports d'erreur.</b> En cas de dysfonctionnement, le site enregistre le
+  message d'erreur, l'adresse de la page, la date et le type de navigateur. Ni
+  votre nom ni votre adresse IP ne sont ajoutés à ce rapport.
 </p>
 
-<h2 id="compte">Si vous avez un compte de cinéphile</h2>
+<h2 id="compte">Compte de cinéphile</h2>
+<p>
+  L'adresse de courriel, le mot de passe et le nom d'affichage sont
+  nécessaires au fonctionnement du compte. Les autres informations sont
+  facultatives ou résultent de votre utilisation du site.
+</p>
 <table class="doc-empile">
   <thead>
-    <tr><th scope="col">Ce qui est enregistré</th><th scope="col">Pourquoi</th></tr>
+    <tr><th scope="col">Données</th><th scope="col">Utilisation</th><th scope="col">Accès</th></tr>
   </thead>
   <tbody>
-    <tr><td>Votre adresse de courriel et votre mot de passe (chiffré)</td><td data-intitule="Pourquoi">vous permettre de vous connecter</td></tr>
-    <tr><td>Votre nom d'affichage</td><td data-intitule="Pourquoi">signer vos tops et vos commentaires</td></tr>
-    <tr><td>Votre photo de profil, si vous en ajoutez une</td><td data-intitule="Pourquoi">vous identifier d'un coup d'œil</td></tr>
-    <tr><td>Vos tops, cinéastes et films favoris, votre présentation</td><td data-intitule="Pourquoi">c'est l'objet même du site : ces contenus sont <b>publics</b></td></tr>
-    <tr><td>Vos commentaires</td><td data-intitule="Pourquoi">publics également</td></tr>
-    <tr><td>La date de votre dernière connexion</td><td data-intitule="Pourquoi">afficher « en ligne » et « vu récemment »</td></tr>
+    <tr><td>Adresse de courriel et mot de passe <span class="doc-precision">(conservé sous forme chiffrée)</span></td><td data-intitule="Utilisation">connexion au compte</td><td data-intitule="Accès">non publics</td></tr>
+    <tr><td>Nom d'affichage, photo, présentation, cinéastes et films favoris</td><td data-intitule="Utilisation">profil du cinéphile</td><td data-intitule="Accès">publics</td></tr>
+    <tr><td>Tops, propositions et commentaires</td><td data-intitule="Utilisation">contenu de l'index</td><td data-intitule="Accès">publics une fois validés ; les commentaires et les propositions de cinéastes le sont dès leur envoi</td></tr>
+    <tr><td>Date de dernière visite et présence en ligne</td><td data-intitule="Utilisation">affichage « en ligne » et « vus récemment »</td><td data-intitule="Accès">publiques, sauf refus de votre part</td></tr>
+    <tr><td>Journal des visites : jours de visite, nombre de visites, première et dernière heure de la journée</td><td data-intitule="Utilisation">suivi de l'activité du site</td><td data-intitule="Accès">administrateurs</td></tr>
+    <tr><td>Données de session : adresse IP, navigateur et dates de connexion</td><td data-intitule="Utilisation">maintien et sécurité de la connexion</td><td data-intitule="Accès">non publiques</td></tr>
+    <tr><td>Notifications et préférences</td><td data-intitule="Utilisation">personnalisation du compte</td><td data-intitule="Accès">non publiques, à l'exception des réglages qui déterminent ce que les autres voient de votre profil</td></tr>
   </tbody>
 </table>
-
 <div class="doc-encadre">
   <p>
-    <b>Vous pouvez refuser l'affichage de votre présence.</b> Dans votre
-    profil, section « Confidentialité », décochez <i>Afficher ma présence sur
-    la page d'accueil</i> : plus personne ne verra que vous êtes en ligne ni
-    que vous l'étiez récemment, et votre navigateur cessera même de l'annoncer
-    aux autres.
-  </p>
-  <p>
-    Vos tops, eux, restent publics : c'est le principe du site.
+    <b>Masquer votre présence.</b> Dans votre profil, section
+    « Confidentialité », décochez <i>Afficher ma présence sur la page
+    d'accueil</i>. Votre présence n'est alors plus affichée, et la date de
+    dernière visite de votre profil est effacée et n'est plus enregistrée. Le
+    journal des visites, réservé aux administrateurs, n'est pas concerné par
+    ce réglage.
   </p>
 </div>
 
-<h2 id="base-legale">Sur quelle base légale</h2>
+<h2 id="jeu">Jeu du photogramme</h2>
+<p>
+  Le jeu est accessible avec un compte ou, en tant qu'invité, avec un simple
+  pseudo. Le site enregistre votre participation, vos réponses, vos temps de
+  réponse, vos scores et vos messages. Le pseudo, le classement et les
+  messages sont visibles des autres visiteurs. Les réponses sont accessibles à
+  l'organisateur de la partie et aux administrateurs.
+</p>
+
+<h2 id="base-legale">Bases légales</h2>
 <ul>
-  <li><b>L'exécution du service</b> que vous avez demandé en créant un compte :
-      sans adresse de courriel ni nom d'affichage, le site ne peut pas
-      fonctionner.</li>
-  <li><b>L'intérêt légitime</b> pour l'affichage de la présence, sur un index
-      dont la vocation est d'être public — avec le refus possible décrit
-      ci-dessus, à tout moment et sans avoir à vous justifier.</li>
+  <li><b>L'exécution du service demandé</b>, pour la gestion du compte, la
+      publication des contributions et la participation au jeu.</li>
+  <li><b>L'intérêt légitime de l'éditeur</b>, pour l'affichage de la présence
+      (animer la communauté), le journal des visites et la mesure de
+      fréquentation (connaître l'utilisation du site), les données de session
+      et les rapports d'erreur (assurer la sécurité et le bon
+      fonctionnement).</li>
 </ul>
-
-<h2 id="duree">Combien de temps</h2>
 <p>
-  Vos données sont conservées <b>tant que votre compte existe</b>. Si vous me
-  demandez de le supprimer, je l'efface.
-</p>
-<p>
-  Vos tops peuvent rester en ligne sous forme anonyme, détachés de votre nom,
-  pour ne pas trouer l'index collaboratif. Si vous préférez qu'ils disparaissent
-  aussi, dites-le moi : ce sera fait.
+  Aucune décision automatisée ni aucun profilage publicitaire n'est réalisé à
+  partir de ces données.
 </p>
 
-<h2 id="prestataires">Qui d'autre voit ces données</h2>
-<p>
-  Le site s'appuie sur des prestataires. Aucun ne reçoit vos données pour son
-  propre compte, mais tous voient au minimum votre adresse IP, parce que votre
-  navigateur les contacte directement.
-</p>
+<h2 id="duree">Durées de conservation</h2>
 <table class="doc-empile">
   <thead>
-    <tr><th scope="col">Prestataire</th><th scope="col">Rôle</th><th scope="col">Pays</th></tr>
+    <tr><th scope="col">Données</th><th scope="col">Durée</th></tr>
   </thead>
   <tbody>
-    <tr><td>Supabase, Inc.</td><td data-intitule="Rôle">base de données et comptes</td><td data-intitule="Pays">Singapour</td></tr>
-    <tr><td>GitHub, Inc.</td><td data-intitule="Rôle">hébergement des pages</td><td data-intitule="Pays">États-Unis</td></tr>
-    <tr><td>GoatCounter</td><td data-intitule="Rôle">mesure de fréquentation, sans cookie</td><td data-intitule="Pays">Irlande</td></tr>
-    <tr><td>The Movie Database</td><td data-intitule="Rôle">photographies des cinéastes</td><td data-intitule="Pays">États-Unis</td></tr>
-    <tr><td>flagsapi.com</td><td data-intitule="Rôle">drapeaux des pays de carrière</td><td data-intitule="Pays">États-Unis</td></tr>
-    <tr><td>jsDelivr</td><td data-intitule="Rôle">bibliothèque technique de connexion</td><td data-intitule="Pays">réseau mondial</td></tr>
+    <tr><td>Compte, profil et contributions</td><td data-intitule="Durée">jusqu'à la suppression du compte</td></tr>
+    <tr><td>Journal des visites</td><td data-intitule="Durée">12 mois</td></tr>
+    <tr><td>Rapports d'erreur</td><td data-intitule="Durée">6 mois</td></tr>
+    <tr><td>Données de session</td><td data-intitule="Durée">jusqu'à la déconnexion ou à la suppression du compte</td></tr>
+    <tr><td>Participation au jeu en tant qu'invité</td><td data-intitule="Durée">jusqu'à la suppression de la partie ou sur demande</td></tr>
   </tbody>
 </table>
 <p>
-  Les transferts hors Union européenne reposent sur les clauses contractuelles
-  types de la Commission européenne. <b>Vos données ne sont ni vendues, ni
-  louées, ni transmises à des fins publicitaires.</b>
+  La suppression du compte entraîne celle du profil, <b>des tops</b>, des
+  commentaires, des propositions et des participations au jeu, ainsi que des
+  commentaires reçus sur ces tops et des parties que vous avez organisées. Les
+  fiches de cinéastes déjà intégrées à l'index sont conservées, sans mention
+  de votre nom.
+</p>
+
+<h2 id="prestataires">Destinataires et prestataires</h2>
+<p>
+  Les données non publiques sont accessibles aux seuls administrateurs du site
+  et, pour les besoins techniques, aux prestataires ci-dessous. Le chargement
+  des pages transmet nécessairement votre adresse IP aux services que votre
+  navigateur contacte.
+</p>
+<table class="doc-empile">
+  <thead>
+    <tr><th scope="col">Prestataire</th><th scope="col">Rôle</th><th scope="col">Localisation</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Supabase Pte. Ltd.</td><td data-intitule="Rôle">base de données, comptes et images de profil</td><td data-intitule="Localisation">données hébergées à Paris, France ; société établie à Singapour</td></tr>
+    <tr><td>GitHub, Inc.</td><td data-intitule="Rôle">hébergement des pages ; enregistre les adresses IP à des fins de sécurité</td><td data-intitule="Localisation">États-Unis</td></tr>
+    <tr><td>GoatCounter</td><td data-intitule="Rôle">mesure de fréquentation</td><td data-intitule="Localisation">serveurs en Allemagne et en Finlande ; exploitant établi en Irlande</td></tr>
+    <tr><td>The Movie Database (TMDB)</td><td data-intitule="Rôle">images des cinéastes et des films</td><td data-intitule="Localisation">service tiers, hors du contrôle de l'éditeur</td></tr>
+    <tr><td>flagsapi.com</td><td data-intitule="Rôle">images des drapeaux</td><td data-intitule="Localisation">service tiers, hors du contrôle de l'éditeur</td></tr>
+    <tr><td>jsDelivr</td><td data-intitule="Rôle">distribution de la bibliothèque technique de connexion</td><td data-intitule="Localisation">réseau mondial</td></tr>
+  </tbody>
+</table>
+<p>
+  Des données peuvent être traitées hors de l'Union européenne, notamment par
+  GitHub et, pour l'assistance et l'exploitation, par Supabase. Ces deux
+  sociétés encadrent ces transferts par les clauses contractuelles types de la
+  Commission européenne, consultables dans
+  <a href="https://supabase.com/legal/dpa" rel="noopener">l'accord de
+  traitement des données de Supabase</a> et dans
+  <a href="https://docs.github.com/fr/site-policy/privacy-policies/github-general-privacy-statement" rel="noopener">la
+  déclaration de confidentialité de GitHub</a>.
+</p>
+<p>
+  <b>Les données ne sont ni vendues, ni louées, ni utilisées à des fins
+  publicitaires.</b>
 </p>
 
 <h2 id="droits">Vos droits</h2>
-<p>Vous pouvez à tout moment me demander :</p>
+<p>Dans les conditions prévues par la réglementation, vous disposez des droits suivants :</p>
 <ul>
-  <li>à <b>consulter</b> ce que le site détient sur vous ;</li>
-  <li>à faire <b>corriger</b> ce qui est inexact ;</li>
-  <li>à faire <b>effacer</b> votre compte et vos données ;</li>
-  <li>à <b>récupérer</b> vos contributions dans un fichier ;</li>
-  <li>à <b>vous opposer</b> à un traitement.</li>
+  <li><b>accès</b> aux données qui vous concernent ;</li>
+  <li><b>rectification</b> des données inexactes ;</li>
+  <li><b>effacement</b> de votre compte et de vos données ;</li>
+  <li><b>limitation</b> du traitement ;</li>
+  <li><b>portabilité</b> des données que vous avez fournies ;</li>
+  <li><b>opposition</b> aux traitements fondés sur l'intérêt légitime.</li>
 </ul>
 <p>
-  Une seule adresse pour tout cela :
-  <span data-courriel>{{ site.courriel_compte }} (arobase) {{ site.courriel_domaine }}.{{ site.courriel_ext }}</span>.
-  Je réponds sous un mois.
+  Pour les exercer, écrivez à <span data-courriel>{{ site.courriel_compte }} (arobase) {{ site.courriel_domaine }}.{{ site.courriel_ext }}</span>. Une réponse vous est apportée dans un
+  délai d'un mois.
 </p>
 <p>
-  Si ma réponse ne vous satisfait pas, vous pouvez saisir la
+  Si vous estimez que vos droits ne sont pas respectés, vous pouvez adresser
+  une réclamation à la
   <a href="https://www.cnil.fr/fr/plaintes" rel="noopener">CNIL</a>.
 </p>
 
-<h2 id="modifications">Modifications de cette page</h2>
+<h2 id="modifications">Modifications</h2>
 <p>
-  Cette page peut changer avec le site. La date indiquée en haut est celle de
-  la dernière fois que <b>le texte</b> a été modifié — et non celle de la
-  dernière publication du site.
+  Cette page est mise à jour lorsque les traitements évoluent. La date de
+  dernière révision figure en haut de page.
 </p>
 
 </main>

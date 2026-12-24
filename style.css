@@ -4713,7 +4713,9 @@ li.tc-nc-sep:not(:first-child) { border-top: 0.5px solid var(--border-dark,#d0c8
    donc un petit bloc, avec l'intitule de la colonne devant la
    valeur. Le tableau reste un tableau pour les lecteurs d'ecran. */
 @media (max-width: 560px) {
-  .doc h1 { font-size: 28px; }
+  /* « CONFIDENTIALITÉ » est un seul mot : a taille fixe, il debordait de
+     7 px sous 360 px. La taille suit donc la fenetre, 28 px au plus. */
+  .doc h1 { font-size: min(28px, 7.7vw); }
   .doc-chapo { font-size: 18px; }
 
   .doc-empile thead {

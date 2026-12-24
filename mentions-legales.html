@@ -50,75 +50,67 @@
 <h1>Mentions légales</h1>
 <div class="doc-date">Dernière révision : {{ site.maj_mentions_legales }}</div>
 
-<p class="doc-chapo">
-  Qui édite ce site, qui l'héberge, d'où viennent les contenus, et comment me
-  joindre.
-</p>
-
 <h2 id="editeur">Éditeur et directeur de la publication</h2>
 <p>
-  <b>Mathieu Muzard</b>, administrateur du site.<br>
-  Courriel :
-  <span data-courriel>{{ site.courriel_compte }} (arobase) {{ site.courriel_domaine }}.{{ site.courriel_ext }}</span>
+  <b>Mathieu Muzard</b><br>
+  Courriel : <span data-courriel>{{ site.courriel_compte }} (arobase) {{ site.courriel_domaine }}.{{ site.courriel_ext }}</span>
 </p>
-<div class="doc-encadre">
-  <p>
-    L'article 6 III-2 de la loi pour la confiance dans l'économie numérique
-    autorise un éditeur non professionnel à ne pas publier son adresse
-    postale, à condition d'avoir communiqué ses coordonnées à son hébergeur.
-    Seuls le nom et un moyen de contact figurent donc ici.
-  </p>
-</div>
+<p>
+  Le site est édité à titre non professionnel. Conformément à l'article 1-1,
+  II, de la loi n° 2004-575 du 21 juin 2004 pour la confiance dans l'économie
+  numérique, l'adresse personnelle de l'éditeur n'est pas publiée ; ses
+  coordonnées ont été communiquées aux hébergeurs.
+</p>
 
 <h2 id="nature">Nature du site</h2>
 <p>
-  TOPS / CINÉASTES est un index collaboratif de tops de cinéastes, tenu à
-  titre personnel. <b>Le site n'a aucune activité commerciale et ne diffuse
-  aucune publicité.</b> Il ne vend rien, ne collecte aucun paiement et ne
-  pratique aucun démarchage.
+  TOPS / CINÉASTES est un index collaboratif de tops de cinéastes. Il n'exerce
+  aucune activité commerciale et ne diffuse aucune publicité.
 </p>
 
 <h2 id="hebergement">Hébergement</h2>
 <table class="doc-empile">
   <thead>
-    <tr><th scope="col">Hébergeur</th><th scope="col">Ce qu'il héberge</th><th scope="col">Où</th></tr>
+    <tr><th scope="col">Hébergeur</th><th scope="col">Éléments hébergés</th><th scope="col">Adresse</th></tr>
   </thead>
   <tbody>
-    <tr>
-      <td>GitHub, Inc. <span class="doc-precision">(GitHub Pages)</span></td>
-      <td data-intitule="Ce qu'il héberge">les pages du site</td>
-      <td data-intitule="Où">88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, États-Unis</td>
-    </tr>
-    <tr>
-      <td>Supabase, Inc.</td>
-      <td data-intitule="Ce qu'il héberge">les comptes des cinéphiles, leurs tops et leurs commentaires</td>
-      <td data-intitule="Où">970 Toa Payoh North, Singapour</td>
-    </tr>
+    <tr><td>GitHub, Inc. <span class="doc-precision">(GitHub Pages)</span></td><td data-intitule="Éléments hébergés">pages et fichiers du site</td><td data-intitule="Adresse">88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, États-Unis<br><a href="https://support.github.com" rel="noopener">support.github.com</a></td></tr>
+    <tr><td>Supabase Pte. Ltd.</td><td data-intitule="Éléments hébergés">base de données, comptes, contributions et images envoyées par les utilisateurs</td><td data-intitule="Adresse">65 Chulia Street #38-02/03, OCBC Centre, Singapour 049513<br><a href="https://supabase.com/support" rel="noopener">supabase.com/support</a><br><span class="doc-precision">Données hébergées à Paris, France.</span></td></tr>
   </tbody>
 </table>
 
-<h2 id="contenus">Contenus</h2>
+<h2 id="contenus">Contributions des utilisateurs</h2>
 <p>
   Les tops, présentations et commentaires sont rédigés par les cinéphiles
-  inscrits et restent leur propriété.
+  inscrits, qui en conservent la propriété. Ils n'engagent que leurs auteurs.
+</p>
+
+<h2 id="images">Images et crédits</h2>
+<p>
+  Une partie des images de cinéastes et de films est fournie par
+  <a href="https://www.themoviedb.org" rel="noopener">The Movie Database
+  (TMDB)</a>. <span lang="en">This product uses the TMDB API but is not
+  endorsed or certified by TMDB.</span>
 </p>
 <p>
-  Les affiches et photographies de cinéastes proviennent de <b>The Movie
-  Database (TMDB)</b> et demeurent la propriété de leurs ayants droit ; elles
-  sont affichées à titre illustratif. Ce site n'est ni approuvé ni certifié
-  par TMDB.
+  D'autres portraits et illustrations, ainsi que les photogrammes du jeu,
+  proviennent de sources diverses. Toutes ces images sont utilisées à titre
+  illustratif et demeurent la propriété de leurs ayants droit ; l'éditeur ne
+  revendique aucun droit sur elles.
 </p>
+
+<h2 id="signalement">Signalement, retrait et droit de réponse</h2>
 <p>
-  Pour toute demande concernant un contenu — correction, retrait, droit de
-  réponse — écrivez-moi à
-  <span data-courriel>{{ site.courriel_compte }} (arobase) {{ site.courriel_domaine }}.{{ site.courriel_ext }}</span>.
+  Tout ayant droit peut demander l'ajout d'un crédit ou le retrait d'une
+  image. Les demandes de correction, de retrait d'un contenu ou de droit de
+  réponse sont à adresser à <span data-courriel>{{ site.courriel_compte }} (arobase) {{ site.courriel_domaine }}.{{ site.courriel_ext }}</span>, en précisant la page et le contenu
+  concernés.
 </p>
 
 <h2 id="donnees">Données personnelles</h2>
 <p>
-  Le détail de ce que le site enregistre, pourquoi, pendant combien de temps
-  et comment exercer vos droits se trouve sur la page
-  <a href="confidentialite.html">Confidentialité</a>.
+  Les traitements de données personnelles et les droits des utilisateurs sont
+  présentés sur la page <a href="confidentialite.html">Confidentialité</a>.
 </p>
 
 </main>
