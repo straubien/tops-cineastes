@@ -71,6 +71,14 @@
 <div id="section-admin" style="display:none">
   <div class="main">
 
+    <!-- Rappel du blocage des validations : visible uniquement pour l'administrateur
+         qui l'a posé, et seulement tant qu'il court (voir majRappelVerrou dans
+         admin.js). Un blocage oublié bloque pour rien. -->
+    <div id="verrou-rappel" style="display:none;background:var(--rouge,#A33025);color:#fff;padding:10px 16px;margin-bottom:1.4rem;font-size:15px;line-height:1.45;">
+      Les validations sont actuellement <strong>bloquées</strong> pour Thoracentèse RUBIS.
+      Pensez à lever le blocage dans l'onglet « Réglages » une fois les rattachements terminés.
+    </div>
+
     <!-- Tabs -->
     <div class="tabs">
       <button class="tab active" data-tab="dashboard">Tableau de bord</button>
@@ -529,6 +537,29 @@
 
     <!-- ── TAB 13 : RÉGLAGES ── -->
     <div class="tab-panel" id="panel-reglages">
+      <!-- Blocage temporaire des validations. Cette section est retirée de la page
+           pour l'administrateur que le blocage vise : c'est admin.js qui décide de
+           l'afficher ou non (initReglagesVerrou), d'où le display:none initial. -->
+      <div id="reglages-verrou-wrap" style="display:none;">
+        <div class="section-title">Blocage temporaire des validations</div>
+        <div style="font-size:13px;color:var(--brun-pale);margin-bottom:1.2rem;max-width:640px;">
+          Le temps d'une séance de rattachements, suspend tous les gestes de modération de
+          Thoracentèse RUBIS — soumissions, propositions de cinéastes, tops thématiques,
+          courants, import manuel. À chaque tentative, il lit le message qui lui explique
+          pourquoi. Rien d'autre ne change : la consultation du back-office, les corrections
+          d'une proposition et les réglages restent ouverts.
+        </div>
+        <div class="field-wrap" style="max-width:640px;">
+          <div class="tc-nc-case" style="margin-top:0;">
+            <input type="checkbox" id="reglages-verrou-case">
+            <label for="reglages-verrou-case">Bloquer les validations de Thoracentèse RUBIS</label>
+          </div>
+        </div>
+        <div id="reglages-verrou-etat" style="font-size:14px;font-style:italic;color:var(--brun-pale);max-width:640px;margin:10px 0 1.2rem;"></div>
+        <button class="btn-primary" id="reglages-verrou-btn-save">Enregistrer</button>
+        <div id="reglages-verrou-error" style="display:none;color:#fff;background:var(--rouge);padding:10px 16px;margin:1rem 0;font-size:15px;max-width:520px;"></div>
+        <div style="height:2.4rem;"></div>
+      </div>
       <div class="section-title">Onglet public « Affinités » — calcul du pourcentage</div>
       <div style="font-size:13px;color:var(--brun-pale);margin-bottom:1.2rem;max-width:640px;">
         Détermine comment se calcule le « % d'affinité » affiché entre deux cinéphiles comparés.

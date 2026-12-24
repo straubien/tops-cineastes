@@ -236,6 +236,12 @@ async function onLogin(user){
   if(location.hash !== '#dashboard') history.pushState(null, '', '#dashboard');
   document.getElementById('header-name').textContent = res.data.display_name;
 
+  // Blocage temporaire des validations : la section de réglage n'apparaît pas
+  // à celui que le blocage vise, et le rappel en tête de page n'apparaît qu'à
+  // celui qui l'a posé, tant qu'il court.
+  initReglagesVerrou();
+  loadReglagesVerrou();
+
   renderDashboard();
   populateContribSelect();
   loadSubmissions();
@@ -315,7 +321,7 @@ document.querySelectorAll('.tab').forEach(function(tab){
     // Pas de rafraichissement periodique — ces chiffres se comptent en mois,
     // pas en secondes.
     if(tab.getAttribute('data-tab') === 'activite') renderActivite(false);
-    if(tab.getAttribute('data-tab') === 'reglages'){ loadReglagesAffiniteFormule(); loadReglagesAffinitePoids(); }
+    if(tab.getAttribute('data-tab') === 'reglages'){ loadReglagesVerrou(); loadReglagesAffiniteFormule(); loadReglagesAffinitePoids(); }
     if(tab.getAttribute('data-tab') === 'mur') loadMurAccueil();
   });
 });
@@ -602,6 +608,9 @@ document.getElementById('btn-parse').addEventListener('click', function(){
 // Enregistrer
 document.getElementById('btn-submit-import').addEventListener('click', async function(){
   if(!parsedFilms) return;
+  // L'import manuel écrit un top directement en « approved » : c'est une
+  // validation, et le blocage le vise comme les autres.
+  if(await tcValidationBloquee()) return;
   var contrib = document.getElementById('import-contrib').value;
   var cineaste = selectedCineaste || document.getElementById('import-cineaste').value.trim();
   var rawText = tcTexteAvecNC(document.getElementById('import-textarea').value.trim(), importTexteNC());
@@ -743,6 +752,101 @@ function showConfirmModal(message, onConfirm){
   box.appendChild(actions);
   overlay.appendChild(box);
   document.body.appendChild(overlay);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// BLOCAGE TEMPORAIRE DES VALIDATIONS
+// ═══════════════════════════════════════════════════════════════
+// À QUOI CELA SERT. Pendant qu'un rattachement est en cours, une validation
+// faite d'une autre main déplace le sol sous les pieds : une fiche change, un
+// courant s'ajoute, un décompte est à refaire. D'où cet interrupteur, posé
+// dans l'onglet « Réglages » : il suspend, le temps du travail, les gestes de
+// modération du second administrateur, et lui dit pourquoi.
+//
+// CE QU'IL N'EST PAS. Ce n'est pas une mesure de sécurité : le contrôle a lieu
+// dans le navigateur, et la table `app_settings` reste ouverte en écriture à
+// tout administrateur (politique app_settings_admin_write). C'est une
+// courtoisie entre deux administrateurs qui se font confiance — l'équivalent
+// d'un écriteau sur une porte, pas d'un verrou.
+//
+// CE QUI EST LU, ET QUAND. L'état est relu EN DIRECT à chaque tentative, et
+// jamais gardé depuis la connexion : le blocage prend donc effet sur une page
+// déjà ouverte, et se lève de la même façon, sans rien recharger. Si la
+// lecture échoue (réseau), ON NE BLOQUE PAS — un aléa de réseau ne doit pas
+// paralyser la modération.
+var TC_VERROU_CLE = 'validation_lock';
+// Le destinataire du blocage, et le seul : son identifiant dans `contributors`,
+// doublé du nom au cas où cet identifiant changerait un jour.
+var TC_VERROU_CIBLE_ID = '292f077b-0e7a-466f-b5d0-84561e8c0871';
+var TC_VERROU_CIBLE_NOM = 'THORACENTESE RUBIS';
+// Le même nom tel qu'il s'écrit dans les phrases de l'interface.
+var TC_VERROU_CIBLE_NOM_LISIBLE = 'Thoracentèse RUBIS';
+var TC_VERROU_MESSAGE = 'Cher Sébastien, je suis actuellement en train d\'effectuer des '
+  + 'rattachements sur le site. En conséquence, il n\'est pas possible de valider des '
+  + 'propositions de cinéastes ou des tops pour le moment. Je te remercie pour ta '
+  + 'compréhension.';
+
+// Vrai si l'administrateur connecté est celui que le blocage vise.
+function tcVerrouMeConcerne(){
+  if(!currentContributor) return false;
+  return currentContributor.id === TC_VERROU_CIBLE_ID
+    || (currentContributor.name || '').toUpperCase() === TC_VERROU_CIBLE_NOM;
+}
+
+// La fenêtre de refus : la même boîte que les confirmations, avec un seul
+// bouton — il n'y a rien à confirmer, seulement à lire.
+function showVerrouModal(message){
+  var overlay = document.createElement('div');
+  overlay.className = 'confirm-overlay';
+  var box = document.createElement('div');
+  box.className = 'confirm-box';
+  var msg = document.createElement('p');
+  msg.className = 'confirm-message';
+  msg.textContent = message;
+  var actions = document.createElement('div');
+  actions.className = 'confirm-actions';
+  var okBtn = document.createElement('button');
+  okBtn.className = 'confirm-btn-no';
+  okBtn.textContent = 'J\'ai compris';
+  function close(){ if(overlay.parentNode) document.body.removeChild(overlay); }
+  okBtn.addEventListener('click', close);
+  overlay.addEventListener('click', function(e){ if(e.target === overlay) close(); });
+  actions.appendChild(okBtn);
+  box.appendChild(msg);
+  box.appendChild(actions);
+  overlay.appendChild(box);
+  document.body.appendChild(overlay);
+}
+
+// Lit l'état du blocage dans `app_settings`. Renvoie false si la lecture
+// échoue, pour la raison dite plus haut.
+async function tcVerrouActif(){
+  var res;
+  try {
+    res = await tcWithRetryTimeout(function(){
+      return sb.from('app_settings').select('value').eq('key', TC_VERROU_CLE).maybeSingle();
+    });
+  } catch(err){
+    console.warn('[admin] blocage des validations : lecture impossible, on laisse passer.', err);
+    return false;
+  }
+  if(res.error){
+    console.warn('[admin] blocage des validations : lecture en erreur, on laisse passer.', res.error);
+    return false;
+  }
+  return !!(res.data && res.data.value === '1');
+}
+
+// LA GARDE, posée en tête de chaque geste de modération. Elle renvoie true
+// quand l'action doit s'arrêter — et c'est elle qui affiche le message. Pour
+// tout administrateur autre que le destinataire, elle ne lit rien et ne coûte
+// rien. Elle est appelée AVANT la fenêtre de confirmation : on ne fait pas
+// confirmer un geste qui sera refusé juste après.
+async function tcValidationBloquee(){
+  if(!tcVerrouMeConcerne()) return false;
+  if(!(await tcVerrouActif())) return false;
+  showVerrouModal(TC_VERROU_MESSAGE);
+  return true;
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -1030,8 +1134,9 @@ function buildSubmissionCard(s, container){
     var approveBtn = document.createElement('button');
     approveBtn.className = 'btn-approve';
     approveBtn.textContent = 'Valider';
-    approveBtn.addEventListener('click', function(e){
+    approveBtn.addEventListener('click', async function(e){
       e.stopPropagation();
+      if(await tcValidationBloquee()) return;
       var cineasteTxt = s.parsed_json && s.parsed_json.cineaste;
       var confirmMsg = (type === 'top' && cineasteTxt)
         ? 'Confirmer la validation du top de ' + contribName + ' pour ' + cineasteTxt + ' ?'
@@ -1061,8 +1166,9 @@ function buildSubmissionCard(s, container){
     rejectBtn.className = 'btn-reject';
     rejectBtn.textContent = 'Rejeter';
     // CORRECTIF BUG 2 : confirmation avant rejet (comme pour la validation)
-    rejectBtn.addEventListener('click', function(e){
+    rejectBtn.addEventListener('click', async function(e){
       e.stopPropagation();
+      if(await tcValidationBloquee()) return;
       showConfirmModal('Confirmer le rejet de cette soumission de ' + contribName + ' ?', async function(){
         approveBtn.disabled = true;
         rejectBtn.disabled = true;
@@ -1110,8 +1216,9 @@ function buildSubmissionCard(s, container){
     devTopBtn.className = 'btn-devalider';
     devTopBtn.textContent = 'Dévalider';
     devTopBtn.title = 'Retirer le top du site, supprimer la notification, et remettre la soumission en attente';
-    devTopBtn.addEventListener('click', function(e){
+    devTopBtn.addEventListener('click', async function(e){
       e.stopPropagation();
+      if(await tcValidationBloquee()) return;
       devaliderTop(s, devTopBtn);
     });
     devActions.appendChild(devTopBtn);
@@ -1747,7 +1854,8 @@ function buildProposalCard(p, container){
       // supprime depuis l'onglet « Fiche cinéaste ». Le filtre « Rejetés »
       // reste en place : il donne accès aux refus déjà enregistrés.
       // CORRECTIF BUG D : confirmation avant approbation d'une proposition
-      approveBtn.addEventListener('click', function(){
+      approveBtn.addEventListener('click', async function(){
+        if(await tcValidationBloquee()) return;
         var lus = lireEditeur();
         if(lus === null) return;
         var editFields = lus || null;
@@ -1804,7 +1912,10 @@ function buildProposalCard(p, container){
         devCinBtn.className = 'prop-btn-devalider';
         devCinBtn.textContent = 'Dévalider';
         devCinBtn.title = 'Supprimer la fiche créée, retirer la notification, et remettre la proposition en attente';
-        devCinBtn.addEventListener('click', function(){ devaliderCineaste(p, devCinBtn); });
+        devCinBtn.addEventListener('click', async function(){
+          if(await tcValidationBloquee()) return;
+          devaliderCineaste(p, devCinBtn);
+        });
         actionsEl.appendChild(devCinBtn);
       }
     }
@@ -3508,14 +3619,16 @@ function buildThematicCard(row){
   if(row.status === 'pending'){
     var apprBtn = body.querySelector('.btn-approve');
     var rejBtn = body.querySelector('.btn-reject');
-    apprBtn.addEventListener('click', function(e){
+    apprBtn.addEventListener('click', async function(e){
       e.stopPropagation();
+      if(await tcValidationBloquee()) return;
       showConfirmModal('Valider le top thématique « ' + row.theme_nom + ' » de ' + contribName + ' ?', function(){
         approveThematic(row.id, apprBtn, rejBtn);
       });
     });
-    rejBtn.addEventListener('click', function(e){
+    rejBtn.addEventListener('click', async function(e){
       e.stopPropagation();
+      if(await tcValidationBloquee()) return;
       showConfirmModal('Confirmer le rejet du top thématique de ' + contribName + ' ?', function(){
         rejectThematic(row.id, apprBtn, rejBtn);
       });
@@ -3749,8 +3862,9 @@ function buildCourantCard(row){
 
   if(row.status === 'approved' && canValidateCourants){
     var devBtn = body.querySelector('.btn-devalider');
-    if(devBtn) devBtn.addEventListener('click', function(e){
+    if(devBtn) devBtn.addEventListener('click', async function(e){
       e.stopPropagation();
+      if(await tcValidationBloquee()) return;
       devaliderCourant(row, devBtn);
     });
   }
@@ -3759,8 +3873,9 @@ function buildCourantCard(row){
     var apprBtn = body.querySelector('.btn-approve');
     var rejBtn = body.querySelector('.btn-reject');
     var rangSel = body.querySelector('.courant-rang-select');
-    apprBtn.addEventListener('click', function(e){
+    apprBtn.addEventListener('click', async function(e){
       e.stopPropagation();
+      if(await tcValidationBloquee()) return;
       // La place est relue AU MOMENT DU CLIC, et non à la construction de la
       // carte : l'admin a pu la corriger entre les deux, et c'est bien le but.
       var rang = (rangSel && rangSel.value) ? parseInt(rangSel.value, 10) : null;
@@ -3770,8 +3885,9 @@ function buildCourantCard(row){
         approveCourant(row, apprBtn, rejBtn, rang);
       });
     });
-    rejBtn.addEventListener('click', function(e){
+    rejBtn.addEventListener('click', async function(e){
       e.stopPropagation();
+      if(await tcValidationBloquee()) return;
       showConfirmModal('Confirmer le rejet de la proposition de courant de ' + contribName + ' ?', function(){
         rejectCourant(row.id, apprBtn, rejBtn);
       });
@@ -6857,6 +6973,114 @@ function buildStatsLegend(totalFiches, items){
     + ' à au moins une fiche.'));
   return legend;
 }
+
+// ═══════════════════════════════════════════════════════════════
+// RÉGLAGES — blocage temporaire des validations
+// Clé « validation_lock » de la table app_settings. La garde qui s'en sert,
+// et la note qui dit ce que ce blocage est et n'est pas, sont plus haut dans
+// ce fichier (tcValidationBloquee).
+// ═══════════════════════════════════════════════════════════════
+// LA SECTION N'EXISTE PAS POUR TOUT LE MONDE : elle est retirée de la page
+// pour l'administrateur que le blocage vise — il n'a pas à décocher
+// l'écriteau posé à son intention.
+function initReglagesVerrou(){
+  var wrap = document.getElementById('reglages-verrou-wrap');
+  if(!wrap) return;
+  wrap.style.display = tcVerrouMeConcerne() ? 'none' : 'block';
+}
+
+// Le rappel en tête du back-office : tant que le blocage est actif, il reste
+// sous les yeux de celui qui l'a posé. Un blocage oublié bloque pour rien.
+function majRappelVerrou(actif){
+  var el = document.getElementById('verrou-rappel');
+  if(!el) return;
+  el.style.display = (actif && !tcVerrouMeConcerne()) ? 'block' : 'none';
+}
+
+// La ligne d'état sous la case : dit si le blocage court, et depuis quand.
+function majEtatVerrou(actif, depuis){
+  var el = document.getElementById('reglages-verrou-etat');
+  if(!el) return;
+  if(!actif){
+    el.textContent = 'Les validations sont ouvertes : ' + TC_VERROU_CIBLE_NOM_LISIBLE
+      + ' peut valider normalement.';
+    return;
+  }
+  var quand = '';
+  if(depuis){
+    var d = new Date(depuis);
+    if(!isNaN(d.getTime())){
+      quand = d.toLocaleDateString('fr-FR') + ' à '
+        + d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    }
+  }
+  el.textContent = 'Blocage en cours' + (quand ? ', posé le ' + quand : '') + ' : '
+    + TC_VERROU_CIBLE_NOM_LISIBLE + ' ne peut plus rien valider, et lit le message à chaque tentative.';
+}
+
+async function loadReglagesVerrou(){
+  // Pour le destinataire du blocage, il n'y a ni section ni rappel : aucune
+  // lecture à faire.
+  if(tcVerrouMeConcerne()) return;
+  var cb = document.getElementById('reglages-verrou-case');
+  var errEl = document.getElementById('reglages-verrou-error');
+  if(!cb) return;
+  if(errEl) errEl.style.display = 'none';
+  var res;
+  try {
+    res = await tcWithRetryTimeout(function(){
+      return sb.from('app_settings').select('value,updated_at').eq('key', TC_VERROU_CLE).maybeSingle();
+    });
+  } catch(err){
+    admErreur(errEl, err, 'chargement');
+    return;
+  }
+  if(res.error){
+    admErreur(errEl, res.error, 'chargement');
+    return;
+  }
+  var actif = !!(res.data && res.data.value === '1');
+  cb.checked = actif;
+  majEtatVerrou(actif, res.data && res.data.updated_at);
+  majRappelVerrou(actif);
+}
+
+async function saveReglagesVerrou(){
+  var cb = document.getElementById('reglages-verrou-case');
+  var btn = document.getElementById('reglages-verrou-btn-save');
+  var errEl = document.getElementById('reglages-verrou-error');
+  if(!cb) return;
+  if(errEl) errEl.style.display = 'none';
+  var actif = !!cb.checked;
+  var maintenant = new Date().toISOString();
+  if(btn) btn.disabled = true;
+  var res;
+  try {
+    res = await tcWithRetryTimeout(function(){
+      return sb.from('app_settings')
+        .upsert({ key: TC_VERROU_CLE, value: actif ? '1' : '0', updated_at: maintenant }, { onConflict: 'key' })
+        .select('key');
+    }, { retries: 0 });
+  } catch(err){
+    admErreur(errEl, err);
+    if(btn) btn.disabled = false;
+    return;
+  }
+  if(btn) btn.disabled = false;
+  if(res.error){ admErreur(errEl, res.error); return; }
+  if(!res.data || !res.data.length){
+    showAdminNotice('L\'enregistrement n\'a pas abouti — vérifiez les droits de la table app_settings.', false);
+    return;
+  }
+  majEtatVerrou(actif, maintenant);
+  majRappelVerrou(actif);
+  showAdminNotice(actif
+    ? '✓ Validations bloquées : ' + TC_VERROU_CIBLE_NOM_LISIBLE + ' ne peut plus rien valider.'
+    : '✓ Blocage levé : les validations sont rouvertes.', true);
+}
+
+var _reglagesVerrouBtnSave = document.getElementById('reglages-verrou-btn-save');
+if(_reglagesVerrouBtnSave) _reglagesVerrouBtnSave.addEventListener('click', saveReglagesVerrou);
 
 // ═══════════════════════════════════════════════════════════════
 // RÉGLAGES — méthode de calcul du % d'affinité (onglet public "Affinités")
