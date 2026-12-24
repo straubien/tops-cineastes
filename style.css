@@ -945,11 +945,11 @@ a { text-decoration: none; color: inherit; }
    noir, chacune au rythme de son téléchargement, et le mur « saute » à
    l'ouverture.
 
-   La classe « tc-mur-attente » n'est posée QUE par le script d'en-tête
+   La classe « tc-mur-attente » n'est posée QUE par accueil.js, dans l'en-tête
    d'index.html : un navigateur sans JavaScript n'entre jamais dans cet
    état et voit le mur comme avant. « tc-mur-pret » est posée par
    index.js dès que les images répondent, et de toute façon par le
-   garde-fou de trois secondes du même script d'en-tête — un mur
+   garde-fou de trois secondes du même fichier — un mur
    incomplet vaut toujours mieux qu'un écran noir.
 
    Le voile sombre (.splash-mur::after) n'est pas concerné : il reste en
@@ -1210,6 +1210,48 @@ html.tc-mur-perso .splash-mur > i { --a: none; --b: none; }
 .splash-enter.loading { background: var(--brun); cursor: wait; letter-spacing: 0.1em; }
 
 .splash.hidden { display: none; }
+
+/* ── DE L'ACCUEIL À L'INDEX ──────────────────────────────────────────────
+   L'accueil s'efface au-dessus de l'index, déjà en place dessous. « 100vw » :
+   la barre de défilement de l'index apparaît au même moment, et le mur se
+   recomposerait sur quinze pixels de moins. */
+.splash.splash-part {
+  position: fixed;
+  top: 0; left: 0; bottom: 0;
+  width: 100vw;
+  z-index: 500;
+  pointer-events: none;
+  animation: splash-part 0.55s var(--e-doux) forwards;
+}
+@keyframes splash-part { from { opacity: 1; } to { opacity: 0; } }
+
+/* L'accueil a déjà été passé (accueil.js) : il ne se montre plus du tout */
+html.tc-deja-entre .splash { display: none; }
+html.tc-deja-entre .main-wrapper { display: flex; }
+html.tc-attente-page .nav a.active { background: transparent; color: var(--brun); }
+
+/* ── D'UNE PAGE DU SITE À L'AUTRE ────────────────────────────────────────
+   L'index, le jeu, « Mon profil » et les pages légales sont de vrais fichiers
+   séparés : le navigateur passait par un écran vide. Il fond maintenant
+   l'ancienne page dans la nouvelle, et l'en-tête, identique partout, ne bouge
+   pas. Un navigateur qui ne connaît pas ces règles les ignore et change de
+   page comme avant. */
+@view-transition { navigation: auto; }
+header.header { view-transition-name: entete; }
+::view-transition-group(*),
+::view-transition-old(*),
+::view-transition-new(*) { animation-duration: 0.22s; }
+@media (prefers-reduced-motion: reduce) {
+  @view-transition { navigation: none; }
+}
+
+/* ── CE QUI CHANGE SOUS UN ONGLET, OU SOUS UNE LETTRE ─────────────────── */
+@keyframes contenu-in { from { opacity: 0; } to { opacity: 1; } }
+.ranking-panel.active,
+.mt-tab-panel.active,
+#actu-feed,
+#hommages-diapo,
+#cineaste-list.liste-entre { animation: contenu-in var(--t-etat) var(--e-sortie); }
 
 /* ════════════════════════════════════════════════════════════════
    ② MAIN WRAPPER
@@ -1650,11 +1692,24 @@ html.tc-entre.tc-fiche-ouverte { scrollbar-gutter: auto; }
    Une ANIMATION et non une transition : l'élément passe de display:none à
    display:flex, et rien ne se transitionne entre deux display.
 
-   PAS DE FONDU DE SORTIE, EN REVANCHE, et ce n'est pas un oubli : la
-   fermeture peut enchaîner sur la réouverture d'une fiche précédente (voir
-   closeFiche dans index.js, et le clignotement en deux temps qu'il décrit).
-   Un voile qui s'attarderait le temps de sa sortie se superposerait à
-   l'ouverture suivante. La fermeture reste donc instantanée. */
+   LA SORTIE EST PLUS COURTE, et n'a lieu que lorsqu'on revient à la page :
+   quand une fiche en remplace une autre, un voile qui s'attarde se
+   superposerait à l'ouverture suivante (voir closeFiche et tcFermerOverlay
+   dans index.js, et le clignotement en deux temps qu'ils décrivent). */
+.fiche-overlay.part {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  pointer-events: none;
+  animation: voile-out 0.18s var(--e-doux) forwards;
+}
+.fiche-overlay.part .fiche { animation: fiche-out 0.18s var(--e-doux) forwards; }
+@keyframes voile-out {
+  from { background-color: rgba(10,8,4,0.75); }
+  to   { background-color: rgba(10,8,4,0); }
+}
+@keyframes fiche-out { from { opacity: 1; } to { opacity: 0; } }
+/* Et l'entrée. */
 .fiche-overlay.visible {
   display: flex;
   justify-content: center;

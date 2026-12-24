@@ -1821,8 +1821,20 @@ function tcMurFinAttenteReseau(){
   });
 })();
 
-function enterSite(){
-  document.getElementById('splash').classList.add('hidden');
+// enFondu = true quand le visiteur vient de cliquer sur « Explorer l'index » :
+// l'accueil s'efface alors AU-DESSUS de l'index, deja en place dessous. Dans
+// tous les autres cas il n'a jamais ete a l'ecran, il n'y a rien a effacer.
+function enterSite(enFondu){
+  var splash = document.getElementById('splash');
+  if(enFondu){
+    splash.classList.add('splash-part');
+    setTimeout(function(){
+      splash.classList.add('hidden');
+      splash.classList.remove('splash-part');
+    }, 560);
+  } else {
+    splash.classList.add('hidden');
+  }
   document.getElementById('main-wrapper').classList.add('visible');
   // Reserve la place de la barre de defilement (cf. « tc-entre », style.css).
   document.documentElement.classList.add('tc-entre');
@@ -1838,16 +1850,21 @@ function enterSite(){
   var cible = depuisAdresse || sessionStorage.getItem('tc-page') || 'index';
   setTimeout(function(){
     navigate(cible, !!depuisAdresse);
+    document.documentElement.classList.remove('tc-attente-page');
     if(depuisAdresse === 'profil' && DATA){
       var n = sessionStorage.getItem('tc-profil');
       if(n) renderProfil(n);
     }
     tcRestaurerFicheDepuisAdresse();
-  },50);
+  },0);
 }
 
 function init(){
-  buildAlpha();selectLetter('A');
+  // La lettre ou l'on etait, si l'on recharge la page ou si l'on revient du jeu.
+  var _lettre=null;
+  try{ _lettre=sessionStorage.getItem('tc-lettre'); }catch(e){}
+  if(_lettre&&getLetterData(_lettre).length)currentLetter=_lettre;
+  buildAlpha();selectLetter(currentLetter);
   var _savedPage=sessionStorage.getItem('tc-page');
   if(_savedPage==='statistiques'){renderStatistiques();}
   // renderProfil is called after CONTRIB_DATA loads in the sbAuth block
@@ -2911,6 +2928,13 @@ function buildAlpha(){
 }
 
 function selectLetter(l){
+  // Une autre lettre : la liste entre en fondu. La meme (rafraichissement des
+  // comptes, recherche effacee) : rien ne bouge.
+  if(l!==currentLetter){
+    var _liste=document.getElementById('cineaste-list');
+    _liste.classList.remove('liste-entre');void _liste.offsetWidth;_liste.classList.add('liste-entre');
+  }
+  try{ sessionStorage.setItem('tc-lettre',l); }catch(e){}
   currentLetter=l;document.getElementById('search-input').value='';
   if(activeFilter!=='non-couvert'){activeFilter=null;updateFilterBtns();}
   document.querySelectorAll('.alpha-col').forEach(function(col){
@@ -3534,6 +3558,10 @@ function tcOuvrirOverlay(titre, adresse, etat){
   if(!ov) return;
   _lastFocused = document.activeElement;
   ov.setAttribute('aria-label', titre || 'Fiche');
+  // Une fiche s'efface encore : on finit tout de suite. La relecture de
+  // offsetWidth fait passer l'element par display:none, sans quoi il garderait
+  // son defilement et ne rejouerait pas son entree.
+  if(ov.classList.contains('part')){ tcFinirDepart(ov); void ov.offsetWidth; }
   ov.classList.add('visible');
   if(titre) tcTitre(titre);
   if(_tcRestitution){
@@ -3580,10 +3608,33 @@ function tcOuvrirOverlay(titre, adresse, etat){
   }, 50);
 }
 
+// ── LE DEPART D'UNE FICHE ─────────────────────────────────────
+// La fiche s'efface en 0,18 s au lieu de disparaitre d'un coup. Pour le reste
+// du site elle est fermee DES LE DEBUT (« visible » est retiree tout de suite) :
+// la page dessous est rendue, cliquable, et « part » n'est qu'une image.
+//
+// PAS DE DEPART QUAND ON ENCHAINE sur une autre fiche : les deux se
+// superposeraient, et l'on retomberait sur le clignotement que decrit
+// closeFiche.
+var _tcDepartTimer = null;
+function tcFinirDepart(ov){
+  clearTimeout(_tcDepartTimer);
+  ov.classList.remove('part');
+  ov.style.right = '';
+}
+
 // Referme la fiche sans toucher a l'historique.
-function tcFermerOverlay(){
+function tcFermerOverlay(enchainement){
   var ov = document.getElementById('fiche-overlay');
   if(ov){
+    if(!enchainement && ov.classList.contains('visible')){
+      // La barre de defilement de la page revient : le voile la recouvre
+      // encore, sinon la fiche glisserait de quelques pixels en partant.
+      if(document.body.style.paddingRight) ov.style.right = '-' + document.body.style.paddingRight;
+      ov.classList.add('part');
+      clearTimeout(_tcDepartTimer);
+      _tcDepartTimer = setTimeout(function(){ tcFinirDepart(ov); }, 180);
+    }
     ov.classList.remove('visible');
     ov.removeEventListener('keydown', tcPiegerFocus);
     ov.removeAttribute('aria-label');
@@ -3617,7 +3668,7 @@ function closeFiche(enchainement){
   // On laisse donc l'overlay en place, et c'est le gestionnaire de
   // « popstate » qui referme, s'il n'a aucune fiche a rouvrir.
   var rendreEtape = ouverte && !enchainement && _tcFicheEtape;
-  if(!rendreEtape) tcFermerOverlay();
+  if(!rendreEtape) tcFermerOverlay(enchainement);
   if(!ouverte) return;
   // On ferme pour ouvrir autre chose : l'etape de CETTE fiche reste en
   // place, et la suivante empilera la sienne. Le Retour rouvrira donc
@@ -5846,7 +5897,7 @@ window.tcAfterLangChange = function(){
 };
 
 // ── Wiring événements statiques — zéro onclick inline ────────
-document.getElementById('btn-splash-enter').addEventListener('click',function(){enterSite();});
+document.getElementById('btn-splash-enter').addEventListener('click',function(){enterSite(true);});
 document.getElementById('logo-home').addEventListener('click',function(){navigate('index');});
 document.getElementById('nav-index').addEventListener('click',function(e){e.preventDefault();navigate('index');});
 document.getElementById('nav-actualites').addEventListener('click',function(e){e.preventDefault();navigate('actualites');});
