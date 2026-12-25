@@ -50,7 +50,7 @@ test('un titre double réunit la version française et l’originale', function(
     top('X', [['Vertigo', 1958], ['Psycho (Psychose)', 1960]]),
     top('X', ['Sueurs Froides', 'Psycho'])
   ], new Map());
-  assert.deepEqual(films.map(function(f){ return [f.annee, f.citations]; }), [[1958, 3], [1960, 3]]);
+  assert.deepEqual(films.map(function(f){ return [f.titre, f.autre, f.annee, f.citations]; }), [['Sueurs froides', 'Vertigo', 1958, 3], ['Psycho', 'Psychose', 1960, 3]]);
 });
 
 test('deux films distincts ne sont jamais réunis', function(){

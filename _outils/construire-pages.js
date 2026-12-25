@@ -184,6 +184,7 @@ function lireTitres(top, seuls){
     if(m){
       const debut = propre.slice(0, m.index).trim(), fin = propre.slice(m.index + m[0].length).trim();
       if(debut && fin && !RE_NUMERO.test(fin) && (seuls.has(cleTitre(debut)) || seuls.has(cleTitre(fin)))){
+        ligne.double = !/ou/i.test(m[0]);
         ligne.titre = debut; ligne.cle = cleTitre(debut); ligne.autres.push(cleTitre(fin));
       }
     }
@@ -224,6 +225,15 @@ function filmsCites(tops, alias){
     });
   });
 
+  // Quel titre est le français ? Celui qu'on écrit devant dans « Cris et
+  // chuchotements - Viskningar och rop », ou que donne la table des traductions.
+  const francais = new Map();
+  function voter(cle, voix){ francais.set(cle, (francais.get(cle) || 0) + voix); }
+  listes.forEach(function(lignes){
+    lignes.forEach(function(l){ if(l.double){ voter(l.cle, 1); voter(l.autres[0], -1); } });
+  });
+  new Set(alias.values()).forEach(function(cle){ if(chef.has(cle) || francais.has(cle) || seuls.has(cle)) voter(cle, 1000); });
+
   // Dans chaque groupe, un film par période : les années qui se suivent de près
   // n'en font qu'un, et les lignes sans année vont au plus cité.
   const groupes = new Map();
@@ -245,14 +255,28 @@ function filmsCites(tops, alias){
     const gros = paquets.reduce(function(a, b){ return b.length > a.length ? b : a; });
     lignes.forEach(function(l){ if(!l.annee) gros.push(l); });
     paquets.forEach(function(p){
-      const titres = new Map(), annees = new Map(), vus = new Map();
+      const parCle = new Map(), annees = new Map(), vus = new Map();
       p.forEach(function(l){
-        compter(titres, l.titre);
+        if(!parCle.has(l.cle)) parCle.set(l.cle, []);
+        parCle.get(l.cle).push(l.titre);
         if(l.annee) compter(annees, l.annee);
         if(!vus.has(l.top)) vus.set(l.top, l);     // un film ne compte qu'une fois par top
       });
+      // Le titre français d'abord, s'il est connu ; sinon le plus employé. Puis
+      // l'autre : on cherche un film sous l'un ou sous l'autre.
+      const cles = Array.from(parCle.keys()).sort(function(a, b){
+        return parCle.get(b).length - parCle.get(a).length || a.localeCompare(b, 'fr');
+      });
+      const fr = cles.filter(function(c){ return francais.get(c) > 0; }).sort(function(a, b){ return francais.get(b) - francais.get(a); })[0];
+      const premiere = fr || cles[0];
+      const seconde = cles.filter(function(c){ return c !== premiere && (!fr || !(francais.get(c) > 0)); })[0];
+      const ecrire = function(cle){
+        const n = new Map();
+        parCle.get(cle).forEach(function(x){ compter(n, x); });
+        return plusFrequent(n);
+      };
       const rangs = Array.from(vus.values()).map(function(l){ return l.rang; }).filter(Boolean);
-      films.push({ titre: plusFrequent(titres), annee: plusFrequent(annees) || null, citations: vus.size,
+      films.push({ titre: ecrire(premiere), autre: seconde ? ecrire(seconde) : null, annee: plusFrequent(annees) || null, citations: vus.size,
         premiers: Array.from(vus.values()).filter(function(l){ return l.premier; }).length,
         rangMoyen: rangs.length ? rangs.reduce(function(a, b){ return a + b; }, 0) / rangs.length : Infinity });
     });
@@ -403,7 +427,7 @@ ${c.courants.length ? '<p>' + c.courants.map(function(k){ return '<a href="../co
 <h2>Les films les plus cités</h2>
 <ol>
 ${c.films.slice(0, FILMS_MAX).map(function(f){
-    return '<li><strong>' + esc(f.titre) + '</strong>' + (f.annee ? ' (' + esc(f.annee) + ')' : '')
+    return '<li><strong>' + esc(f.titre) + '</strong>' + (f.autre ? ' / ' + esc(f.autre) : '') + (f.annee ? ' (' + esc(f.annee) + ')' : '')
       + ' <span class="doc-precision">' + pluriel(f.citations, 'top')
       + (f.premiers ? ', n° 1 dans ' + f.premiers : '') + '</span></li>';
   }).join('\n')}
