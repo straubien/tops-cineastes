@@ -138,7 +138,17 @@ function initiale(nom){
 
 // ── LES FILMS LES PLUS CITÉS ────────────────────────────────────
 // Un même film s'écrit de dix façons d'un top à l'autre : « L'argent »,
-// « L’Argent », « Kids (***) », « Un condamné… ou Le vent souffle où il veut ».
+// « L’Argent », « Kids (***) », « Vertigo », « Sueurs froides - Vertigo »,
+// « Vertigo (Sueurs froides) », « Un condamné… ou Le vent souffle où il veut ».
+//
+// LES TITRES DOUBLES SERVENT DE DICTIONNAIRE : qui a écrit « Sueurs froides -
+// Vertigo » nous apprend que les deux n'en font qu'un, et les tops qui ne
+// portent que l'un ou l'autre se rejoignent. Trois garde-fous :
+//   — un titre n'est coupé que si l'un de ses morceaux existe aussi seul chez
+//     ce cinéaste (« Vivre ou mourir » reste entier) ;
+//   — deux titres cités séparément dans un même top sont deux films ;
+//   — le même titre à plus de trois ans d'écart aussi (« L'homme qui en savait
+//     trop », 1934 et 1956).
 function titrePropre(titre){
   let s = String(titre || '').trim(), avant;
   do { avant = s; s = s.replace(/\s+[([][^()[\]]*[)\]]\s*$/, '').trim(); } while(s !== avant);
@@ -156,45 +166,99 @@ function plusFrequent(comptes){
   }).map(function(e){ return e[0]; })[0];
 }
 
+function compter(comptes, valeur){ comptes.set(valeur, (comptes.get(valeur) || 0) + 1); }
+
+const RE_COUPE = /\s+[-–—/]\s+|,?\s+ou\s+/i;
+const RE_NUMERO = /^(vol|part|chap|[eé]pisode|saison|season|segment|\d|[ivx]+$)/i;
+
+// Les films d'un top : titre affichable, clef, année, et les autres titres que
+// la même ligne donne au film.
+function lireTitres(top, seuls){
+  const lignes = [];
+  (top.films || []).forEach(function(f){
+    const propre = titrePropre(f && f.titre);
+    if(!propre) return;
+    const ligne = { titre: propre, cle: cleTitre(propre), autres: [], annee: parseInt(f.annee, 10) || null,
+      premier: !f.nc && f.rang === 1, rang: f.nc ? null : f.rang };
+    const m = propre.match(RE_COUPE);
+    if(m){
+      const debut = propre.slice(0, m.index).trim(), fin = propre.slice(m.index + m[0].length).trim();
+      if(debut && fin && !RE_NUMERO.test(fin) && (seuls.has(cleTitre(debut)) || seuls.has(cleTitre(fin)))){
+        ligne.titre = debut; ligne.cle = cleTitre(debut); ligne.autres.push(cleTitre(fin));
+      }
+    }
+    const entre = String(f.titre).trim().slice(propre.length).match(/[([]([^()[\]]+)[)\]]/);
+    if(entre && seuls.has(cleTitre(entre[1]))) ligne.autres.push(cleTitre(entre[1]));
+    lignes.push(ligne);
+  });
+  return lignes;
+}
+
+function anneesProches(a, b){ return !a || !b || Math.abs(a - b) <= 3; }
+
 function filmsCites(tops, alias){
-  const films = new Map();
-  tops.forEach(function(top){
-    const vus = new Set();
-    (top.films || []).forEach(function(f){
-      const titre = titrePropre(f && f.titre);
-      if(!titre) return;
-      let cle = cleTitre(titre);
-      cle = alias.get(cle) || cle;
-      if(vus.has(cle)) return;            // un film ne compte qu'une fois par top
-      vus.add(cle);
-      let film = films.get(cle);
-      if(!film){ film = { cle, titres: new Map(), annees: new Map(), citations: 0, premiers: 0, rangs: [] }; films.set(cle, film); }
-      film.titres.set(titre, (film.titres.get(titre) || 0) + 1);
-      if(f.annee) film.annees.set(f.annee, (film.annees.get(f.annee) || 0) + 1);
-      film.citations++;
-      if(!f.nc && f.rang){ film.rangs.push(f.rang); if(f.rang === 1) film.premiers++; }
+  const seuls = new Set();
+  tops.forEach(function(t){ (t.films || []).forEach(function(f){ seuls.add(cleTitre(titrePropre(f && f.titre))); }); });
+  const listes = tops.map(function(t){ return lireTitres(t, seuls); });
+
+  // Réunir les clefs qui désignent le même film.
+  const chef = new Map();
+  function groupe(cle){ let c = cle; while(chef.has(c)) c = chef.get(c); return c; }
+  function distincts(a, b){
+    return listes.some(function(lignes){
+      return lignes.some(function(x){
+        return groupe(x.cle) === a && lignes.some(function(y){
+          return groupe(y.cle) === b && anneesProches(x.annee, y.annee);
+        });
+      });
+    });
+  }
+  function reunir(x, y){
+    const a = groupe(x), b = groupe(y);
+    if(a !== b && !distincts(a, b)) chef.set(b, a);
+  }
+  listes.forEach(function(lignes){
+    lignes.forEach(function(l){
+      l.autres.forEach(function(autre){ reunir(l.cle, autre); });
+      if(alias.has(l.cle)) reunir(alias.get(l.cle), l.cle);
     });
   });
 
-  // « Titre ou Sous-titre » rejoint « Titre », mais seulement si « Titre »
-  // existe aussi seul : « Vivre ou mourir » doit rester entier.
-  Array.from(films.values()).forEach(function(film){
-    const coupe = plusFrequent(film.titres).split(/,?\s+ou\s+/i);
-    if(coupe.length < 2) return;
-    const cible = films.get(cleTitre(coupe[0]));
-    if(!cible || cible === film) return;
-    film.annees.forEach(function(n, a){ cible.annees.set(a, (cible.annees.get(a) || 0) + n); });
-    cible.citations = Math.min(tops.length, cible.citations + film.citations);
-    cible.premiers += film.premiers;
-    cible.rangs.push(...film.rangs);
-    films.delete(film.cle);
+  // Dans chaque groupe, un film par période : les années qui se suivent de près
+  // n'en font qu'un, et les lignes sans année vont au plus cité.
+  const groupes = new Map();
+  listes.forEach(function(lignes, top){
+    lignes.forEach(function(l){
+      const g = groupe(l.cle);
+      if(!groupes.has(g)) groupes.set(g, []);
+      groupes.get(g).push(Object.assign({ top }, l));
+    });
+  });
+  const films = [];
+  groupes.forEach(function(lignes){
+    const paquets = [];
+    lignes.filter(function(l){ return l.annee; }).sort(function(a, b){ return a.annee - b.annee; }).forEach(function(l){
+      const dernier = paquets[paquets.length - 1];
+      if(dernier && l.annee - dernier[dernier.length - 1].annee <= 3) dernier.push(l); else paquets.push([l]);
+    });
+    if(!paquets.length) paquets.push([]);
+    const gros = paquets.reduce(function(a, b){ return b.length > a.length ? b : a; });
+    lignes.forEach(function(l){ if(!l.annee) gros.push(l); });
+    paquets.forEach(function(p){
+      const titres = new Map(), annees = new Map(), vus = new Map();
+      p.forEach(function(l){
+        compter(titres, l.titre);
+        if(l.annee) compter(annees, l.annee);
+        if(!vus.has(l.top)) vus.set(l.top, l);     // un film ne compte qu'une fois par top
+      });
+      const rangs = Array.from(vus.values()).map(function(l){ return l.rang; }).filter(Boolean);
+      films.push({ titre: plusFrequent(titres), annee: plusFrequent(annees) || null, citations: vus.size,
+        premiers: Array.from(vus.values()).filter(function(l){ return l.premier; }).length,
+        rangMoyen: rangs.length ? rangs.reduce(function(a, b){ return a + b; }, 0) / rangs.length : Infinity });
+    });
   });
 
-  return Array.from(films.values()).map(function(f){
-    const somme = f.rangs.reduce(function(a, b){ return a + b; }, 0);
-    return { titre: plusFrequent(f.titres), annee: plusFrequent(f.annees) || null,
-      citations: f.citations, premiers: f.premiers, rangMoyen: f.rangs.length ? somme / f.rangs.length : Infinity };
-  }).sort(function(a, b){
+  return films.sort(function(a, b){
     if(a.citations !== b.citations) return b.citations - a.citations;
     if(a.rangMoyen !== b.rangMoyen) return a.rangMoyen < b.rangMoyen ? -1 : 1;
     return a.titre.localeCompare(b.titre, 'fr');

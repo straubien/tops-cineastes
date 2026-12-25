@@ -36,12 +36,31 @@ test('un film écrit de plusieurs façons ne compte que pour un', function(){
     top('X', ["L'argent", 'Affaires publiques'])
   ], new Map());
   assert.deepEqual(films.map(function(f){ return [f.titre, f.annee, f.citations]; }), [
-    ["L'argent", 1983, 3], ['Un condamné à mort s’est échappé', 1956, 2], ['Affaires publiques', null, 2]]);
+    ["L'argent", 1983, 3], ["Un condamné à mort s'est échappé", 1956, 2], ['Affaires publiques', null, 2]]);
   assert.equal(films[0].premiers, 3);
 });
 
 test('« ou » n’est coupé que si le titre court existe seul', function(){
   assert.equal(p.filmsCites([top('X', ['Vivre ou mourir'])], new Map())[0].titre, 'Vivre ou mourir');
+});
+
+test('un titre double réunit la version française et l’originale', function(){
+  const films = p.filmsCites([
+    top('X', [['Sueurs froides - Vertigo', 1958], ['Psychose', 1960]]),
+    top('X', [['Vertigo', 1958], ['Psycho (Psychose)', 1960]]),
+    top('X', ['Sueurs Froides', 'Psycho'])
+  ], new Map());
+  assert.deepEqual(films.map(function(f){ return [f.annee, f.citations]; }), [[1958, 3], [1960, 3]]);
+});
+
+test('deux films distincts ne sont jamais réunis', function(){
+  const films = p.filmsCites([
+    top('X', [['L’homme qui en savait trop', 1956], ['L’homme qui en savait trop', 1934], ['Kill Bill - Volume 1', 2003], ['Kill Bill - Volume 2', 2004]]),
+    top('X', [['Kill Bill', 2003], ['Alpha', 1990], ['Beta', 1991]]),
+    top('X', [['Alpha - Beta', 1990]])
+  ], new Map()).map(function(f){ return f.titre + ' ' + f.annee; });
+  ['L’homme qui en savait trop 1956', 'L’homme qui en savait trop 1934', 'Kill Bill - Volume 1 2003',
+    'Kill Bill - Volume 2 2004', 'Alpha 1990', 'Beta 1991'].forEach(function(t){ assert.ok(films.indexOf(t) !== -1, t + ' / ' + films); });
 });
 
 test('une parenthèse dans le titre reste, un titre non latin aussi', function(){
