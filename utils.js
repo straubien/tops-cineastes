@@ -75,6 +75,55 @@ function normStr(s){
 // réparerait rien et déplacerait des chemins qui n'ont rien demandé.
 var TC_RE_SUFFIXE_FILIATION = /^(jr|sr)\.?$/i;
 
+// ── LES PORTRAITS AU NOM DE FAMILLE PARTAGÉ ───────────────────────
+// « portrait-Lynch.jpg » ne montre que David LYNCH, mais Jennifer LYNCH le
+// trouvait aussi. Cette table dit de QUI est la photo : les autres porteurs du
+// nom n'y ont plus droit et prennent leur propre « portrait-Nom, Prénom.jpg »,
+// sinon leur photo TMDB.
+//
+// À COMPLÉTER quand un cinéaste ajouté à l'index porte le même nom de famille
+// qu'un fichier de /portraits sans prénom. Ou mieux : nommer le fichier avec
+// le prénom, et la table n'a rien à savoir.
+var TC_PORTRAITS_PARTAGES = {
+  'Allen': 'ALLEN, Woody',
+  'Anderson': 'ANDERSON, Robin', // du duo CONNOLLY & ANDERSON
+  'Argento': 'ARGENTO, Dario',
+  'Audiard': 'AUDIARD, Michel',
+  'Cassavetes': 'CASSAVETES, John',
+  'Chopra': 'CHOPRA, Joyce',
+  'Cronenberg': 'CRONENBERG, David',
+  'Epstein': 'EPSTEIN, Jean',
+  'Jordan': 'JORDAN, Larry',
+  'Lang': 'LANG, Fritz',
+  'Leone': 'LEONE, Sergio',
+  'Lynch': 'LYNCH, David',
+  'Mack': 'MACK, Max',
+  'Mekas': 'MEKAS, Jonas',
+  'Reis': 'REIS, António', // du duo REIS & CORDEIRO
+  'Wan': 'WAN, Jen',
+  'Wang': 'WANG, Bing',
+  'Wolman': 'WOLMAN, Gil J.',
+  'Wright': 'WRIGHT, Basil',
+  'Zheng': 'ZHENG, Zhengqiu'
+};
+
+// Les mots d'un nom, sans accents, sans casse et sans ordre : « David LYNCH »
+// et « LYNCH, David » sont la même personne.
+function tcMotsDuNom(nom){
+  return String(nom || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .split(/[^a-z0-9]+/).filter(Boolean).sort().join(' ');
+}
+
+// Le fichier « portrait-{patronyme}.jpg » montre-t-il quelqu'un d'autre ?
+// Un patronyme seul (le membre d'un duo) ne désigne personne en particulier :
+// il garde le fichier, comme avant.
+function tcPortraitDUnAutre(nom, patronyme){
+  if(!Object.prototype.hasOwnProperty.call(TC_PORTRAITS_PARTAGES, patronyme)) return false;
+  var mots = tcMotsDuNom(nom);
+  if(mots === tcMotsDuNom(patronyme)) return false;
+  return mots !== tcMotsDuNom(TC_PORTRAITS_PARTAGES[patronyme]);
+}
+
 function tcLocalPortraitCandidates(nom){
   if(!nom) return [];
   var suffixe = tcSuffixeHomonyme(nom);
@@ -96,15 +145,19 @@ function tcLocalPortraitCandidates(nom){
   };
   var hasComma=nom.indexOf(',')!==-1;
   var clean=nom.replace(/,.*$/,'');
-  var prenom=hasComma?nom.split(',').slice(1).join(',').trim():'';
   // Les mots en capitales forment le patronyme — plus le « Jr. » / « Sr. » qui
   // s'y rattache, sans quoi un fils ne se distingue pas de son père (voir
   // TC_RE_SUFFIXE_FILIATION, au-dessus de cette fonction).
   var parts=clean.split(' ').filter(function(w){return (/\p{L}{2}/u.test(w)&&w===w.toUpperCase())||TC_RE_SUFFIXE_FILIATION.test(w);});
   var surnameUpper=parts.length?parts.join(' '):clean.trim().toUpperCase();
   if(!surnameUpper) return [];
+  // Un favori s'écrit « Michael MANN », sans virgule : son prénom est alors
+  // tout ce qui n'est pas le patronyme. Sans cela, « portrait-Mann, Michael.jpg »
+  // n'était trouvé que depuis la fiche, jamais depuis « Mon profil ».
+  var prenom=hasComma?nom.split(',').slice(1).join(',').trim()
+    :(parts.length?clean.split(' ').filter(function(w){return w&&w.charAt(0)!=='('&&parts.indexOf(w)===-1;}).join(' '):'');
   var surnameTitled=titleCase(surnameUpper);
-  var candidates=['portraits/portrait-'+surnameTitled+'.jpg'];
+  var candidates=tcPortraitDUnAutre(nom,surnameTitled)?[]:['portraits/portrait-'+surnameTitled+'.jpg'];
   if(prenom) candidates.push('portraits/portrait-'+surnameTitled+', '+titleCase(prenom)+'.jpg');
   // Nom compose : on ajoute l'orthographe a majuscules (Castaing-Taylor) apres
   // celle du depot (Castaing-taylor). Un seul des deux fichiers existe ; le

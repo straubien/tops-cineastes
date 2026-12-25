@@ -114,3 +114,27 @@ test('tcLocalPortraitCandidates : rien ne change pour un nom sans suffixe', () =
   assert.deepEqual(u.tcLocalPortraitCandidates('CLARK, Larry'),
     ['portraits/portrait-Clark.jpg', 'portraits/portrait-Clark, Larry.jpg']);
 });
+
+test('tcLocalPortraitCandidates : la photo d’un nom partagé ne va qu’à son propriétaire', () => {
+  const generique = 'portraits/portrait-Lynch.jpg';
+  // Le propriétaire, quelle que soit l'écriture (fiche ou favori).
+  assert.equal(u.tcLocalPortraitCandidates('LYNCH, David')[0], generique);
+  assert.equal(u.tcLocalPortraitCandidates('David LYNCH')[0], generique);
+  assert.equal(u.tcLocalPortraitCandidates('WANG Bing')[0], 'portraits/portrait-Wang.jpg');
+  // Un homonyme garde le fichier à son prénom, jamais celui du voisin.
+  assert.deepEqual(u.tcLocalPortraitCandidates('LYNCH, Jennifer'), ['portraits/portrait-Lynch, Jennifer.jpg']);
+  assert.deepEqual(u.tcLocalPortraitCandidates('Paul Thomas ANDERSON'), ['portraits/portrait-Anderson, Paul Thomas.jpg']);
+});
+
+test('tcLocalPortraitCandidates : le fichier au prénom se trouve aussi depuis un favori', () => {
+  // « Prénom NOM » donne les mêmes candidats que « NOM, Prénom ».
+  [['Michael MANN', 'MANN, Michael'], ['Johan van der KEUKEN', 'KEUKEN, Johan van der'],
+   ['Brian DE PALMA', 'DE PALMA, Brian']].forEach(([favori, fiche]) =>
+    assert.deepEqual(u.tcLocalPortraitCandidates(favori), u.tcLocalPortraitCandidates(fiche)));
+  assert.ok(u.tcLocalPortraitCandidates('Michael MANN').includes('portraits/portrait-Mann, Michael.jpg'));
+});
+
+test('tcLocalPortraitDuoCandidates : un membre de duo garde le portrait à son nom', () => {
+  assert.deepEqual(u.tcLocalPortraitDuoCandidates('CONNOLLY & ANDERSON')[1], ['portraits/portrait-Anderson.jpg']);
+  assert.equal(u.tcLocalPortraitDuoCandidates('Antonio REIS & Margarida CORDEIRO')[0][0], 'portraits/portrait-Reis.jpg');
+});
