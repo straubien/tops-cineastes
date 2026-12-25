@@ -82,6 +82,10 @@ exclude:
   - package-lock.json
   - eslint.config.mjs
   - README.md
+  # --- documents de travail : regles de rattachement, notes de livraison ---
+  - CLAUDE.md
+  - JURISPRUDENCE.md
+  - modifications.diff
   # --- Jeu du Photogramme : installation, pas publication ---
   # Ces deux fichiers servent a mettre le jeu en place, une fois. Ils n'ont
   # rien de secret (la securite tient aux regles RLS, pas a leur discretion),
