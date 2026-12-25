@@ -6039,7 +6039,10 @@ function renderContributeurs(){
       +avatarHtml
       +'<div class="contrib-card-texte">'
       +'<div class="contrib-card-name">'+formatContribName(c.name)+'</div>'
-      +'<div class="contrib-card-stat">'+imp.tops+' '+t('card_tops',imp.tops)+'</div>'
+      +'<div class="contrib-card-stat">'
+      +'<span class="contrib-card-stat-num">'+imp.tops+'</span> '
+      +'<span class="contrib-card-stat-label">'+t('card_tops',imp.tops)+'</span>'
+      +'</div>'
       +(c.is_admin?'<div class="contrib-admin-badge">Admin</div>':'')
       +'</div>';
 

@@ -3237,12 +3237,6 @@ html.tc-entre.tc-fiche-ouverte { scrollbar-gutter: auto; }
     font-size: 17px;
   }
 
-  /* 5. Stats bulle — cohérence */
-  .contrib-card-stat-num,
-  .contrib-card-stat-label {
-    font-size: 13px;
-  }
-
   /* 6. Mes tops — soumissions précédentes : actions sous le nom, plus de chevauchement */
   .prev-item-row {
     flex-wrap: wrap;
@@ -5049,8 +5043,6 @@ li.tc-nc-sep:not(:first-child) { border-top: 0.5px solid var(--border-dark,#d0c8
 .pf-panneau.pf-colonnes.active { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 3rem; }
 #page-profil .profil-films-list { grid-template-columns: minmax(0, 1fr); max-width: none; }
 #page-profil .profil-film-item { padding: 10px 0; border-bottom: 1px solid var(--border-dim); }
-#page-profil .profil-film-titre { font-family: var(--font-names); font-size: 20px; }
-#page-profil .profil-film-info { font-family: var(--font); font-size: 16px; font-style: italic; margin-top: 2px; opacity: 0.75; }
 #page-profil .profil-presentation-text { font-family: var(--font); font-size: 22px; font-style: italic; line-height: 1.65; max-width: 62ch; }
 .pp-tiles { gap: 0; border-bottom: 1px solid var(--border-dark); margin-bottom: 2.2rem; }
 .pp-tile { background: none; border: none; padding: 0 12px 1.2rem; }
@@ -5168,7 +5160,6 @@ li.tc-nc-sep:not(:first-child) { border-top: 0.5px solid var(--border-dark,#d0c8
 .contrib-bubble { background: none; overflow: visible; }
 .contrib-bubble:hover { background: none; box-shadow: none; transform: none; }
 .contrib-bubble:hover .contrib-card-name { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
-.contrib-bubble .contrib-card-stat { display: block; font-family: var(--font); font-size: 16px; font-style: italic; color: var(--brun-pale); }
 .contrib-bubble .contrib-card-name { overflow-wrap: break-word; }
 .contrib-avatar, .contrib-avatar-placeholder { width: 100%; height: 100%; }
 .contrib-avatar { object-position: 50% 30%; }
@@ -5187,7 +5178,6 @@ li.tc-nc-sep:not(:first-child) { border-top: 0.5px solid var(--border-dark,#d0c8
 .contrib-groupe:not(.is-avatars) .contrib-bubble-band { display: none; }
 .contrib-groupe:not(.is-avatars) .contrib-avatar-placeholder { font-size: 23px; }
 .contrib-groupe:not(.is-avatars) .contrib-card-name { font-size: 17px; margin: 0; }
-.contrib-groupe:not(.is-avatars) .contrib-card-stat { font-size: 15px; }
 .contrib-card-texte { min-width: 0; }
 @media (max-width: 760px) {
   .contrib-groupe { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.1rem 0.8rem; }
@@ -5197,6 +5187,7 @@ li.tc-nc-sep:not(:first-child) { border-top: 0.5px solid var(--border-dark,#d0c8
   .contrib-groupe:not(.is-avatars) .contrib-avatar-wrap { width: 48px; height: 48px; }
   .contrib-groupe:not(.is-avatars) .contrib-avatar-placeholder { font-size: 19px; }
   .contrib-groupe:not(.is-avatars) .contrib-card-name { font-size: 15px; }
-  .contrib-groupe:not(.is-avatars) .contrib-card-stat { font-size: 14px; }
+  .contrib-card-stat-num { font-size: 18px; }
+  .contrib-card-stat-label { font-size: 14px; }
   .is-avatars .contrib-card-name { font-size: 20px; }
 }
