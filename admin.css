@@ -799,6 +799,19 @@ body {
   .courant-assoc-row { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .courant-assoc-puce button { min-width: 44px; min-height: 44px; }
 }
+/* Une catégorie contenue dans une autre : son accès, puis son bloc, ouvert
+   sous les étiquettes de celle qui la contient. */
+.courant-assoc-puce .courant-assoc-voir {
+  padding: 0 10px;
+  border-left: 1px solid var(--border);
+  font-family: var(--font);
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.courant-assoc-puce .courant-assoc-voir[aria-expanded="true"] { background: var(--rouge); color: #fff; }
+.courant-assoc-dedans .courant-assoc-row { grid-template-columns: minmax(0, 1fr); gap: 10px; background: var(--bg); }
+.courant-assoc-dedans .courant-assoc-row > .btn-primary { justify-self: start; }
 
 /* ── RATTACHEMENTS D'UNE FICHE CINÉASTE ─────────────────────────────────
    Une ligne par rattachement : son rang, le courant qui l'occupe, et les

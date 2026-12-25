@@ -5536,8 +5536,9 @@ async function loadCourantAssociations(){
   }
   _assocRows = res.data || [];
   listEl.innerHTML = '';
-  _assocRows.filter(function(r){ return tcCourantTypeFamille(r.type) === 'categorie'; })
-    .forEach(function(r){ listEl.appendChild(courantAssocLigne(r)); });
+  _assocLignes = {};
+  _assocRows.filter(courantAssocEstCategorie).forEach(function(r){ _assocLignes[Number(r.id)] = courantAssocLigne(r); });
+  courantAssocRanger();
   if(!listEl.children.length) listEl.innerHTML = '<div class="empty-state">Aucune catégorie dans le catalogue.</div>';
 }
 
@@ -5564,6 +5565,63 @@ function courantAssocContient(depuis, cible, vus){
   });
 }
 
+// ── UNE CATÉGORIE PLACÉE DANS UNE AUTRE QUITTE LA LISTE ───────────────────
+// Elle n'est plus visible que dans celle qui la contient, où un clic sur son
+// étiquette ouvre ses propres associations. Retirée, elle reprend sa place.
+//
+// Chaque catégorie n'a qu'UN bloc d'édition, créé une fois et DÉPLACÉ de la
+// liste à l'étiquette : une catégorie placée à deux endroits ne peut donc pas
+// porter deux saisies contradictoires.
+//
+// C'est l'état ENREGISTRÉ qui compte, jamais la saisie en cours : la liste ne
+// bouge qu'une fois la base d'accord.
+var _assocLignes = {};   // id de catégorie -> { el, ouvrir(id), actualiser() }
+
+// Les catégories qui restent dans la liste : celles qu'aucune autre ne
+// contient. Si la base portait une boucle, ses catégories se cacheraient l'une
+// l'autre : celles qu'aucun chemin n'atteint restent donc dans la liste.
+function courantAssocEnListe(){
+  var cats = _assocRows.filter(courantAssocEstCategorie), parId = {}, placee = {}, atteinte = {};
+  cats.forEach(function(r){ parId[Number(r.id)] = r; });
+  var contenu = function(r){
+    return (r.associes || []).map(Number).filter(function(id){ return parId[id] && id !== Number(r.id); });
+  };
+  cats.forEach(function(r){ contenu(r).forEach(function(id){ placee[id] = true; }); });
+  var visiter = function(r){
+    if(atteinte[Number(r.id)]) return;
+    atteinte[Number(r.id)] = true;
+    contenu(r).forEach(function(id){ visiter(parId[id]); });
+  };
+  var enListe = cats.filter(function(r){ return !placee[Number(r.id)]; });
+  enListe.forEach(visiter);
+  cats.forEach(function(r){ if(!atteinte[Number(r.id)]){ enListe.push(r); visiter(r); } });
+  return cats.filter(function(r){ return enListe.indexOf(r) !== -1; });
+}
+
+function courantAssocRanger(){
+  var listEl = document.getElementById('courant-assoc-list');
+  var enListe = courantAssocEnListe();
+  _assocRows.filter(courantAssocEstCategorie).forEach(function(r){
+    var el = _assocLignes[Number(r.id)].el;
+    if(enListe.indexOf(r) !== -1) return;
+    var parent = el.parentNode && el.parentNode.closest('.courant-assoc-row');
+    var contient = function(p){ return (p.associes || []).map(Number).indexOf(Number(r.id)) !== -1; };
+    if(parent && contient(_assocRows.find(function(p){ return String(p.id) === parent.getAttribute('data-id'); }))) return;
+    el.remove();
+    // Une saisie en cours ne disparaît pas avec la ligne : elle s'ouvre
+    // aussitôt dans la catégorie qui vient de l'accueillir.
+    var hote = el.classList.contains('is-modifiee') && _assocRows.find(function(p){ return courantAssocEstCategorie(p) && contient(p); });
+    if(hote) _assocLignes[Number(hote.id)].ouvrir(Number(r.id));
+  });
+  // Seules les lignes mal placées bougent : redéposer toute la liste ferait
+  // perdre le champ où l'on écrit.
+  enListe.forEach(function(r, i){
+    var el = _assocLignes[Number(r.id)].el;
+    if(listEl.children[i] !== el) listEl.insertBefore(el, listEl.children[i] || null);
+  });
+  Object.keys(_assocLignes).forEach(function(id){ _assocLignes[id].actualiser(); });
+}
+
 function courantAssocLigne(row){
   // Les courants d'abord, puis les catégories, chacun dans l'ordre des dates.
   var entrees = _assocRows.filter(function(r){ return Number(r.id) !== Number(row.id); })
@@ -5581,6 +5639,7 @@ function courantAssocLigne(row){
 
   var ligne = document.createElement('div');
   ligne.className = 'courant-assoc-row';
+  ligne.setAttribute('data-id', row.id);
   var tete = document.createElement('div');
   tete.className = 'courant-assoc-tete';
   tete.innerHTML = '<div class="courant-row-nom-fr">' + escapeHtml(row.nom_fr) + '</div>'
@@ -5602,7 +5661,11 @@ function courantAssocLigne(row){
   menu.className = 'autocomplete-dropdown';
   champWrap.appendChild(champ);
   champWrap.appendChild(menu);
+  // Les catégories contenues dont on a ouvert les associations.
+  var dedans = document.createElement('div');
+  dedans.className = 'courant-assoc-dedans';
   corps.appendChild(puces);
+  corps.appendChild(dedans);
   corps.appendChild(champWrap);
 
   var bouton = document.createElement('button');
@@ -5610,12 +5673,51 @@ function courantAssocLigne(row){
   bouton.className = 'btn-primary';
   bouton.textContent = 'Enregistrer';
 
+  var deplier = function(id){
+    var fille = _assocLignes[id].el;
+    if(fille.contains(ligne)) return;   // boucle en base : rien à déplier
+    var ancien = fille.parentNode && fille.parentNode.closest('.courant-assoc-row');
+    dedans.appendChild(fille);
+    _assocLignes[id].actualiser();
+    // Le bloc était peut-être ouvert dans une autre catégorie : son étiquette
+    // y redevient « Modifier ».
+    if(ancien) _assocLignes[Number(ancien.getAttribute('data-id'))].actualiser();
+    dessiner();
+  };
+  var replier = function(id){
+    var fille = _assocLignes[id].el;
+    if(fille.classList.contains('is-modifiee') || fille.querySelector('.is-modifiee')){
+      showAdminNotice('Enregistrez d\'abord les modifications de cette catégorie.', false);
+      return;
+    }
+    fille.remove();
+    dessiner();
+  };
+
   var dessiner = function(){
     puces.innerHTML = '';
     entrees.filter(function(c){ return choix.indexOf(Number(c.id)) !== -1; }).forEach(function(c){
       var puce = document.createElement('span');
       puce.className = 'courant-assoc-puce' + (courantAssocEstCategorie(c) ? ' is-categorie' : '');
       puce.innerHTML = tcFlagHtml(c.pays, 'courant-assoc-flag') + '<span>' + escapeHtml(c.nom_fr) + '</span>';
+      // Une catégorie enregistrée ici n'est plus dans la liste : son étiquette
+      // donne accès à ses propres associations.
+      if(courantAssocEstCategorie(c) && enBase.indexOf(Number(c.id)) !== -1){
+        var ouverte = _assocLignes[Number(c.id)] && _assocLignes[Number(c.id)].el.parentNode === dedans;
+        var voir = document.createElement('button');
+        voir.type = 'button';
+        voir.className = 'courant-assoc-voir';
+        voir.setAttribute('aria-expanded', ouverte ? 'true' : 'false');
+        voir.setAttribute('aria-label', (ouverte ? 'Fermer' : 'Modifier') + ' les associations de ' + c.nom_fr);
+        voir.textContent = ouverte ? 'Fermer ▴' : 'Modifier (' + (c.associes || []).length + ') ▾';
+        voir.addEventListener('click', function(){
+          (ouverte ? replier : deplier)(Number(c.id));
+          var b = puces.querySelector('[data-voir="' + Number(c.id) + '"]');
+          if(b) b.focus({ preventScroll: true });
+        });
+        voir.setAttribute('data-voir', Number(c.id));
+        puce.appendChild(voir);
+      }
       var x = document.createElement('button');
       x.type = 'button';
       x.textContent = '✕';
@@ -5631,7 +5733,11 @@ function courantAssocLigne(row){
     });
     if(!choix.length) puces.innerHTML = '<span class="courant-slot-vide">Aucune association</span>';
     var modifiee = choix.slice().sort().join() !== enBase.slice().sort().join();
+    // Deux champs l'un sous l'autre : chacun dit alors à qui il ajoute.
+    champ.placeholder = dedans.children.length || (ligne.parentNode && ligne.parentNode.closest('.courant-assoc-row'))
+      ? 'Ajouter à ' + row.nom_fr + '…' : 'Ajouter un courant ou une catégorie…';
     ligne.classList.toggle('is-modifiee', modifiee);
+    ligne.classList.toggle('a-modifs', modifiee);
     bouton.disabled = !modifiee;
   };
 
@@ -5719,19 +5825,27 @@ function courantAssocLigne(row){
       dessiner();
       return;
     }
+    var avant = courantAssocEnListe();
     enBase = envoi;
     row.associes = envoi;
-    dessiner();
+    courantAssocRanger();
+    var apres = courantAssocEnListe();
+    var noms = function(liste, autre){
+      return liste.filter(function(r){ return autre.indexOf(r) === -1; }).map(function(r){ return '« ' + r.nom_fr + ' »'; }).join(', ');
+    };
+    var parties = noms(avant, apres), revenues = noms(apres, avant);
     showAdminNotice('« ' + row.nom_fr + ' » : ' + (envoi.length
       ? envoi.length + (envoi.length > 1 ? ' associations enregistrées.' : ' association enregistrée.')
-      : 'plus aucune association.'), true);
+      : 'plus aucune association.')
+      + (parties ? ' Désormais à l\'intérieur : ' + parties + '.' : '')
+      + (revenues ? ' De retour dans la liste : ' + revenues + '.' : ''), true);
   });
 
   ligne.appendChild(tete);
   ligne.appendChild(corps);
   ligne.appendChild(bouton);
   dessiner();
-  return ligne;
+  return { el: ligne, ouvrir: deplier, actualiser: dessiner };
 }
 
 // ── Catégories et courants d'une fiche cinéaste ───────────────────────────
