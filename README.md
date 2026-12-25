@@ -14,7 +14,7 @@ Le site est **statique** : GitHub Pages sert des fichiers, sans serveur applicat
 2. **`muzard.json` et `cnudde.json`** — deux collections de tops importées à la main, servies comme fichiers.
 3. **`portraits/`, `themes/`, `flags/`** — les images conservées dans le dépôt, surtout utiles quand TMDB n'a pas de photo (voir « Les portraits » plus bas).
 
-Il n'y a **ni compilation, ni assemblage** : les fichiers du dépôt sont exactement ceux que reçoit le navigateur. Publier = pousser sur `main`.
+Il n'y a **ni compilation, ni assemblage** : les fichiers du dépôt sont exactement ceux que reçoit le navigateur. Publier = pousser sur `main`. Seule exception : les pages destinées aux moteurs de recherche, écrites au moment de la publication (voir « Le référencement »).
 
 ---
 
@@ -46,6 +46,7 @@ Il n'y a **ni compilation, ni assemblage** : les fichiers du dépôt sont exacte
 | `anti-cadre.js` | Garde-fou contre l'affichage du site dans un cadre | submit, admin, photogramme |
 | `contact.js` | Rend l'adresse de contact cliquable sans l'écrire en clair dans le code ; en-tête des pages légales | les 2 pages légales |
 | `style.css` | Le style commun, thèmes clair et sombre | toutes les pages, sauf `hommages.html` |
+| `pages.css` | Le style propre aux pages destinées aux moteurs de recherche, en plus de `style.css` | ces pages |
 | `admin.css`, `photogramme.css` | Le style propre au back-office et au jeu, en plus de `style.css` | admin ; photogramme |
 | `sw.js` | Service worker **de retrait** : il ne met plus rien en cache, il efface l'ancien et se désinstalle. Ne le supprimez pas tout de suite, son en-tête explique pourquoi | index |
 
@@ -55,6 +56,7 @@ Jekyll ne publie pas les dossiers commençant par un tiret bas. **Tout le reste 
 
 | Fichier | Rôle |
 |---|---|
+| `_outils/construire-pages.js` | Écrit une page par cinéaste et par courant, et le plan du site, à chaque publication (voir « Le référencement ») |
 | `_outils/verifier-json.py` | Contrôle de `muzard.json` et `cnudde.json` |
 | `_outils/verifier-i18n.js` | Contrôle des traductions : clé manquante, clé présente dans une seule langue, clé inutilisée |
 | `_outils/og-image-capture.js` | Fabrique l'image de partage à partir du site en ligne, avec un titre agrandi. Son en-tête donne le mode d'emploi |
@@ -70,11 +72,25 @@ L'image de partage actuelle est `og-image-3.png`, publiée en 2400×1260, sans r
 
 ## Publier
 
-Poussez sur `main`. GitHub Pages reconstruit et met en ligne en une à deux minutes.
+Poussez sur `main`. L'action « Publier le site » (`publier-le-site.yml`) reconstruit et met en ligne en quelques minutes. Elle tourne aussi chaque nuit, pour que les nouveaux tops arrivent dans les pages destinées à Google. Si elle échoue, la version précédente du site reste en ligne.
+
+Elle suppose un réglage, fait une fois pour toutes : **Settings > Pages > Source : GitHub Actions**.
 
 **Vous n'avez aucun numéro de version à incrémenter.** Le `?v=…` des balises `<script>` et `<link>` est calculé automatiquement par Jekyll à partir de l'heure de construction (`_config.yml`). Chaque publication produit un numéro neuf, donc les visiteurs de retour reçoivent toujours les fichiers à jour.
 
-> ⚠️ **Évitez d'enchaîner plusieurs envois en moins d'une minute.** GitHub Pages lance une construction par envoi ; quand elles se chevauchent, l'une peut échouer avec le message *« Multiple artifacts named github-pages »*. Si ça arrive : onglet **Actions**, ouvrez la construction en échec, **Re-run all jobs**.
+> Plusieurs envois rapprochés ne se gênent pas : les mises en ligne passent l'une après l'autre.
+
+---
+
+## Le référencement
+
+Google ignore ce qui suit le `#` d'une adresse : pour lui, le site n'avait qu'une page. À chaque publication, `_outils/construire-pages.js` lit donc la base et écrit de vraies pages : `cineastes/robert-bresson.html`, `courants/feks.html`, les listes alphabétiques, et un `sitemap.xml` complet. **Elles ne sont pas dans le dépôt** et ne se modifient pas à la main.
+
+- Seuls les cinéastes qui ont au moins un top ont une page.
+- Les pages ne nomment aucun cinéphile et ne montrent aucun contenu sensible.
+- La base est lue une fois par jour. Pour y faire entrer un changement tout de suite : onglet **Actions**, **Publier le site**, **Run workflow**.
+- L'adresse d'une page vient du nom : renommer un cinéaste ou un courant change son adresse.
+- `robots.txt` n'est pas lu tant que le site vit dans un sous-dossier de `github.io`. Le plan du site se déclare donc dans Google Search Console.
 
 ---
 
@@ -160,6 +176,8 @@ Ils n'ont pas été examinés un par un. Les cas équivalents dans `submit.js` l
 `_tests/homonymes.test.js` couvre les **homonymes** — deux cinéastes du même nom. La colonne `nom` est unique et sert de clef partout (tops, commentaires, favoris, JSON, portraits) : le second homonyme porte donc un suffixe d'unicité, `CLARK (II), Larry`. Ce suffixe est un **jeton technique** : `tcNomNu` le retire de tout affichage et de tout tri, et c'est ce que les tests vérifient — y compris qu'il ne mange jamais une parenthèse qui fait partie du nom, comme celle de `MEDVEDKINE (Groupes)`.
 
 > **Si vous ajoutez un homonyme** : donnez-lui le suffixe suivant, `(II)` puis `(III)`, accolé au nom de famille — `CLARK (II), Larry`. L'année de naissance est admise aussi, `CLARK (1948), Larry`. Le site s'occupe du reste : il masque le suffixe, range les homonymes côte à côte, et ajoute l'année de naissance là où le nom paraît seul. Pour sa photo, voir « Les portraits ».
+
+`_tests/construire-pages.test.js` couvre les pages destinées aux moteurs de recherche : adresses sans doublon, titres de films rapprochés, aucun nom de cinéphile ni contenu sensible.
 
 Trois fichiers plus courts complètent la suite :
 

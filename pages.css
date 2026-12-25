@@ -1,0 +1,24 @@
+/* Les pages faites pour les moteurs de recherche (_outils/construire-pages.js).
+   Elles reprennent style.css et la mise en page des pages légales (.doc) ; il
+   n'y a ici que ce qui leur est propre. */
+.page-portrait {
+  float: right;
+  width: 120px;
+  height: auto;
+  margin: 0.6rem 0 1rem 1.5rem;
+}
+.doc .page-bouton { font-weight: 700; }
+.page-alphabet { margin: 1rem 0 1.5rem; }
+.page-alphabet a, .page-alphabet strong {
+  display: inline-block;
+  min-width: 32px;
+  line-height: 36px;
+  text-align: center;
+  font-size: 17px;
+}
+.page-alphabet a { text-decoration: none; }
+.page-alphabet a:hover, .page-alphabet a:focus-visible { text-decoration: underline; }
+.doc .page-liste { list-style: none; padding-left: 0; }
+@media (min-width: 560px) { .page-liste { columns: 2; column-gap: 2rem; } }
+.page-liste li { break-inside: avoid; }
+@media (max-width: 560px) { .page-portrait { width: 84px; } }
