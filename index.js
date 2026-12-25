@@ -2553,6 +2553,9 @@ function init(){
   buildAlpha();selectLetter(currentLetter);
   var _savedPage=sessionStorage.getItem('tc-page');
   if(_savedPage==='statistiques'){renderStatistiques();}
+  // Arrive par un lien « #hommages » avant les donnees : la section affichait
+  // « Chargement… », c'est maintenant qu'elle peut montrer ses portraits.
+  if(_savedPage==='actualites'&&ACTU_TAB_SELECTED==='hommages'){renderHommages();}
   // renderProfil is called after CONTRIB_DATA loads in the sbAuth block
 }
 
@@ -3563,8 +3566,10 @@ function navigate(page,skipHash){
     if(_si&&_si.value)selectLetter(currentLetter);
   }
   sessionStorage.setItem('tc-page',page);
+  // On suit une adresse : c'est elle qui dit quel onglet d'Actualites ouvrir.
+  if(skipHash&&page==='actualites')ACTU_TAB_SELECTED=(location.hash==='#hommages')?'hommages':'fil';
   if(!skipHash){
-    var hash=page==='index'?'#index':'#'+page;
+    var hash=page==='actualites'?tcAdresseActualites():'#'+page;
     history.pushState({page:page},'',hash);
   }
   document.querySelectorAll('.page').forEach(function(p){p.classList.remove('visible');p.classList.remove('page-active');});
@@ -3633,6 +3638,8 @@ window.addEventListener('popstate',function(e){
     navigate('index',true);
     _tcFicheAdresseFaite=false;
     tcRestaurerFicheDepuisAdresse();
+  } else if(hash==='#hommages'){
+    navigate('actualites',true);
   } else if(hash==='#actualites'||hash==='#contributeurs'||hash==='#statistiques'||hash==='#mes-tops'||hash==='#thematiques'||hash==='#comparaison'){
     navigate(hash.slice(1),true);
   } else {
@@ -4283,6 +4290,7 @@ function tcTitre(sujet){
 }
 
 function tcLibellePage(page){
+  if(page === 'actualites' && ACTU_TAB_SELECTED === 'hommages') return t('actu_tab_hommages');
   if(page === 'profil'){
     var n = sessionStorage.getItem('tc-profil');
     return n ? formatContribNamePlain(n) : t('nav_mon_profil');
@@ -4315,6 +4323,7 @@ function tcPageDeLAdresse(){
   var h = (location.hash || '').replace(/^#/, '');
   if(h.indexOf('profil/') === 0) return 'profil';
   if(h.indexOf('cineaste/') === 0) return 'index';
+  if(h === 'hommages') return 'actualites';   // un onglet, avec sa propre adresse
   return TC_PAGES_VALIDES.indexOf(h) !== -1 ? h : null;
 }
 
@@ -5761,7 +5770,13 @@ function tcOuvrirMajDetail(source,version,precedente){
 }
 
 // ── Onglets de la page Actualités (Fil / Hommages) ───────────
+// Hommages a sa propre adresse, « #hommages », pour qu'un lien puisse y mener.
+// Pour les reseaux sociaux, c'est hommages.html qu'il faut partager : ils
+// ignorent ce qui suit le « # » et montreraient l'apercu de l'accueil.
 var ACTU_TAB_SELECTED='fil';
+function tcAdresseActualites(){
+  return ACTU_TAB_SELECTED==='hommages'?'#hommages':'#actualites';
+}
 function applyActuTabSelection(){
   var tabs=document.getElementById('actu-tabs');
   if(tabs){
@@ -7760,6 +7775,9 @@ document.addEventListener('click',function(e){
       break;
     case 'actu-tab-select':
       ACTU_TAB_SELECTED=el.getAttribute('data-actu-tab')||'fil';
+      // Remplacee, non empilee : le Retour quitte la page, comme avant.
+      try{ history.replaceState({page:'actualites'},'',tcAdresseActualites()); }catch(e){}
+      tcTitre(tcLibellePage('actualites'));
       applyActuTabSelection();
       break;
     case 'actu-filter-select':

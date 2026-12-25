@@ -51,7 +51,7 @@
   // dans cet onglet, ou adresse qui designe une page (cf. tcPageDeLAdresse).
   var dejaEntre = null;
   try { dejaEntre = sessionStorage.getItem('tc-entered'); } catch(e){}
-  var adresse = /^#(index|actualites|contributeurs|statistiques|mes-tops|thematiques|comparaison|profil|(profil|cineaste)\/.*)$/;
+  var adresse = /^#(index|actualites|hommages|contributeurs|statistiques|mes-tops|thematiques|comparaison|profil|(profil|cineaste)\/.*)$/;
   if(dejaEntre || adresse.test(location.hash || '')){
     racine.classList.add('tc-deja-entre', 'tc-attente-page', 'tc-entre');
   }

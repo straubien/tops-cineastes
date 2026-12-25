@@ -1,0 +1,35 @@
+---
+---
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- L'ADRESSE À PARTAGER POUR LA SECTION HOMMAGES.
+     Facebook ignore ce qui suit le « # » d'une adresse : partager
+     « …/#hommages » affiche l'aperçu de la page d'accueil. Cette page-ci porte
+     l'aperçu propre aux Hommages, que les robots lisent sans exécuter le
+     script ; le visiteur, lui, est conduit aussitôt à la section.
+     Ne pas remplacer le script par une balise « refresh » : un robot pourrait
+     la suivre et retomber sur l'aperçu de l'accueil. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; img-src 'self' data:; base-uri 'self'; form-action 'self';">
+<script src="hommages.js?v={{ site.time | date: '%Y%m%d%H%M%S' }}"></script>
+<title>Hommages — TOPS / CINÉASTES</title>
+<meta name="description" content="Les cinéastes disparus, année par année.">
+<meta property="og:title" content="Hommages — TOPS / CINÉASTES">
+<meta property="og:description" content="Les cinéastes disparus, année par année.">
+<!-- La même image d'aperçu que la page d'accueil. Cf. index.html. -->
+<meta property="og:image" content="https://straubien.github.io/tops-cineastes/og-image-3.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="2400">
+<meta property="og:image:height" content="1260">
+<meta property="og:image:alt" content="TOPS / CINÉASTES — un mur de portraits de cinéastes en noir et blanc">
+<meta property="og:url" content="https://straubien.github.io/tops-cineastes/hommages.html">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+</head>
+<body>
+<noscript><a href="index.html#hommages">Hommages — TOPS / CINÉASTES</a></noscript>
+</body>
+</html>
