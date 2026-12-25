@@ -1,15 +1,9 @@
 # TOPS / CINEASTES
 #
-# ATTENTION, CE FICHIER N'EST PAS LU AUJOURD'HUI. Un moteur de recherche ne
-# cherche robots.txt qu'a la racine d'un domaine (straubien.github.io/robots.txt),
-# jamais dans un sous-dossier comme /tops-cineastes/. Il ne servira que le jour
-# ou le site aura son propre nom de domaine. D'ici la, le plan du site se
-# declare a la main dans Google Search Console.
-#
 # Les deux espaces prives (admin.html, submit.html) ne sont PAS interdits ici,
 # expres : ils portent une balise « noindex », et un moteur doit pouvoir ouvrir
 # la page pour la lire.
 User-agent: *
 Disallow:
 
-Sitemap: https://straubien.github.io/tops-cineastes/sitemap.xml
+Sitemap: https://topscineastes.com/sitemap.xml

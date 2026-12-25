@@ -2,7 +2,7 @@
 
 Index collaboratif de « tops cinéastes » — des classements de films par réalisateur, proposés par des cinéphiles.
 
-**En ligne :** <https://straubien.github.io/tops-cineastes/>
+**En ligne :** <https://topscineastes.com/>
 
 ---
 
@@ -90,7 +90,8 @@ Google ignore ce qui suit le `#` d'une adresse : pour lui, le site n'avait qu'un
 - Les pages ne nomment aucun cinéphile et ne montrent aucun contenu sensible.
 - La base est lue une fois par jour. Pour y faire entrer un changement tout de suite : onglet **Actions**, **Publier le site**, **Run workflow**.
 - L'adresse d'une page vient du nom : renommer un cinéaste ou un courant change son adresse.
-- `robots.txt` n'est pas lu tant que le site vit dans un sous-dossier de `github.io`. Le plan du site se déclare donc dans Google Search Console.
+- Le plan du site est annoncé dans `robots.txt` et déclaré dans Google Search Console.
+- L'adresse du site (`https://topscineastes.com/`) est écrite dans `index.html`, `photogramme.html`, `hommages.html`, `robots.txt`, `sitemap.xml`, `_outils/construire-pages.js` et `_outils/og-image-capture.js`. Le domaine, lui, se règle dans **Settings > Pages > Custom domain** ; l'ancienne adresse `straubien.github.io/tops-cineastes/` y renvoie.
 
 ---
 
@@ -231,7 +232,7 @@ Côté saisie, une case à cocher dévoile une seconde zone de texte. Les deux z
 
 **Les associations de catégories et de courants.** Dans le back-office, l'onglet **Associations** range sous une catégorie les courants, ou les autres catégories, qu'elle contient. Ces liens dessinent la vue « Associations » de la chronologie, dans les Statistiques. Ils sont enregistrés sur la ligne de la catégorie (colonne `associes` de la table `courants`) et **ne rattachent aucun cinéaste** : les rattachements vivent à part, dans la table `cineaste_courant`. Le back-office refuse les boucles (A dans B, et B dans A), et une catégorie sans association n'apparaît pas dans cette vue.
 
-**Une page à part pour partager « Hommages ».** Dans le site, la section a pour adresse `#hommages`. Mais Facebook ignore ce qui suit le `#` : partager cette adresse-là afficherait l'aperçu de la page d'accueil. **Le lien à partager est donc <https://straubien.github.io/tops-cineastes/hommages.html>**, qui porte son propre aperçu et conduit aussitôt à la section.
+**Une page à part pour partager « Hommages ».** Dans le site, la section a pour adresse `#hommages`. Mais Facebook ignore ce qui suit le `#` : partager cette adresse-là afficherait l'aperçu de la page d'accueil. **Le lien à partager est donc <https://topscineastes.com/hommages.html>**, qui porte son propre aperçu et conduit aussitôt à la section.
 
 **Le jeu ne connaît pas les réponses.** Pendant une partie, les titres attendus ne sont pas envoyés au navigateur des joueurs : c'est la base qui compare chaque proposition (`jeu_repondre`), et c'est son horloge qui fait foi pour tout le monde.
 

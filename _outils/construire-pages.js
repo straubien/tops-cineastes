@@ -25,7 +25,7 @@ const RACINE = path.join(__dirname, '..');
 const site = charger('flagsdata.js', 'utils.js', 'config.js');
 const esc = site.escapeHtml;
 
-const ADRESSE = 'https://straubien.github.io/tops-cineastes/';
+const ADRESSE = 'https://topscineastes.com/';
 const NOM_DU_SITE = 'TOPS / CINÉASTES';
 const FILMS_MAX = 30;
 

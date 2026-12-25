@@ -8,7 +8,7 @@
 //
 //  ── CE QU'IL FAIT ───────────────────────────────────────────────────────
 //
-//  Il ouvre https://straubien.github.io/tops-cineastes/ dans un navigateur
+//  Il ouvre https://topscineastes.com/ dans un navigateur
 //  sans fenetre, regle pour produire exactement 2400 x 1260, puis :
 //
 //    * il FIGE le mur de visages. Sur le site, chaque tuile fait alterner
@@ -66,7 +66,7 @@
 
 const { chromium } = require('playwright');
 
-const ADRESSE = 'https://straubien.github.io/tops-cineastes/';
+const ADRESSE = 'https://topscineastes.com/';
 const NB = Math.max(1, parseInt(process.argv[2], 10) || 1);
 
 // Tout ce qu'on impose a la page. Les tailles sont en pixels CSS : la capture
