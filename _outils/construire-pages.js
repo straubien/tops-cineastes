@@ -1,0 +1,444 @@
+// ---------------------------------------------------------------------------
+//  FABRIQUE LES PAGES LISIBLES PAR LES MOTEURS DE RECHERCHE
+//
+//  Le site est assemblé dans le navigateur, derrière des ancres (« #cineaste/… »).
+//  Google ignore ce qui suit un « # » : il ne voyait donc qu'UNE page. Ce script
+//  écrit, à chaque mise en ligne, une vraie page par cinéaste et par courant,
+//  les listes qui y mènent, et le plan du site (sitemap.xml).
+//
+//  RIEN DE TOUT CELA N'EST DANS LE DÉPÔT : les pages sont écrites dans _site/,
+//  le dossier que GitHub publie. Elles se refont seules, chaque nuit et à
+//  chaque envoi (.github/workflows/publier-le-site.yml).
+//
+//  Lancer à la main, une fois le site construit par Jekyll dans _site/ :
+//      node _outils/construire-pages.js
+//
+//  CE QUI N'Y FIGURE PAS, EXPRÈS : le nom des cinéphiles, leurs commentaires et
+//  les contenus sensibles (tcCourantAdulte). Les pages ne donnent que des
+//  totaux : un pseudo ne devient pas trouvable dans Google à cause d'elles.
+// ---------------------------------------------------------------------------
+const fs = require('node:fs');
+const path = require('node:path');
+const { charger } = require('../_tests/_charger.js');
+
+const RACINE = path.join(__dirname, '..');
+const site = charger('flagsdata.js', 'utils.js', 'config.js');
+const esc = site.escapeHtml;
+
+const ADRESSE = 'https://straubien.github.io/tops-cineastes/';
+const NOM_DU_SITE = 'TOPS / CINÉASTES';
+const FILMS_MAX = 30;
+
+// ── LECTURE DE LA BASE ──────────────────────────────────────────
+// Les tops pèsent plusieurs mégaoctets : on les lit UNE fois par jour, et les
+// publications suivantes reprennent la copie (conservée par GitHub Actions).
+async function lireTable(table, colonnes, ordre){
+  const lignes = [];
+  const pas = 1000;                       // plafond de Supabase par réponse
+  for(let debut = 0; ; debut += pas){
+    const url = (process.env.TC_SUPABASE_URL || site.TC_SUPABASE_URL) + '/rest/v1/' + table
+      + '?select=' + encodeURIComponent(colonnes) + '&order=' + ordre + '&limit=' + pas + '&offset=' + debut;
+    let page = null, erreur = null;
+    for(let essai = 0; essai < 3 && !page; essai++){
+      if(essai) await new Promise(function(r){ setTimeout(r, 2000 * essai); });
+      try{
+        const rep = await fetch(url, {
+          headers: { apikey: site.TC_SUPABASE_KEY, Authorization: 'Bearer ' + site.TC_SUPABASE_KEY },
+          signal: AbortSignal.timeout(30000)
+        });
+        if(!rep.ok) throw new Error('réponse ' + rep.status + ' ' + (await rep.text()).slice(0, 200));
+        page = await rep.json();
+      }catch(e){ erreur = e; }
+    }
+    if(!page) throw new Error('Lecture de « ' + table + ' » impossible : ' + erreur.message);
+    lignes.push(...page);
+    if(page.length < pas) return lignes;
+  }
+}
+
+async function lireBase(){
+  const [cineastes, liens, courants, types, alias, tops] = await Promise.all([
+    lireTable('cineastes', 'id,nom,duo,naissance,deces,pays,pays2,pays3,photo_tmdb', 'id'),
+    lireTable('cineaste_courant', 'cineaste_id,courant_id,rang', 'cineaste_id,rang,courant_id'),
+    lireTable('courants', 'id,nom_fr,pays,annee_debut,annee_fin,type,adulte,description_fr', 'id'),
+    lireTable('courant_types', 'cle,nom_fr', 'cle'),
+    lireTable('film_title_aliases', 'titre_fr,titre_en', 'id'),
+    lireTable('tops', 'cineaste_nom,films,published_at', 'id')
+  ]);
+  if(!cineastes.length || !tops.length) throw new Error('La base a répondu, mais sans cinéastes ou sans tops.');
+  return { cineastes, liens, courants, types, alias, tops };
+}
+
+async function obtenirDonnees(fichier, relire){
+  const jour = new Date().toISOString().slice(0, 10);
+  let copie = null;
+  try{ copie = JSON.parse(fs.readFileSync(fichier, 'utf8')); }catch(e){ /* première fois */ }
+  if(copie && copie.jour === jour && !relire) return copie.donnees;
+  try{
+    const donnees = await lireBase();
+    fs.mkdirSync(path.dirname(fichier), { recursive: true });
+    fs.writeFileSync(fichier, JSON.stringify({ jour, donnees }));
+    return donnees;
+  }catch(e){
+    // Une panne de la base ne doit ni vider le site de ses pages, ni empêcher
+    // de publier : on reprend la dernière copie. Sans copie, on s'arrête, et
+    // GitHub laisse en ligne la version précédente.
+    if(!copie) throw e;
+    console.warn('::warning::Base illisible, pages refaites avec la copie du ' + copie.jour + '. ' + e.message);
+    return copie.donnees;
+  }
+}
+
+// ── NOMS, DATES, ADRESSES ───────────────────────────────────────
+// « BRESSON, Robert » → « Robert BRESSON » : l'ordre dans lequel on cherche.
+function nomNaturel(nom){
+  const nu = site.tcNomNu(nom);
+  const i = nu.indexOf(',');
+  if(i === -1) return nu.trim();
+  return (nu.slice(i + 1).trim() + ' ' + nu.slice(0, i).trim()).replace(/(['’]) /g, '$1');
+}
+
+function enAdresse(texte){
+  return site.normStr(String(texte)).replace(/ø/g, 'o').replace(/ł/g, 'l').replace(/đ/g, 'd')
+    .replace(/œ/g, 'oe').replace(/æ/g, 'ae').replace(/ß/g, 'ss')
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+}
+
+// Une adresse par élément, jamais deux fois la même. Le suffixe d'un homonyme
+// reste dans l'adresse : elle ne change donc pas quand l'autre fiche apparaît.
+function attribuerAdresses(elements, texte){
+  const prises = new Set(['index']);
+  elements.slice().sort(function(a, b){ return a.id - b.id; }).forEach(function(e){
+    const base = enAdresse(texte(e)) || String(e.id);
+    e.adresse = prises.has(base) ? base + '-' + e.id : base;
+    prises.add(e.adresse);
+  });
+}
+
+function adresseDuNom(nom){
+  const suffixe = site.tcSuffixeHomonyme(nom);
+  return nomNaturel(nom) + (suffixe ? ' ' + suffixe : '');
+}
+
+function dates(c){
+  function une(n, d){
+    if(!n) return '';
+    return d ? n + '–' + d : String(n);
+  }
+  if(!Array.isArray(c.naissance)) return une(c.naissance, c.deces);
+  const deces = Array.isArray(c.deces) ? c.deces : [];
+  const deux = [0, 1].map(function(i){ return une(c.naissance[i], deces[i]); });
+  return deux[0] || deux[1] ? (deux[0] || '?') + ' / ' + (deux[1] || '?') : '';
+}
+
+function initiale(nom){
+  const l = site.normStr(nom).charAt(0);
+  return /[a-z]/.test(l) ? l : '0';
+}
+
+// ── LES FILMS LES PLUS CITÉS ────────────────────────────────────
+// Un même film s'écrit de dix façons d'un top à l'autre : « L'argent »,
+// « L’Argent », « Kids (***) », « Un condamné… ou Le vent souffle où il veut ».
+function titrePropre(titre){
+  let s = String(titre || '').trim(), avant;
+  do { avant = s; s = s.replace(/\s+[([][^()[\]]*[)\]]\s*$/, '').trim(); } while(s !== avant);
+  return s;
+}
+
+function cleTitre(titre){
+  const mots = site.normStr(titre).replace(/œ/g, 'oe').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  return mots.replace(/^(le|la|les|l|un|une|the|a|an) (?=.)/, '').replace(/ /g, '') || titre;
+}
+
+function plusFrequent(comptes){
+  return Array.from(comptes).sort(function(a, b){
+    return b[1] - a[1] || String(a[0]).localeCompare(String(b[0]), 'fr');
+  }).map(function(e){ return e[0]; })[0];
+}
+
+function filmsCites(tops, alias){
+  const films = new Map();
+  tops.forEach(function(top){
+    const vus = new Set();
+    (top.films || []).forEach(function(f){
+      const titre = titrePropre(f && f.titre);
+      if(!titre) return;
+      let cle = cleTitre(titre);
+      cle = alias.get(cle) || cle;
+      if(vus.has(cle)) return;            // un film ne compte qu'une fois par top
+      vus.add(cle);
+      let film = films.get(cle);
+      if(!film){ film = { cle, titres: new Map(), annees: new Map(), citations: 0, premiers: 0, rangs: [] }; films.set(cle, film); }
+      film.titres.set(titre, (film.titres.get(titre) || 0) + 1);
+      if(f.annee) film.annees.set(f.annee, (film.annees.get(f.annee) || 0) + 1);
+      film.citations++;
+      if(!f.nc && f.rang){ film.rangs.push(f.rang); if(f.rang === 1) film.premiers++; }
+    });
+  });
+
+  // « Titre ou Sous-titre » rejoint « Titre », mais seulement si « Titre »
+  // existe aussi seul : « Vivre ou mourir » doit rester entier.
+  Array.from(films.values()).forEach(function(film){
+    const coupe = plusFrequent(film.titres).split(/,?\s+ou\s+/i);
+    if(coupe.length < 2) return;
+    const cible = films.get(cleTitre(coupe[0]));
+    if(!cible || cible === film) return;
+    film.annees.forEach(function(n, a){ cible.annees.set(a, (cible.annees.get(a) || 0) + n); });
+    cible.citations = Math.min(tops.length, cible.citations + film.citations);
+    cible.premiers += film.premiers;
+    cible.rangs.push(...film.rangs);
+    films.delete(film.cle);
+  });
+
+  return Array.from(films.values()).map(function(f){
+    const somme = f.rangs.reduce(function(a, b){ return a + b; }, 0);
+    return { titre: plusFrequent(f.titres), annee: plusFrequent(f.annees) || null,
+      citations: f.citations, premiers: f.premiers, rangMoyen: f.rangs.length ? somme / f.rangs.length : Infinity };
+  }).sort(function(a, b){
+    if(a.citations !== b.citations) return b.citations - a.citations;
+    if(a.rangMoyen !== b.rangMoyen) return a.rangMoyen < b.rangMoyen ? -1 : 1;
+    return a.titre.localeCompare(b.titre, 'fr');
+  });
+}
+
+// ── ASSEMBLAGE DES DONNÉES ──────────────────────────────────────
+function preparer(donnees, collections){
+  const alias = new Map();
+  donnees.alias.forEach(function(a){
+    if(a.titre_fr && a.titre_en) alias.set(cleTitre(a.titre_en), cleTitre(a.titre_fr));
+  });
+
+  const topsPar = new Map();
+  function ajouter(nom, top){ if(!topsPar.has(nom)) topsPar.set(nom, []); topsPar.get(nom).push(top); }
+  donnees.tops.forEach(function(t){ ajouter(t.cineaste_nom, t); });
+  collections.forEach(function(c){
+    c.tops.forEach(function(t){ if(t && t.cineaste) ajouter(t.cineaste, t); });
+  });
+
+  const types = new Map(donnees.types.map(function(t){ return [t.cle, t.nom_fr]; }));
+  const courants = donnees.courants.filter(function(c){ return !c.adulte; });
+  attribuerAdresses(courants, function(c){ return c.nom_fr; });
+  const courantPar = new Map(courants.map(function(c){
+    c.typeNom = types.get(c.type) || 'Courant';
+    c.membres = [];
+    return [c.id, c];
+  }));
+
+  const cineastes = donnees.cineastes;
+  attribuerAdresses(cineastes, function(c){ return adresseDuNom(c.nom); });
+  const cineastePar = new Map(cineastes.map(function(c){
+    const tops = (topsPar.get(c.nom) || []).filter(function(t){ return (t.films || []).length; });
+    c.affiche = nomNaturel(c.nom);
+    c.dates = dates(c);
+    c.nbTops = tops.length;
+    c.films = filmsCites(tops, alias);
+    c.maj = tops.map(function(t){ return t.published_at || ''; }).sort().pop() || '';
+    c.courants = [];
+    return [c.id, c];
+  }));
+  donnees.liens.slice().sort(function(a, b){ return a.rang - b.rang; }).forEach(function(l){
+    const c = cineastePar.get(l.cineaste_id), k = courantPar.get(l.courant_id);
+    if(c && k){ c.courants.push(k); k.membres.push(c); }
+  });
+
+  cineastes.sort(function(a, b){ return site.tcComparerNoms(a.nom, b.nom); });
+  courants.sort(function(a, b){ return a.nom_fr.localeCompare(b.nom_fr, 'fr'); });
+  courants.forEach(function(k){ k.membres.sort(function(a, b){ return site.tcComparerNoms(a.nom, b.nom); }); });
+  // Sans aucun top, une page n'aurait rien à dire : Google la tiendrait pour vide.
+  return { publies: cineastes.filter(function(c){ return c.films.length; }),
+           courants: courants.filter(function(k){ return k.membres.length; }) };
+}
+
+// ── LES PAGES ───────────────────────────────────────────────────
+// L'en-tête est repris de la page des mentions légales : une entrée ajoutée au
+// menu là-bas se retrouve ici sans rien changer.
+function lireEntete(sortie){
+  const page = fs.readFileSync(path.join(sortie, 'mentions-legales.html'), 'utf8');
+  const m = page.match(/<header class="header">[\s\S]*?<\/header>/);
+  if(!m) throw new Error('En-tête introuvable dans mentions-legales.html');
+  return m[0].replace(/href="(?!https?:|#|\/)/g, 'href="../');
+}
+
+function pluriel(n, mot){ return n + ' ' + mot + (n > 1 ? 's' : ''); }
+
+function raccourcir(texte, max){
+  const s = String(texte).replace(/\*/g, '').replace(/\s+/g, ' ').trim();
+  if(s.length <= max) return s;
+  return s.slice(0, max - 1).replace(/\s+\S*$/, '').replace(/[\s,;:.]+$/, '') + '…';
+}
+
+function gabarit(p, ctx){
+  const v = '?v=' + ctx.version;
+  const image = p.image || ADRESSE + 'og-image-3.png';
+  return `<!DOCTYPE html>
+<html lang="fr" class="tc-entre">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://gc.zgo.at; style-src 'self'; font-src 'self'; img-src 'self' data: https://image.tmdb.org https://topscineastes.goatcounter.com; connect-src 'self' https://topscineastes.goatcounter.com; base-uri 'self'; form-action 'self';">
+<title>${esc(p.titre)} — ${NOM_DU_SITE}</title>
+<meta name="description" content="${esc(p.description)}">
+<link rel="canonical" href="${ADRESSE}${p.chemin}">
+<meta property="og:title" content="${esc(p.titre)}">
+<meta property="og:description" content="${esc(p.description)}">
+<meta property="og:image" content="${esc(image)}">
+<meta property="og:url" content="${ADRESSE}${p.chemin}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="${NOM_DU_SITE}">
+<meta property="og:locale" content="fr_FR">
+<meta name="twitter:card" content="${p.image ? 'summary' : 'summary_large_image'}">
+<script src="../shared.js${v}"></script>
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="stylesheet" href="../style.css${v}">
+<link rel="stylesheet" href="../pages.css${v}">
+</head>
+<body>
+${ctx.entete}
+<main class="doc">
+${p.corps}
+</main>
+<footer class="doc-pied">
+  <a href="../cineastes/">Tous les cinéastes</a>
+  <span class="doc-pied-sep" aria-hidden="true">&middot;</span>
+  <a href="../courants/">Courants</a>
+  <span class="doc-pied-sep" aria-hidden="true">&middot;</span>
+  <a href="../confidentialite.html">Confidentialité</a>
+  <span class="doc-pied-sep" aria-hidden="true">&middot;</span>
+  <a href="../mentions-legales.html">Mentions légales</a>
+</footer>
+<script defer src="../contact.js${v}"></script>
+<script data-goatcounter="https://topscineastes.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body>
+</html>
+`;
+}
+
+function lienCineaste(c){
+  const nom = esc(c.affiche);
+  const suite = c.dates ? ' <span class="doc-precision">' + esc(c.dates) + '</span>' : '';
+  return (c.films.length ? '<a href="../cineastes/' + c.adresse + '.html">' + nom + '</a>' : nom) + suite;
+}
+
+function pageCineaste(c){
+  const pays = [c.pays, c.pays2, c.pays3].filter(Boolean).map(function(p){ return site.tcCountryLabel(p); });
+  const photo = [].concat(c.photo_tmdb || []).filter(function(f){ return /^\/[\w.-]+$/.test(f || ''); })[0];
+  const cites = c.films.slice(0, 3).map(function(f){ return f.titre; }).join(', ');
+  const reste = c.films.length - FILMS_MAX;
+  const sousTitre = [c.dates, pays.join(', ')].filter(Boolean).join(' · ');
+  return {
+    chemin: 'cineastes/' + c.adresse + '.html',
+    titre: c.affiche + (c.homonyme && c.dates ? ' (' + c.dates + ')' : '') + ' : films préférés des cinéphiles',
+    description: raccourcir('Les films de ' + c.affiche + (c.dates ? ' (' + c.dates + ')' : '')
+      + ' les plus cités par les cinéphiles : ' + cites + '. ' + pluriel(c.nbTops, 'top') + ' à consulter.', 160),
+    image: photo ? 'https://image.tmdb.org/t/p/w500' + photo : null,
+    maj: c.maj,
+    corps: `<a class="doc-retour" href="index-${initiale(c.nom)}.html">&#8592; Tous les cinéastes</a>
+${photo ? '<img class="page-portrait" src="https://image.tmdb.org/t/p/w185' + photo + '" alt="" width="120" height="180">\n' : ''}<h1>${esc(c.affiche)}</h1>
+<div class="doc-date">${esc(sousTitre)}</div>
+${c.courants.length ? '<p>' + c.courants.map(function(k){ return '<a href="../courants/' + k.adresse + '.html">' + esc(k.nom_fr) + '</a>'; }).join(' · ') + '</p>\n' : ''}<p><a class="page-bouton" href="../index.html#cineaste/${encodeURIComponent(c.nom).replace(/'/g, '%27')}">${c.nbTops > 1 ? 'Voir les ' + c.nbTops + ' tops' : 'Voir le top'} dans l’index</a></p>
+<h2>Les films les plus cités</h2>
+<ol>
+${c.films.slice(0, FILMS_MAX).map(function(f){
+    return '<li><strong>' + esc(f.titre) + '</strong>' + (f.annee ? ' (' + esc(f.annee) + ')' : '')
+      + ' <span class="doc-precision">' + pluriel(f.citations, 'top')
+      + (f.premiers ? ', n° 1 dans ' + f.premiers : '') + '</span></li>';
+  }).join('\n')}
+</ol>
+${reste > 0 ? '<p class="doc-precision">Et ' + (reste > 1 ? reste + ' autres titres.' : '1 autre titre.') + '</p>\n' : ''}`
+  };
+}
+
+function pageCourant(k){
+  const annees = k.annee_debut ? (k.annee_fin ? k.annee_debut + '–' + k.annee_fin : 'depuis ' + k.annee_debut) : '';
+  const texte = (k.description_fr || '').trim();
+  const sousTitre = [k.typeNom, annees, k.pays ? site.tcCountryLabel(k.pays) : ''].filter(Boolean).join(' · ');
+  return {
+    chemin: 'courants/' + k.adresse + '.html',
+    titre: k.nom_fr + (annees ? ' (' + annees + ')' : '') + ' : cinéastes et films',
+    description: raccourcir(texte || k.nom_fr + ' : ' + k.membres.map(function(c){ return c.affiche; }).join(', '), 160),
+    maj: '',
+    corps: `<a class="doc-retour" href="./">&#8592; Tous les courants</a>
+<h1>${esc(k.nom_fr)}</h1>
+<div class="doc-date">${esc(sousTitre)}</div>
+${texte ? '<p>' + site.formatPresentation(texte) + '</p>\n' : ''}<h2>${pluriel(k.membres.length, 'cinéaste')}</h2>
+<ul class="page-liste">
+${k.membres.map(function(c){ return '<li>' + lienCineaste(c) + '</li>'; }).join('\n')}
+</ul>`
+  };
+}
+
+function pagesListes(publies, courants){
+  const lettres = Array.from(new Set(publies.map(function(c){ return initiale(c.nom); }))).sort();
+  const alphabet = function(ici){
+    return '<nav class="page-alphabet" aria-label="Cinéastes par initiale">' + lettres.map(function(l){
+      const nom = l === '0' ? '#' : l.toUpperCase();
+      return l === ici ? '<strong aria-current="page">' + nom + '</strong>' : '<a href="index-' + l + '.html">' + nom + '</a>';
+    }).join(' ') + '</nav>';
+  };
+  const pages = lettres.map(function(l){
+    const ceux = publies.filter(function(c){ return initiale(c.nom) === l; });
+    const nom = l === '0' ? '#' : l.toUpperCase();
+    return { chemin: 'cineastes/index-' + l + '.html', titre: 'Cinéastes : lettre ' + nom, maj: '',
+      description: raccourcir(ceux.length + ' cinéastes, de ' + ceux[0].affiche + ' à ' + ceux[ceux.length - 1].affiche + ' : leurs films préférés des cinéphiles.', 160),
+      corps: '<a class="doc-retour" href="../index.html#index">&#8592; Retour au site</a>\n<h1>Cinéastes : ' + nom + '</h1>\n' + alphabet(l)
+        + '\n<ul class="page-liste">\n' + ceux.map(function(c){ return '<li>' + lienCineaste(c) + '</li>'; }).join('\n') + '\n</ul>' };
+  });
+  const connus = publies.slice().sort(function(a, b){ return b.nbTops - a.nbTops; }).slice(0, 60)
+    .sort(function(a, b){ return site.tcComparerNoms(a.nom, b.nom); });
+  pages.push({ chemin: 'cineastes/', titre: 'Tous les cinéastes', maj: '',
+    description: publies.length + ' cinéastes, de A à Z, et les films que les cinéphiles préfèrent chez chacun.',
+    corps: '<a class="doc-retour" href="../index.html#index">&#8592; Retour au site</a>\n<h1>Tous les cinéastes</h1>\n<p>'
+      + publies.length + ' cinéastes, de A à Z.</p>\n' + alphabet(null) + '\n<h2>Ceux qui ont le plus de tops</h2>\n<ul class="page-liste">\n'
+      + connus.map(function(c){ return '<li>' + lienCineaste(c) + '</li>'; }).join('\n') + '\n</ul>' });
+  pages.push({ chemin: 'courants/', titre: 'Courants et catégories du cinéma', maj: '',
+    description: courants.length + ' courants, écoles, périodes et catégories du cinéma, avec leurs cinéastes.',
+    corps: '<a class="doc-retour" href="../index.html#statistiques">&#8592; Retour au site</a>\n<h1>Courants et catégories</h1>\n<ul class="page-liste">\n'
+      + courants.map(function(k){ return '<li><a href="' + k.adresse + '.html">' + esc(k.nom_fr) + '</a> <span class="doc-precision">'
+        + pluriel(k.membres.length, 'cinéaste') + '</span></li>'; }).join('\n') + '\n</ul>' });
+  return pages;
+}
+
+function planDuSite(pages){
+  const fixes = ['', 'photogramme.html', 'mentions-legales.html', 'confidentialite.html'];
+  return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+    + fixes.map(function(f){ return { chemin: f, maj: '' }; }).concat(pages).map(function(p){
+      return '<url><loc>' + esc(ADRESSE + p.chemin) + '</loc>' + (p.maj ? '<lastmod>' + p.maj.slice(0, 10) + '</lastmod>' : '') + '</url>';
+    }).join('\n') + '\n</urlset>\n';
+}
+
+function construire(donnees, collections, sortie){
+  const { publies, courants } = preparer(donnees, collections);
+  const homonymes = new Map();
+  publies.forEach(function(c){ homonymes.set(c.affiche, (homonymes.get(c.affiche) || 0) + 1); });
+  publies.forEach(function(c){ c.homonyme = homonymes.get(c.affiche) > 1; });
+
+  const ctx = { entete: lireEntete(sortie), version: new Date().toISOString().replace(/\D/g, '').slice(0, 14) };
+  const pages = pagesListes(publies, courants).concat(courants.map(pageCourant), publies.map(pageCineaste));
+  ['cineastes', 'courants'].forEach(function(d){ fs.mkdirSync(path.join(sortie, d), { recursive: true }); });
+  const ecrites = new Set();
+  pages.forEach(function(p){
+    const fichier = p.chemin.endsWith('/') ? p.chemin + 'index.html' : p.chemin;
+    if(ecrites.has(fichier)) throw new Error('Deux pages pour la même adresse : ' + fichier);
+    ecrites.add(fichier);
+    fs.writeFileSync(path.join(sortie, fichier), gabarit(p, ctx));
+  });
+  fs.writeFileSync(path.join(sortie, 'sitemap.xml'), planDuSite(pages));
+  return { cineastes: publies.length, courants: courants.length, pages: pages.length };
+}
+
+async function principal(){
+  const sortie = path.resolve(process.env.TC_SORTIE || path.join(RACINE, '_site'));
+  const copie = path.resolve(process.env.TC_COPIE || path.join(RACINE, '_copie-base', 'donnees.json'));
+  const donnees = await obtenirDonnees(copie, process.env.TC_RELIRE === '1');
+  const collections = ['muzard.json', 'cnudde.json'].map(function(f){
+    return JSON.parse(fs.readFileSync(path.join(RACINE, f), 'utf8'));
+  });
+  const bilan = construire(donnees, collections, sortie);
+  console.log(bilan.pages + ' pages écrites : ' + bilan.cineastes + ' cinéastes, ' + bilan.courants + ' courants, et les listes.');
+}
+
+module.exports = { construire, obtenirDonnees, nomNaturel, enAdresse, titrePropre, cleTitre, filmsCites, raccourcir, dates };
+
+if(require.main === module){
+  principal().catch(function(e){ console.error('::error::' + e.message); process.exit(1); });
+}
