@@ -16,6 +16,7 @@
 | 8 | `CINEMA INDEPENDANT FRANCAIS` — doctrine spéciale | toute fiche française de circuit parallèle |
 | 9 | Questions closes | avant de rouvrir un arbitrage |
 | 10 | Entorses en vigueur | avant d'invoquer un précédent |
+| 11 | Référentiel italien — à établir | **toute fiche italienne** |
 
 ---
 
@@ -39,7 +40,12 @@ Ne jamais réordonner ces champs pour « remonter » un courant ou un pays jugé
 
 # 3. Procédure de rattachement
 
-Ces règles valent pour tous les courants, quels que soient le pays et l'époque : elles portent sur des formes de carrière et des modes de production, jamais sur un cinéma national en particulier.
+**Ce fichier a deux étages, et il faut toujours savoir lequel on lit.**
+
+- **La méthode est universelle.** L'ordre de lecture (§3.1), le centre de gravité (§3.2), les principes P1 à P10 (§3.3), l'arithmétique du seuil (§4.3) et le plafond (§4.4) portent sur des formes de carrière et des modes de production, jamais sur un cinéma national en particulier.
+- **Les référentiels sont nationaux.** Ce qui remplit les mots « régime » (§4.1) et « circuit » (§5, §7.1, §7.3) est le référentiel **américain** ; le §8 est le référentiel **français**. Chacun est juste pour son cinéma et ne vaut pour aucun autre.
+
+**Ne jamais transposer un référentiel d'un cinéma à un autre sans décision écrite.** Appliquer le test de régime du §4.1 — bâti sur le contrat de studio — ou le vocabulaire de circuit du §5 — majors, mini-majors, filiales spécialisées — à un cinéma qui n'a connu ni l'un ni l'autre produit des décisions qui ont l'apparence de la rigueur et ne reposent sur rien. Quand le référentiel d'un pays manque, **on signale et on ne rattache pas** (§4.5) ; la forme à remplir est au §7.5.
 
 ## 3.1 Ordre de lecture
 
@@ -184,11 +190,13 @@ Angles morts identifiés : `JURISPRUDENCE.md` §2.
 
 # 5. Axe `categorie` : le circuit de production et de distribution
 
+**Référentiel américain.** Les instruments nommés ci-dessous — majors, mini-majors, filiales spécialisées, negative pickup, prévente internationale — sont ceux de l'industrie des États-Unis. Hors de ce cinéma, ce paragraphe ne fournit **aucun** critère de circuit.
+
 - **Quand le financement et la distribution relèvent de circuits différents, c'est l'échelle et le mode de sortie qui tranchent.** Un film financé hors des majors mais distribué par l'une d'elles à budget de studio et en sortie large relève du circuit de cette major. Le negative pickup, la prévente internationale, la mini-major et la filiale spécialisée sont les instruments ordinaires du circuit dominant. Le circuit parallèle se reconnaît à la conjonction d'un **budget bas** et d'une **sortie limitée ou d'une acquisition en festival** — jamais à la seule identité du financier.
 - **Une société de production détenue par le cinéaste n'est pas en soi de l'indépendance** (P3). Quand le financement et la distribution viennent d'un acteur dominant, le circuit est celui de cet acteur, quelle que soit l'enseigne au générique.
 - **Une catégorie définie par les filiales spécialisées ne s'étend pas aux mini-majors.** Elle couvre les films que les filiales « art et essai » des majors — et les sociétés indépendantes pendant qu'une major les détient — financent ou coproduisent. Les mini-majors produisent pour le marché de masse : circuit dominant, donc période. Un film produit hors de ces structures et seulement acquis en festival par une filiale reste du circuit parallèle.
 
-Cas français : §8.
+Cas français : §8. Autres cinémas : la forme du §7.5, qu'il faut remplir avant de rattacher.
 
 ---
 
@@ -200,6 +208,8 @@ Cas français : §8.
 ---
 
 # 7. Référentiel des conventions nommées
+
+Les §7.1 et §7.3 sont le **référentiel américain**, le §7.2 le **référentiel français**. Le §7.5 donne la forme à remplir pour tout autre cinéma.
 
 ## 7.1 Les trois périodes hollywoodiennes
 
@@ -240,6 +250,26 @@ Les deux bornes sont celles d'événements datés : le terminus de Bordwell, Sta
 ## 7.4 Canons
 
 **`NOUVEL HOLLYWOOD`** : seul le noyau qui fait consensus dans la littérature est retenu (Elsaesser, Horwath et King, *The Last Great American Picture Show* ; Biskind ; BFI). Les précurseurs (Peckinpah, Siegel, Aldrich) n'en sont pas membres, pas plus que les membres disputés (Forman, Milius, Beatty, Fonda, Nicholson). Ce qui établit une appartenance dans ce canon est un **traitement suivi** dans la littérature, non une mention en présentation (P8, P9). Mesures : `JURISPRUDENCE.md` §4.
+
+## 7.5 Forme d'un référentiel de circuit national
+
+Le §5 lit le circuit à travers l'industrie américaine. Hors des États-Unis, ses mots ne désignent rien, et le §8 existe exactement pour cette raison : « faute de studio intégré depuis les années 1930, ce circuit ne se lit pas comme aux États-Unis ».
+
+Le §8 n'est donc pas une annexe française. C'est le **premier exemplaire** d'une forme à instancier pour chaque cinéma que la table périodise, et cette forme compte sept clauses :
+
+| Clause | Ce qu'elle doit établir |
+|---|---|
+| 1 | le **circuit dominant du pays**, nommé, ses marques, et combien il en faut pour conclure |
+| 2 | que le critère est une **conjonction**, et laquelle |
+| 3 | comment cette conjonction **se lit selon l'époque**, fenêtre par fenêtre |
+| 4 | ce que le **centre de gravité** commande, cas par cas, et son effet sur la période |
+| 5 | la **frontière** avec les catégories de circuit voisines |
+| 6 | ce qui, dans ce cinéma-là, **ne vaut rien** |
+| 7 | que le circuit **se vérifie à chaque fiche** (P6) |
+
+**Tant que la forme n'est pas remplie pour un cinéma, ce cinéma n'a pas de critère de circuit.** On ne le supplée ni par le §5, ni par le §8, ni par analogie : on signale et on ne rattache pas (§4.5). Le §8 clause 5 énonce déjà cette borne pour lui-même — « cette clause est bornée au cas français ».
+
+Référentiels établis : **États-Unis** (§5, §7.1, §7.3) et **France** (§8). Manquants : tous les autres, dont l'**Italie** (§11), l'URSS, la Chine, le Royaume-Uni, l'Espagne, l'Allemagne et le Mexique — soit, à ce jour, quarante pays sur quarante-deux (`JURISPRUDENCE.md` §4.5).
 
 ---
 
@@ -304,4 +334,34 @@ Tranchées, avec leurs mesures consignées dans `JURISPRUDENCE.md`. Ne pas les r
 
 Toute dérogation à une règle ci-dessus se consigne ici, nommément et avec sa raison. Une entorse ne fait pas jurisprudence : ne pas l'étendre à un autre cinéaste sans décision explicite.
 
-**Aucune entorse n'est en vigueur à ce jour.**
+**Queue de carrière — OLMI et TAVIANI, `CINEMA ITALIEN CONTEMPORAIN`.** Décision de décembre 2026. Des films postérieurs à la borne de 1981 et sans notoriété propre ont été tenus pour une queue de carrière : la seconde période italienne a été refusée aux autres vétérans de l'âge d'or — MONICELLI, RISI Dino, ROSI, COMENCINI Luigi, FERRERI, WERTMULLER, CAVANI — et accordée à ces deux fiches seules, au titre de *La Nuit de San Lorenzo* et de *César doit mourir* pour les TAVIANI, de *La Légende du saint buveur* pour OLMI.
+
+**Pourquoi c'est une entorse et non une règle.** Le test de position dans l'arc, « queue » comprise, figure au registre des clauses retirées (`JURISPRUDENCE.md` §5) : il n'y subsiste que comme filtre de maturité, au choix entre fenêtres éligibles, **et là seulement**. En faire un terme de l'éligibilité le réécrit. Le raisonnement retire en outre **sur du silence**, ce que le retrait de la clause de motif condamne nommément (§3.3), et P7 maintient la notoriété hors du calcul — point mesuré sur le groupe de 1975 (§4.3).
+
+**Portée : ces deux fiches, et aucune autre.** Ne pas l'étendre sans décision explicite.
+
+**Pour en faire une règle**, il faudrait satisfaire la condition du §9 : exhiber une bande vide vérifiée sur l'ensemble des fiches, EDWARDS compris. Elle ne l'a pas été.
+
+---
+
+# 11. Référentiel italien — à établir
+
+L'Italie porte cinq périodes et plus de cent trente rattachements, et **n'a aucun référentiel de circuit**. Les rattachements italiens reposent donc sur le §5, c'est-à-dire sur une industrie que l'Italie n'a pas connue : elle n'a jamais eu de réalisateurs sous contrat de studio, sa production étant conduite film par film par des producteurs — Ponti, De Laurentiis, Cristaldi, Titanus, Lux —, et son financement passe depuis les années 1950 par la coproduction de traité avec la France, qu'aucune clause de ce fichier ne sait traiter.
+
+**Tant que les sept clauses du §7.5 ne sont pas remplies ici, aucune fiche italienne ne se rattache ni ne se retire sur un critère de circuit.** Le §4.5 s'applique : on signale. Les faits déjà relevés fiche par fiche sont consignés dans `JURISPRUDENCE.md` §4.5 ; ce sont des faits, non un critère.
+
+## 11.1 Questions ouvertes sur les bornes
+
+Aucune borne italienne ne repose sur un événement daté, là où les fenêtres hollywoodiennes citent le terminus de Bordwell, Staiger et Thompson et *Les Dents de la mer* (§7.1).
+
+| Point | Ce qu'il faut établir |
+|---|---|
+| `CINEMA MUET ITALIEN` 1896-1929 et `CINEMA ITALIEN SOUS LE FASCISME` 1922-1943 | elles **se chevauchent de huit ans**, et six fiches portent les deux. Un axe `periode` doit partitionner : décider laquelle est un régime de production, et ce que devient l'autre |
+| 1944 | aucune période ne le couvre. `NEOREALISME` étant un `mouvement`, il ne périodise pas et ne comble pas |
+| **1953-1959** | aucune période, alors que ce sont les années d'expansion de l'industrie. La loi Andreotti de 1949 est le candidat le plus sérieux comme borne d'un régime d'après-guerre |
+| `AGE D'OR DU CINEMA ITALIEN` 1960-1980 | nom **évaluatif**, ce que P3 proscrit. À renommer par son régime, et à ancrer sur un événement |
+| 1981 | borne sans événement cité. Piste à vérifier, non établie : la télévision privée devenue financier structurel — Canale 5 en 1980, loi Mammì en 1990 |
+
+## 11.2 Conséquence sur les fiches
+
+Trente carrières italiennes postérieures à 1981 dépendent de ces réponses. Un rattachement prononcé avant que le référentiel n'existe reste **révisable** sans que P4 y fasse obstacle : la charge de la preuve pèse contre le retrait d'un rattachement **fondé**, non contre la révision d'un rattachement pris faute de critère.

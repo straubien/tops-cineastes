@@ -16,6 +16,8 @@ Les décomptes consignés restent valides pour ce qu'ils établissaient : l'**é
 | pourquoi la France n'a plus que deux fenêtres, pourquoi `CINEMA INDEPENDANT FRANCAIS` ouvre en 1955 | **§3.4** |
 | sur quoi un décompte, un retrait ou un canon a été établi | **§4 Audits et mesures** |
 | une clause dont on se demande si elle a existé | **§5 Clauses retirées** |
+| pourquoi l'Italie n'a ni bornes ancrées ni critère de circuit | **§2.4** |
+| sur quoi l'absence de référentiel italien a été mesurée | **§4.5** |
 
 | Cas nommé | Section |
 |---|---|
@@ -144,6 +146,20 @@ La France a couru le même risque avec ses trois fenêtres ; **il est levé** de
 
 **La scission des pays règle d'elle-même les ruptures d'État.** L'Allemagne échappe au conflit parce que le Troisième Reich est un `pays` distinct (`dr`) de la République (`de`), et la Russie (`ru`) distincte de l'URSS (`su`) : un changement de régime qui est aussi un changement d'État ouvre un second compte au lieu de saturer le premier. JACOBY porte ainsi trois périodes allemandes sans dépasser le plafond, deux sur `de` et une sur `dr`, et KONCHALOVSKY quatre sans le dépasser non plus. Effet voulu, à ne pas défaire.
 
+## 2.4 Le cinéma italien : des bornes sans ancrage, un circuit sans critère
+
+Trente carrières italiennes postérieures à 1981 ne sont décrites par aucune période, et la cause n'est pas une lacune de saisie : l'Italie n'a **aucun référentiel de circuit**, et aucune de ses bornes ne cite d'événement. Mesure au §4.5.
+
+**Pourquoi le §5 ne s'applique pas.** L'Italie n'a jamais eu de réalisateurs sous contrat de studio : sa production est conduite film par film par des producteurs — Ponti, De Laurentiis, Cristaldi, Titanus, Lux. Le test de régime du §4.1, qui oppose la formation en studio au financement film par film, n'y reçoit donc pas une réponse négative : **il n'en reçoit aucune**. S'y ajoute la coproduction de traité avec la France, structurelle depuis les années 1950, qui rend le plafond « pays par pays » mal défini pour un film légalement italien *et* français.
+
+**Trois anomalies de forme**, distinctes de l'absence de critère :
+
+- `CINEMA MUET ITALIEN` (1896-1929) et `CINEMA ITALIEN SOUS LE FASCISME` (1922-1943) **se chevauchent de huit ans**, alors que l'axe `periode` doit partitionner. Six fiches portent les deux : BONNARD, BRIGNONE, GALLONE, GENINA, PALERMI, RIGHELLI. L'une des deux décrit un régime technique, l'autre un régime politique : ce ne sont pas le même objet, et une seule peut être un régime de production.
+- **1944, puis 1953-1959, ne sont périodisés par rien.** Le second trou couvre les années d'expansion de l'industrie. `NEOREALISME` (1945-1952) étant un `mouvement`, il ne périodise pas et ne comble ni l'un ni l'autre.
+- `AGE D'OR DU CINEMA ITALIEN` porte un nom **évaluatif**, ce que P3 proscrit d'un critère.
+
+**Ce que vaut un rattachement italien prononcé sans référentiel.** La charge de la preuve du §P4 protège du retrait un rattachement **fondé**. Un rattachement pris faute de critère n'est pas fondé : il reste révisable, et sa révision n'est pas un retrait au sens de P4. C'est la seule raison pour laquelle le courant `CINEMA ITALIEN CONTEMPORAIN` a pu être vidé puis repeuplé sans qu'aucune preuve positive soit exhibée.
+
 ---
 
 # 3. Décisions de structure
@@ -207,6 +223,8 @@ Le seuil de quarante ans se réclamait en outre d'une **bande vide de la mesure*
 **Pour rouvrir : exhiber une bande vide vérifiée sur l'ensemble des fiches, EDWARDS compris.**
 
 Les deux motifs gardent un emploi au-delà de deux périodes : une carrière très longue dans un seul pays, ou plusieurs changements de régime documentés, sont ce qui donnerait à une troisième fenêtre un argument autre que la durée — argument que le plafond refuse néanmoins, et qui vaut donc comme matière à signalement, non comme dérogation.
+
+**Réouverture de décembre 2026, et son issue.** La question est revenue par une autre porte. Un « test de queue de carrière » — les films postérieurs à la borne et sans notoriété propre prolongent la période antérieure, quel que soit leur nombre — a été rédigé comme règle générale du §4 de `CLAUDE.md`, avant qu'on s'avise qu'il réécrivait d'un coup **trois** clauses déjà retirées : le test de position dans l'arc, où « queue » est nommée (§5) ; le retrait sur du silence (ci-dessus) ; et la mise hors calcul de la notoriété (§4.3). La bande vide exigée par le §9 n'a pas été exhibée. **La règle n'a donc pas été écrite.** La décision prise sur OLMI et TAVIANI est consignée comme entorse nommée au §10 de `CLAUDE.md`, bornée à ces deux fiches, avec la condition de sa promotion éventuelle en règle.
 
 ## 3.4 La refonte française
 
@@ -288,6 +306,41 @@ Ce qui établit une appartenance est un **traitement suivi** dans la littératur
 C'est aussi ce qui a établi qu'**une liste d'identification n'est pas une liste de membres** : la présentation du même ouvrage identifie le `NOUVEL HOLLYWOOD` à huit réalisateurs et **ouvre sur Peckinpah**, que la clause du précurseur exclut. La liste mêle donc les deux catégories que cette clause sépare, et ce qu'elle semblait établir d'un nom, elle ne l'établit d'aucun.
 
 POLANSKI a été examiné et **écarté** : sa position est celle de Forman, que le canon exclut nommément — émigré européen, carrière formée avant Hollywood, un film au centre du canon. La règle « le courant qualifie une personne, pas un film » s'applique.
+
+## 4.5 L'absence de référentiel national, mesurée
+
+Mesure de décembre 2026 sur les **167 courants** de la table : **42 pays distincts**, 17 courants transnationaux, et **deux référentiels de circuit** — les États-Unis (`CLAUDE.md` §5, §7.1, §7.3) et la France (§8). Soit quarante pays sur quarante-deux sans critère.
+
+Les pays portant au moins deux périodes, avec leur masse de rattachements :
+
+| Pays | Courants | Périodes | Rattachements |
+|---|---|---|---|
+| URSS | 12 | 6 | 168 |
+| Chine | 6 | 6 | 28 |
+| Italie | 7 | 5 | 137 |
+| France | 21 | 4 | 267 |
+| **États-Unis** | 17 | 4 | **1270** |
+| Royaume-Uni | 8 | 4 | 100 |
+| Espagne | 5 | 3 | 27 |
+| Allemagne | 8 | 2 | 146 |
+| Mexique | 5 | 2 | 42 |
+| Russie | 2 | 2 | 22 |
+
+Le rapport de 1270 à 137 explique la calibration : la doctrine s'est faite là où était la masse. Ce n'est pas un défaut d'intention, c'est la trace de sa croissance — et l'en-tête du §3 de `CLAUDE.md` la couvrait d'une revendication d'universalité qui valait pour la méthode, non pour le référentiel.
+
+### Faits de circuit italiens relevés fiche par fiche
+
+Ce sont des **faits**, non un critère : ils ne décident rien tant que les sept clauses du §7.5 ne sont pas remplies pour l'Italie.
+
+| Fiche | Fait établi | Source |
+|---|---|---|
+| FRAMMARTINO | Rai Cinema coproduit `Il buco` (2021) ; Lucky Red distribue | Biennale di Venezia, Unifrance |
+| COMENCINI, Francesca | Rai Cinema coproduit `Lo spazio bianco` (2009) avec Fandango ; 01 Distribution, filiale de Rai Cinema, le sort en salle, ainsi que `Il tempo che ci vuole` (2024) | Filmitalia, *Variety* |
+| CIPRI & MARESCO | `Totò che visse due volte` (1998) passe en commission de censure — nulla osta refusé, puis accordé avec interdiction aux moins de 18 ans —, ce qui présuppose une exploitation commerciale en salle | ANSA, Quinlan |
+| COMODIN | Okta Film produit **et distribue elle-même** `Gigi la legge` (2022) ; Tucker Film sort `L'estate di Giacomo` ; aucun apport de diffuseur repéré | Locarno, Cineuropa |
+| MARRA | aucune donnée de production ni de distribution trouvée, pour aucun de ses films | — |
+
+Ces faits inclinent à lire une éventuelle clause 1 italienne comme la française — apport de diffuseur, ou distribution par un acteur intégré. **Ce n'est pas une décision** : le §8 clause 5 interdit l'extension sans arbitrage séparé.
 
 ---
 
