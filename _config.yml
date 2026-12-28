@@ -30,8 +30,8 @@
 #  ATTENTION : pas de guillemets, pas d'espace avant les deux-points, un
 #  seul espace apres. Ne changez QUE ce qui suit les deux-points.
 # ---------------------------------------------------------------------------
-courriel_compte: matmuzard
-courriel_domaine: gmail
+courriel_compte: contact
+courriel_domaine: topscineastes
 courriel_ext: com
 
 # ---------------------------------------------------------------------------
