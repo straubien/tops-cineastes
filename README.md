@@ -66,7 +66,7 @@ L'image de partage actuelle est `og-image-3.png`, publiée en 2400×1260, sans r
 
 ### Les règles de rattachement aux courants
 
-`CLAUDE.md` fixe les règles qui décident du rattachement d'un cinéaste à un courant ou à une catégorie. `JURISPRUDENCE.md` garde les cas et les mesures dont ces règles sont issues. Ni l'un ni l'autre ne sert au fonctionnement du site.
+`CLAUDE.md` fixe les règles qui décident du rattachement d'un cinéaste à un courant ou à une catégorie, et la procédure de diagnostic d'un courant. Il ne sert pas au fonctionnement du site.
 
 ---
 
