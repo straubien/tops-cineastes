@@ -2,8 +2,6 @@
 
 **Ce fichier est normatif** : ses règles s'appliquent telles quelles, et ce sont les seules.
 
-`JURISPRUDENCE.md` ne l'est pas : il conserve les mesures qui ont produit ces règles, les cas qui les testent et les décisions closes avec leur motif. **Ne l'ouvrir que** pour rouvrir une question close (§9), vérifier un cas nommé, ou savoir pourquoi une clause a été retirée — jamais à chaque saisie.
-
 | § | Section | Quand la lire |
 |---|---|---|
 | 1 | Règles de travail | avant toute action sur le dépôt |
