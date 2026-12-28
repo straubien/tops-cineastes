@@ -930,11 +930,6 @@ a { text-decoration: none; color: inherit; }
 .splash-mur > i {
   position: relative;
   overflow: hidden;
-  /* Noir et blanc : la plupart des portraits le sont déjà, le filtre
-     met les quelques photos en couleur au même diapason. Il est posé
-     sur la tuile et non sur les deux couches : une seule surface à
-     filtrer au lieu de deux, pendant que le fondu tourne. */
-  filter: grayscale(1) contrast(1.1) brightness(1.02);
   /* Le mur entre en fondu, d'un seul tenant (voir ci-dessous). */
   transition: opacity 0.9s ease;
 }
@@ -3440,7 +3435,7 @@ li.tc-nc-sep:not(:first-child) { border-top: 0.5px solid var(--border-dark,#d0c8
 .mt-vignette { display: flex; flex-direction: column; align-items: stretch; min-width: 0; padding: 0; background: none; border: none; color: var(--text); text-align: left; cursor: pointer; }
 .mt-portrait { position: relative; display: block; aspect-ratio: 4 / 5; overflow: hidden; background: var(--bg-subtle); }
 .mt-portrait::before { content: attr(data-initiale); position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-family: var(--font-display); font-size: 44px; color: var(--brun-pale); }
-.mt-photo { position: relative; display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; filter: grayscale(1); }
+.mt-photo { position: relative; display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; }
 .mt-photo-empty { background: transparent; }
 .mt-portrait:has(.mt-photo-duo)::before { content: none; }
 .mt-photo-duo { position: relative; display: flex; height: 100%; }
@@ -3941,6 +3936,8 @@ li.tc-nc-sep:not(:first-child) { border-top: 0.5px solid var(--border-dark,#d0c8
   height: 100%;
   object-fit: cover;
   object-position: 50% 25%;
+  /* Le noir et blanc est réservé à cette section : partout ailleurs, les
+     portraits gardent leurs couleurs. */
   filter: grayscale(1);
 }
 /* Au survol, la photo ne change pas : seul le nom se souligne */

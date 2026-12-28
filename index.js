@@ -2901,7 +2901,7 @@ function tcOuvrirFicheParNom(nom){
 }
 
 // ── UN PORTRAIT, LE MÊME PARTOUT ──────────────────────────────────
-// Rectangle 4/5 en noir et blanc, l'initiale gravée dessous : elle ne se voit
+// Rectangle 4/5, l'initiale gravée dessous : elle ne se voit
 // que si aucune photo n'est disponible. C'est le portrait de « Mes tops ».
 var _tcFichesParNom=null,_tcFichesSource=null;
 function tcFicheParNom(nom){
