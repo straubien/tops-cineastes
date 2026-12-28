@@ -2282,7 +2282,7 @@ body {
    ═══════════════════════════════════════════════════════════════
    Une seule liste, puisque le site tire les visages au hasard : il n'y a
    plus de « premier ecran » a composer. Les vignettes gardent le fond noir,
-   le filet de deux pixels et les couleurs du site, pour que ce qu'on
+   le filet de deux pixels et le noir et blanc du site, pour que ce qu'on
    voit ici ressemble a ce qui sera publie. */
 .mur-aide {
   font-size: 13px;
@@ -2325,6 +2325,7 @@ body {
   position: relative;
   aspect-ratio: 240 / 285;
   background: #262626 center 22% / cover no-repeat;
+  filter: grayscale(1) contrast(1.1);
   cursor: grab;
   overflow: hidden;
 }

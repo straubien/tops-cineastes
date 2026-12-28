@@ -92,7 +92,7 @@ function makeTmdbAvatar(photoVal, initiale, taille){
   var path = Array.isArray(photoVal) ? (photoVal[0] || photoVal[1]) : photoVal;
   if(!path) return makeEmptyAvatar(initiale);
   var img = document.createElement('img');
-  img.className = 'sp-view-avatar';
+  img.className = 'sp-view-avatar sp-view-avatar-tmdb';
   img.alt = '';
   img.loading = 'lazy';
   img.src = 'https://image.tmdb.org/t/p/' + taille + path;
