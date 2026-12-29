@@ -209,7 +209,7 @@ Quatre quantités, par fenêtre :
 |---|---|
 | `n` | films qualifiants (§4.3) tombant dans la fenêtre |
 | `g` | écart médian entre les films **sur toute la filmographie** |
-| `L` | longueur de la fenêtre — pour une période **ouverte**, de la borne d'ouverture à aujourd'hui, et non jusqu'au dernier film |
+| `L` | longueur de la fenêtre — pour une période **ouverte**, de la borne d'ouverture **au terme de l'activité du cinéaste**, c'est-à-dire sa mort, ou aujourd'hui s'il est vivant ; **jamais jusqu'à son dernier film** |
 | `E` | l'attendu, `L / g` |
 
 Le rattachement est fondé si **l'une** des trois branches est satisfaite :
@@ -219,6 +219,8 @@ Le rattachement est fondé si **l'une** des trois branches est satisfaite :
 3. **la fenêtre contient toute l'œuvre qualifiante.**
 
 Le seuil ne se lit jamais dans l'absolu : `E` croît avec `L`, donc deux films pèsent dans une fenêtre courte et ne pèsent pas dans une large. La cadence invoquée est celle de **toute** la carrière, puisque `g` se calcule sur l'ensemble.
+
+**Pourquoi `L` s'arrête au terme de l'activité et non à la date du jour.** La mention « jamais jusqu'à son dernier film » empêche qu'on taille la fenêtre sur le décompte qu'elle sert : le dernier film est choisi par celui qui compte, la mort ne l'est pas. Mais mesurer `L` jusqu'à aujourd'hui donnait la même longueur à tous, vivants et morts, et faisait croître `E` d'un an par an sans que rien dans la carrière ne change. Dans une fenêtre ouverte de longue date, `E` devient alors assez grand pour que `2 ≥ 0,8 × E` ne soit jamais vrai : la branche 2 — « deux films suffisent quand deux films sont ce que ce cinéaste-là produit » — cessait de s'appliquer à quiconque était mort depuis longtemps. Mesure du 29 décembre 2026 : avec `CINEMA FRANCAIS MODERNE` ouverte depuis 1959, la branche 2 ne pouvait fonder **aucun** rattachement français. Borner `L` au terme de l'activité conserve la clause anti-taille et rend la branche 2 praticable. Elle reste exigeante, et ne sauve pas un rattachement que le décompte refuse par ailleurs.
 
 En dernier recours seulement, si les trois branches laissent le cas indécis, la **génération** départage, que l'année de naissance donne objectivement. Elle arbitre, elle ne décide pas : appartenir à la génération d'une fenêtre n'y rattache pas un cinéaste dont toute l'œuvre est ailleurs.
 
@@ -365,7 +367,7 @@ Les §3 à §7 répondent à « ce cinéaste, quels courants ? ». Cette section
 
 **Les critères ne changent pas** : ce sont ceux des §4 à §7. Ce qui change est l'ordre dans lequel on les rencontre, et les deux pièges propres à ce sens de lecture — importer un nom que la littérature cite sans qu'il appartienne (P8), et retirer aussi librement qu'on ajoute (P4).
 
-**Un courant à la fois.** Le traitement en lot propage les erreurs au lieu de les trouver : le §10 mesure assez d'incohérences — partition rompue sur huit paires, trois fiches au-dessus du plafond, neuf noms évaluatifs, treize courants vides — pour qu'un effectif voisin ne vaille jamais de précédent (P6).
+**Un courant à la fois.** Le traitement en lot propage les erreurs au lieu de les trouver : le §10 mesure assez d'incohérences — partition rompue sur huit paires, trois fiches au-dessus du plafond, neuf noms évaluatifs, dix courants vides — pour qu'un effectif voisin ne vaille jamais de précédent (P6).
 
 **La session ne saisit rien dans la base.** Elle produit un diagnostic ; la saisie reste un acte de l'utilisateur (§1).
 
@@ -504,8 +506,12 @@ Seul le noyau qui fait consensus dans la littérature est retenu (Elsaesser, Hor
 
 Faute de studio intégré depuis les années 1930, elle est fournie par **deux marques, et l'une suffit** :
 
-- un **apport de diffuseur** au financement — préachat ou coproduction d'une chaîne ;
+- un **apport de diffuseur à hauteur de l'échelle ordinaire** — préachat ou coproduction d'une chaîne, pour un montant qui porte le devis au niveau de la production courante de son année, et non au plancher que la réglementation ou le soutien à l'art et essai suffisent à expliquer ;
 - une **sortie nationale ordinaire** — distribution par un acteur intégré (Gaumont, Pathé, UGC, StudioCanal et les distributeurs de même échelle) ou un nombre de copies de l'ordre de la centaine.
+
+**La première marque ne se lit pas à la seule présence d'une chaîne au générique.** C'est une marque de montant, non de mention. Depuis le début des années 1990, la coproduction de chaîne — Arte France Cinéma, Canal+, Ciné+, France 2 et France 3 Cinéma — accompagne la plus grande part de l'art et essai français, y compris les films les plus modestement devisés et les moins exploités : prise pour la marque elle-même, sa présence ne distingue plus rien. Elle rangerait dans le circuit dominant la cohorte même que `CINEMA INDEPENDANT FRANCAIS` existe pour nommer, et le ferait d'autant plus sûrement que le film est récent — or **un marqueur ne date pas le circuit qu'il sert à reconnaître** (§9.1).
+
+**Le test, quand la chaîne est au générique** : rapporter l'apport au devis, et le devis à la production ordinaire de l'année. Un film porté au niveau courant par l'argent d'une chaîne relève du circuit dominant ; un film qu'une chaîne accompagne sans l'y porter reste à juger sur la conjonction du §5.1, c'est-à-dire sur son échelle réelle et sur sa sortie. Quand le montant n'est pas documenté, la marque n'est pas établie, et c'est la seconde — la sortie — qui décide.
 
 ### Clause 2 — la sortie nationale ordinaire, époque par époque
 
@@ -513,13 +519,15 @@ Faute de studio intégré depuis les années 1930, elle est fournie par **deux m
 |---|---|
 | 1955–1968 | 16 mm, salles du réseau art et essai naissant, films non sortis |
 | 1969–1990 | GREC, autoproduction, sorties de quelques salles, films restés inexploités |
-| depuis 1991 | absence de diffuseur au financement, sortie de cinq à quarante copies chez un distributeur indépendant |
+| depuis 1991 | apport de chaîne absent, ou réduit au plancher qui n'emporte pas l'échelle (clause 1), **et** sortie de cinq à quarante copies chez un distributeur indépendant |
 
 ### Clause 3 — ce qui ne vaut rien en plus du §5.2
 
 **Le soutien public n'est pas un apport de diffuseur.** Avance sur recettes, soutien automatique, aides régionales, GREC, SOFICA : aucun n'écarte de la catégorie. Cette production est indépendante des diffuseurs, non de l'État. C'est l'exemple même de ce que le §5.2 interdit de généraliser : dans un cinéma d'État, la lecture serait inverse.
 
 **Être distribué par une filiale spécialisée** ne vaut rien non plus.
+
+**La seule mention d'une chaîne au générique** ne vaut rien davantage : c'est l'application française de ce que le §5.2 dit de la seule identité du financier. Ce qui vaut est le montant qu'elle engage, et ce que ce montant produit — une échelle et une sortie.
 
 ### Ce que le centre de gravité commande, et son effet sur la période
 
@@ -531,26 +539,28 @@ Faute de studio intégré depuis les années 1930, elle est fournie par **deux m
 
 ## 9.4 Les référentiels manquants
 
-**État mesuré.** La table porte 166 courants : **42 pays** et 17 courants transnationaux. **22 pays portent au moins une période.** Deux référentiels sont écrits : les États-Unis et la France.
+**État mesuré au 29 décembre 2026.** La table porte 166 courants : **42 pays** et 17 courants transnationaux. **22 pays portent au moins une période.** Deux référentiels sont écrits : les États-Unis et la France.
+
+**Ces comptes bougent, et il faut les remesurer avant de s'en servir.** Ils ont été relevés en séance, et la saisie a progressé pendant la séance même : `CINEMA FRANCAIS MODERNE` est passé de 87 à 90 fiches en une heure. Aucun raisonnement de ce fichier ne repose sur le chiffre exact — ce qui porte, ce sont les ordres de grandeur et leurs rapports. Un écart de quelques unités ne périme donc rien ; un écart d'un ordre de grandeur, si.
 
 Les pays portant au moins deux périodes, avec leur masse de rattachements :
 
 | Pays | Périodes | Rattachements de période | Rattachements, tous axes |
 |---|---|---|---|
-| États-Unis | 4 | 844 | 1270 |
-| France | 3 | 158 | 267 |
+| États-Unis | 4 | 845 | 1271 |
+| France | 3 | 248 | 423 |
 | Italie | 5 | 157 | 172 |
 | URSS | 6 | 145 | 168 |
 | Royaume-Uni | 3 | 76 | 100 |
 | Allemagne | 2 | 75 | 147 |
 | Japon | 2 | 42 | 77 |
-| Espagne | 3 | 40 | 59 |
+| Espagne | 3 | 83 | 102 |
 | Mexique | 2 | 33 | 42 |
 | Chine | 6 | 28 | 28 |
 | Russie | 2 | 22 | 22 |
 | Corée du Sud | 2 | 17 | 21 |
 
-Le rapport de 1270 à 172 explique la calibration de la doctrine : elle s'est faite là où était la masse. Ce n'est pas un défaut d'intention, c'est la trace de sa croissance — et c'est pourquoi la méthode et les référentiels sont désormais séparés.
+Le rapport de 1271 à 172 explique la calibration de la doctrine : elle s'est faite là où était la masse. Ce n'est pas un défaut d'intention, c'est la trace de sa croissance — et c'est pourquoi la méthode et les référentiels sont désormais séparés.
 
 **Les quarante pays sans référentiel ne sont pas gelés** : le §5.3 s'y applique. Écrire leur référentiel abrège le travail fiche par fiche ; cela ne le conditionne pas. Les prioriser par la masse, en commençant par l'Italie et l'URSS.
 
@@ -558,7 +568,7 @@ Le rapport de 1270 à 172 explique la calibration de la doctrine : elle s'est fa
 
 # 10. Signalements en cours
 
-L'état mesuré de la table en décembre 2026. **À vérifier avant de conclure à une lacune de saisie, et à ne pas corriger en ajoutant une étiquette.**
+L'état mesuré de la table au 29 décembre 2026. **À vérifier avant de conclure à une lacune de saisie, et à ne pas corriger en ajoutant une étiquette.** Ces comptes bougent avec la saisie (§9.4) : les remesurer, et ne jamais conclure d'un courant qu'il est vide sans l'avoir compté à la date (§8.1 étape 3).
 
 ## 10.1 La partition des périodes est rompue sur deux pays
 
@@ -617,19 +627,21 @@ P3 proscrit un critère évaluatif. Neuf périodes portent pourtant un nom éval
 - **`DEFA`** est saisi en `studio` et porte 31 fiches sur un pays (`dd`) qui ne compte aucune période. Un studio d'État par lequel passe toute la production de son pays ne se distingue pas d'un régime national (§7).
 - **`CINEMA GEORGIEN SOVIETIQUE`** : voir §10.1.
 
-## 10.6 Les courants vides dont la doctrine dépend
+## 10.6 Les courants vides, et ce que leur remplissage a changé
 
-**Treize courants ne portent aucune fiche**, et deux d'entre eux soutiennent un référentiel entier : `CINEMA FRANCAIS MODERNE` et `CINEMA INDEPENDANT FRANCAIS`, auxquels le §9.3 consacre ses trois clauses et sa clause de centre de gravité.
+**Dix courants ne portent aucune fiche** au 29 décembre 2026. Les deux qui soutenaient un référentiel entier n'en font plus partie : `CINEMA FRANCAIS MODERNE` porte **90** fiches et `CINEMA INDEPENDANT FRANCAIS` **66**. `CINEMA ESPAGNOL SOUS LE FRANQUISME` s'est rempli de même.
 
 | Axe | Courants vides |
 |---|---|
-| `periode` | `CINEMA FRANCAIS MODERNE`, `CINEMA ESPAGNOL SOUS LE FRANQUISME`, `CINEMA BRITANNIQUE DE L'ERE DES DIFFUSEURS`, `CINEMA JAPONAIS DE L'APRES-STUDIOS`, `TROISIEME` et `QUATRIEME GENERATION DU CINEMA CHINOIS` |
-| `categorie` | `CINEMA INDEPENDANT FRANCAIS`, `CINEMA INDEPENDANT MEXICAIN` |
+| `periode` | `CINEMA BRITANNIQUE DE L'ERE DES DIFFUSEURS`, `CINEMA JAPONAIS DE L'APRES-STUDIOS`, `TROISIEME` et `QUATRIEME GENERATION DU CINEMA CHINOIS` |
+| `categorie` | `CINEMA INDEPENDANT MEXICAIN` |
 | `mouvement` | `CINEMA OF TRANSGRESSION`, `NO WAVE CINEMA`, `NOUVELLE VAGUE PHILIPPINE` |
 | `ecole` | `ECOLE DOCUMENTAIRE POETIQUE DE RIGA` |
 | `concept` | `TERCER CINE` |
 
-**Effet à connaître** : tant qu'une période reste inégalement distribuée dans une cohorte, une fiche portant une catégorie sans période ne se distingue pas d'une fiche dont la période a été oubliée. La clause du centre de gravité (§9.3) ne se lit donc pas encore sur les fiches françaises.
+**Effet levé.** Ce paragraphe portait jusqu'ici l'avertissement inverse : tant que la période française restait vide, une fiche portant une catégorie sans période ne se distinguait pas d'une fiche dont la période avait été oubliée, et la clause du centre de gravité du §9.3 « ne se lisait pas encore sur les fiches françaises ». Elle se lit. Les deux cohortes sont peuplées, et leur recoupement est lui-même une mesure : **11 fiches portent les deux courants**, et **53 des 66 fiches de la catégorie ne portent aucune période**, ce qui affirme cinquante-trois fois une œuvre *entièrement* parallèle au sens du §9.3. C'est beaucoup, et c'est le premier endroit où éprouver la clause 1 corrigée.
+
+**Ce que l'épisode enseigne sur le §10 lui-même.** Cette section a affirmé un temps que les deux courants les plus doctrinalement chargés de la table étaient vides, alors qu'ils portaient ensemble plus de cent cinquante fiches. L'erreur n'était pas dans la mesure, juste à sa date, mais dans sa durée de vie : un état mesuré est daté par construction, et le §8.1 étape 3 demande de le **confronter** à la base, non de le croire. Chercher les absents d'un courant en le croyant vide produit une liste juste et sans objet.
 
 ---
 
@@ -676,3 +688,5 @@ Registre de ce qui a été supprimé, pour éviter qu'on le réécrive.
 | L'étiquette « post-classique » | Langford, qui lui consacre le seul ouvrage de ce titre, l'applique à tout l'après-1945 ; Bordwell et Thompson lui consacrent un livre pour le récuser |
 | `CINEMA FRANCAIS CONTEMPORAIN` (1985 →) | vide, et ramenait la France à trois fenêtres sans nécessité |
 | Le référentiel de circuit en **sept clauses**, et l'interdiction de rattacher tant qu'il manque | il gelait quarante pays sur quarante-deux. Remplacé par la conjonction universelle du §5.1, les trois clauses du §9.1 et la lecture directe du §5.3 |
+| « Apport de diffuseur » lu comme un **test de présence** (§9.3, clause 1) | depuis les années 1990, la coproduction de chaîne accompagne la quasi-totalité de l'art et essai français : le test rangeait dans le circuit dominant la cohorte même que `CINEMA INDEPENDANT FRANCAIS` nomme, et d'autant plus sûrement que le film était récent. Remplacé par une marque de **montant** — l'apport rapporté au devis, et le devis à la production ordinaire de l'année |
+| `L` mesuré **jusqu'à la date du jour** dans une fenêtre ouverte, quelle que soit la date de mort du cinéaste (§4.4) | il donnait la même longueur à tous et faisait croître `E` d'un an par an : la branche 2 du §4.4 ne pouvait plus être satisfaite par personne dans une fenêtre ouverte de longue date. Remplacé par le terme de l'activité — la mort, ou aujourd'hui si le cinéaste vit |
