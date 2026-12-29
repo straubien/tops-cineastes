@@ -15,7 +15,7 @@
 |---|---|---|
 | 1 | Règles de travail | avant toute action sur le dépôt |
 | 2 | Conventions de données | avant d'écrire dans la base |
-| 3 | Les axes, l'ordre de lecture, le centre de gravité, **principes P1–P10** | à chaque fiche |
+| 3 | Les axes, l'ordre de lecture, le centre de gravité, **principes P1–P11** | à chaque fiche |
 | 4 | Axe `periode` — régime, décompte, seuil, plafond | fiche portant ou appelant une période |
 | 5 | Axe `categorie` — le circuit | fiche portant ou appelant une catégorie |
 | 6 | Axes du réseau — `mouvement`, `ecole`, `groupe`, `collectif`, `generation`, `concept` | idem |
@@ -96,7 +96,9 @@ La clé `courant` n'est portée par aucun courant à ce jour. Les dix autres son
 2. **Appliquer le critère de cet axe.**
 3. **N'arbitrer qu'en dernier recours.**
 
-Les principes P1 à P10 valent à chaque étape et sur tous les axes.
+**Avant ces trois temps, dresser la filmographie de réalisation** (P11). Tous les critères portent sur les films réalisés en propre : il faut donc savoir lesquels avant de juger, et non pendant.
+
+Les principes P1 à P11 valent à chaque étape et sur tous les axes.
 
 ## 3.3 Le centre de gravité
 
@@ -112,7 +114,7 @@ Deux issues :
 
 **Une œuvre d'un ou deux films a quand même un centre de gravité** : ces films *sont* le centre de gravité, et le rattachement est de plein droit. Une filmographie mince n'est pas une filmographie sans appartenance. Ne laisser sans courant que ce qui est réellement indécidable, jamais ce qui est seulement bref.
 
-## 3.4 Principes transverses (P1–P10)
+## 3.4 Principes transverses (P1–P11)
 
 Ils s'appliquent à tous les axes et sont cités par leur sigle dans la suite du fichier.
 
@@ -135,6 +137,11 @@ Ils s'appliquent à tous les axes et sont cités par leur sigle dans la suite du
 **P9 — La description d'un courant ne sert jamais à répondre.** Quelle que soit la question — rattacher un cinéaste, déterminer l'axe, vérifier une borne, dresser une liste —, les champs `description_fr` et `description_en` n'entrent pas dans le raisonnement. Ce sont des textes de présentation écrits pour le visiteur : ils racontent une histoire, nomment des structures, des films et parfois des cinéastes, et le font à titre d'illustration. Ils ne sont ni une source ni un critère, et un nom qui s'y trouve relève exactement de P8 — il ne vaut ni pour ni contre.
 
 **P10 — Ne pas proposer de nom en l'absence de consensus académique.** Quand ce critère entre en conflit avec la cohérence interne d'une catégorie large, signaler le conflit au lieu de trancher seul.
+
+**P11 — Établir la filmographie avant d'appliquer le critère.** Un critère appliqué aux films dont on se souvient décrit une réputation, non une carrière. Et le biais n'est pas aléatoire : les titres dont la littérature parle sont ceux qui sont sortis, donc **les titres manquants sont systématiquement ceux qui décident du circuit** — débuts amateurs, commandes de télévision, films restés inexploités. D'où deux obligations, et la seconde est ce qui rend la première vérifiable.
+
+- **Dresser la filmographie de réalisation complète avant le premier jugement**, par une recherche qui ne porte que sur elle. « Film par film » (§5.3, §8.1) veut dire *pour chacun des films*, et présuppose qu'on sache lesquels : on peut satisfaire la formule sur deux titres en croyant avoir lu une carrière.
+- **Énoncer dans la réponse la filmographie sur laquelle on a travaillé** : bornes, nombre de titres, et ce qui en a été retiré au titre du §4.3. Une filmographie incomplète doit pouvoir se voir, au lieu de se déduire après coup d'un rang faux ou d'une période indue.
 
 ---
 
@@ -273,7 +280,7 @@ Les deux termes sont **relatifs au pays et à la date**, et c'est ce qui rend le
 
 **L'absence de référentiel n'interdit pas de rattacher.** Elle oblige à établir sur la fiche ce que le référentiel aurait abrégé. Deux obligations :
 
-1. **Établir les deux termes positivement**, film par film, aux sources : qui a engagé l'argent et à quelle hauteur, et comment le film est sorti — combien de salles, quel distributeur, quel festival, ou aucune sortie. Un seul des deux termes établi ne conclut pas.
+1. **Établir les deux termes positivement**, sur la filmographie complète (P11) et film par film, aux sources : qui a engagé l'argent et à quelle hauteur, et comment le film est sorti — combien de salles, quel distributeur, quel festival, ou aucune sortie. Un seul des deux termes établi ne conclut pas.
 2. **Marquer le rattachement comme révisable.** Un rattachement prononcé avant qu'un référentiel n'existe reste révisable sans que P4 y fasse obstacle : la charge de la preuve pèse contre le retrait d'un rattachement **fondé**, non contre la révision d'un rattachement pris sur des faits incomplets.
 
 Quand les sources ne donnent **ni** l'échelle **ni** la sortie pour aucun film de la carrière, on ne rattache pas et on signale : il manque des faits, pas un critère.
@@ -382,7 +389,7 @@ Les §3 à §7 répondent à « ce cinéaste, quels courants ? ». Cette section
 
 **Ne jamais tenir le second pour franchi parce que le premier l'est.** Qu'un ouvrage de référence identifie un courant à une poignée de réalisateurs ne dit pas qui en était.
 
-**5 — Appliquer le critère de l'axe à chaque candidat, aux sources, fiche par fiche** (P6). C'est ici qu'est le travail, et il diffère selon l'axe :
+**5 — Appliquer le critère de l'axe à chaque candidat, aux sources, fiche par fiche** (P6), après avoir dressé sa filmographie (P11). C'est ici qu'est le travail, et il diffère selon l'axe :
 
 | Axe | Ce qu'il faut établir pour chaque candidat |
 |---|---|
