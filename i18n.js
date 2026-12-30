@@ -924,7 +924,7 @@ var TC_TRANSLATIONS = {
     jp_personne: "Personne n'a joué cette partie.",
     jp_les_reponses: "Les réponses",
     jp_res_sous: function(a){ return "Une partie de " + a[0] + " — " + a[1]; },
-    jp_trouves_sur: function(a){ return a[0] + " trouvés sur " + a[1]; },
+    jp_trouves_sur: function(a){ return a[0] + (a[0] > 1 ? " trouvés sur " : " trouvé sur ") + a[1]; },
     jp_personne_trouve: "Personne ne l'a trouvé.",
     jp_trouve_par: function(a){ return "Trouvé par " + a; },
     jp_trouve_par_n: function(a){ return a[0] > 1 ? "Trouvé par " + a[0] + " cinéphiles sur " + a[1] : "Trouvé par 1 cinéphile sur " + a[1]; },

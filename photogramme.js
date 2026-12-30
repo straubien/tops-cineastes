@@ -811,12 +811,30 @@ function jpChargerParties(){
     JP_PARTIES = (r && r.data) || [];
     var ids = [];
     JP_PARTIES.forEach(function(p){ if(ids.indexOf(p.createur_id) === -1) ids.push(p.createur_id); });
-    return jpChargerGens(ids);
+    return Promise.all([jpChargerGens(ids), jpChargerCouvertures()]);
   }).then(function(){
     jpRendreParties();
   }).catch(function(e){
     liste.innerHTML = '<p class="jp-vide">' + escapeHtml(jpErreur(e)) + '</p>';
   });
+}
+
+// L'image des parties jouees : leur premier photogramme, en une seule requete.
+// Seulement les parties TERMINEES — avant, une image en dirait trop —, et
+// seulement celles qu'on ne connait pas encore : la liste se relit toutes les
+// trente secondes. Sans image, la carte garde son texte.
+var JP_COUVERTURES = {};
+function jpChargerCouvertures(){
+  var ids = JP_PARTIES.filter(function(p){
+    return jpEtat(p) === 'terminee' && JP_COUVERTURES[String(p.id)] === undefined;
+  }).map(function(p){ return p.id; });
+  if(!ids.length) return Promise.resolve();
+  return JP_SB.from('jeu_photogrammes').select('session_id,image_path')
+           .in('session_id', ids).eq('position', 1).then(function(r){
+    if(!r || r.error) return;
+    ids.forEach(function(id){ JP_COUVERTURES[String(id)] = ''; });
+    (r.data || []).forEach(function(ph){ JP_COUVERTURES[String(ph.session_id)] = jpUrlImage(ph.image_path); });
+  }, function(){});
 }
 
 // Les noms et avatars, en une seule requete pour toute la page.
@@ -855,7 +873,7 @@ function jpRendreParties(){
 
   ['en_cours', 'a_venir', 'terminee', 'miennes'].forEach(function(k){
     var c = jpEl('jp-compte-' + k);
-    if(c) c.textContent = paquets[k].length ? '(' + paquets[k].length + ')' : '';
+    if(c) c.textContent = paquets[k].length || '';
     var o = jpEl('jp-onglet-' + k);
     if(o) o.setAttribute('aria-selected', k === JP_FILTRE ? 'true' : 'false');
   });
@@ -873,7 +891,18 @@ function jpCarte(p){
   // valide (les navigateurs le reparent n'importe comment). tcRendreActivable
   // (utils.js) lui rend le clavier, exactement comme aux lignes de l'index.
   var el = document.createElement('div');
-  el.className = 'jp-carte' + (etat === 'terminee' ? ' jp-carte-finie' : '');
+  el.className = 'jp-carte jp-carte-' + etat;
+
+  if(etat === 'terminee' && JP_COUVERTURES[String(p.id)]){
+    var couv = document.createElement('img');
+    couv.className = 'jp-carte-image';
+    couv.alt = '';
+    couv.loading = 'lazy';
+    couv.decoding = 'async';
+    couv.addEventListener('error', function(){ this.remove(); });
+    couv.src = JP_COUVERTURES[String(p.id)];
+    el.appendChild(couv);
+  }
 
   var h = document.createElement('h3');
   h.className = 'jp-carte-titre';
@@ -899,8 +928,7 @@ function jpCarte(p){
 
   if(p.description){
     var d = document.createElement('p');
-    d.className = 'jp-carte-meta';
-    d.style.marginTop = '7px';
+    d.className = 'jp-carte-meta jp-carte-desc';
     d.textContent = p.description.length > 130 ? p.description.slice(0, 130) + '…' : p.description;
     el.appendChild(d);
   }
@@ -1666,10 +1694,16 @@ function jpFiche(p, i){
   var lblVO = document.createElement('div');
   lblVO.className = 'jp-label';
   lblVO.textContent = t('jp_l_vo');
-  droite.appendChild(lblVO);
+  // Les deux titres facultatifs partagent une ligne : la fiche s'en trouve
+  // plus courte, et l'on voit davantage de photogrammes a la fois.
+  var duo = document.createElement('div');
+  duo.className = 'jp-duo-serre';
+  droite.appendChild(duo);
+  var colVO = document.createElement('div');
+  duo.appendChild(colVO);
+  colVO.appendChild(lblVO);
   var cVO = jpChamp('text', t('jp_ph_vo'), sec.titre_original || '', 200);
-  cVO.style.maxWidth = '330px';
-  droite.appendChild(cVO);
+  colVO.appendChild(cVO);
 
   // LE TITRE ANGLAIS. Il ne sert pas à RECONNAÎTRE une réponse — les
   // variantes le font déjà, et bien mieux — mais à AFFICHER : un cinéphile
@@ -1683,10 +1717,11 @@ function jpFiche(p, i){
     var lblEN = document.createElement('div');
     lblEN.className = 'jp-label';
     lblEN.textContent = t('jp_l_titre_en');
-    droite.appendChild(lblEN);
+    var colEN = document.createElement('div');
+    duo.appendChild(colEN);
+    colEN.appendChild(lblEN);
     cEN = jpChamp('text', t('jp_ph_titre_en'), sec.titre_en || '', 200);
-    cEN.style.maxWidth = '330px';
-    droite.appendChild(cEN);
+    colEN.appendChild(cEN);
   }
 
   // Ce que TMDB a trouve, ou pourquoi il n'a rien rempli. La ligne vit sous
@@ -1718,7 +1753,7 @@ function jpFiche(p, i){
   // au moment meme ou le focus le quitte pouvait empecher l'enregistrement
   // automatique de la fiche de partir.
   var ajout = jpChamp('text', t('jp_ph_variante'), '', 200);
-  ajout.style.maxWidth = '230px';
+  ajout.style.maxWidth = '330px';
 
   function dessinerPuces(){
     var vieilles = puces.querySelectorAll('.jp-puce');
@@ -5415,7 +5450,7 @@ function jpRendreSolutions(){
     corps.className = 'jp-solution-corps';
     var num = document.createElement('div');
     num.className = 'jp-solution-num';
-    num.textContent = t('jp_photogramme_n', s.pos);
+    num.textContent = s.pos;
     corps.appendChild(num);
     var ti = document.createElement('div');
     ti.className = 'jp-solution-titre';
