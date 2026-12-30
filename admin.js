@@ -503,6 +503,9 @@ async function dashTotauxTops(){
 
 async function renderDashboard(force){
   if(!DATA) return;
+  // Avant le délai de cache : ce calcul ne lit que la mémoire de la page, et
+  // une fiche qu'on vient de compléter doit quitter la liste aussitôt.
+  renderACompleter();
   if(!force && _dashCacheTs && (Date.now() - _dashCacheTs) < DASH_CACHE_TTL) return;
   if(_dashRendering){ _dashRerender = true; return; }
   _dashRendering = true;
@@ -653,6 +656,128 @@ async function renderDashboard(force){
     // seule fois, de façon sérialisée, pour refléter le dernier état.
     if(_dashRerender){ _dashRerender = false; renderDashboard(true); }
   }
+}
+
+// ── FICHES À COMPLÉTER : SANS RATTACHEMENT, SANS PHOTO ────────────────────
+// Deux compteurs du tableau de bord, calculés sur DATA.cineastes : aucune
+// lecture supplémentaire de la base. Un clic déplie les noms, un clic sur un
+// nom ouvre sa fiche.
+var A_COMPLETER = [
+  { cle: 'courants', label: 'Cinéastes sans aucun rattachement', manque: admSansRattachement,
+    note: 'Ni courant, ni catégorie. Cliquez sur un nom pour ouvrir sa fiche.' },
+  { cle: 'photo', label: 'Cinéastes sans photo', manque: admSansPhoto,
+    note: 'Ni photo TMDB, ni fichier dans /portraits. Un duo ne figure ici que si aucun de ses deux membres n\'a de photo. '
+      + 'Un portrait ajouté au dépôt est pris en compte une fois le site republié et cette page rechargée.' }
+];
+var _aCompleterOuvert = null;    // clé de la liste dépliée, ou null
+var _aCompleterEmpreinte = null; // ce qui est affiché, pour ne pas redessiner à l'identique
+var _portraitsDepot;             // chemins de /portraits, lus une seule fois
+
+// Les fichiers de /portraits, écrits par Jekyll dans admin.html. Rend null si
+// la liste manque : le compteur affiche alors « — », jamais un chiffre faux.
+function admPortraitsDepot(){
+  if(_portraitsDepot !== undefined) return _portraitsDepot;
+  _portraitsDepot = null;
+  try {
+    var noms = JSON.parse(document.getElementById('portraits-depot').textContent).filter(Boolean);
+    if(noms.length) _portraitsDepot = new Set(noms.map(function(n){ return 'portraits/' + n; }));
+  } catch(e){ console.warn('[admin] liste des portraits illisible', e); }
+  return _portraitsDepot;
+}
+
+function admSansRattachement(c){ return !tcCourantIds(c).length; }
+
+// Mêmes chemins candidats que le site public : les deux ne peuvent pas diverger.
+function admSansPhoto(c){
+  if([].concat(c.photo_tmdb).some(Boolean)) return false;
+  var depot = admPortraitsDepot();
+  var candidats = tcLocalPortraitDuoCandidates(c.nom) || [tcLocalPortraitCandidates(c.nom)];
+  return !candidats.some(function(liste){
+    return liste.some(function(chemin){ return depot.has(chemin); });
+  });
+}
+
+function renderACompleter(){
+  var grille = document.getElementById('dash-acompleter-grid');
+  var hote = document.getElementById('dash-acompleter-liste');
+  if(!grille || !hote || !DATA) return;
+
+  var listes = A_COMPLETER.map(function(d){
+    if(d.cle === 'photo' && !admPortraitsDepot()) return null;
+    return DATA.cineastes.filter(function(c){ return c && c.nom && d.manque(c); })
+      .map(function(c){ return c.nom; }).sort(tcComparerNoms);
+  });
+  var empreinte = JSON.stringify([_aCompleterOuvert, listes]);
+  if(empreinte === _aCompleterEmpreinte) return;
+  _aCompleterEmpreinte = empreinte;
+
+  // Redessiner ne doit faire perdre ni le focus, ni la position dans la liste.
+  var actif = document.activeElement && document.activeElement.getAttribute('data-acompleter');
+  var ancienne = hote.querySelector('.dash-acompleter-noms');
+  var memeListe = hote.getAttribute('data-liste') === _aCompleterOuvert;
+  var defilement = ancienne && memeListe ? ancienne.scrollTop : 0;
+
+  grille.innerHTML = '';
+  hote.innerHTML = '';
+  hote.hidden = true;
+  A_COMPLETER.forEach(function(d, i){
+    var noms = listes[i];
+    var ouvert = !!(noms && noms.length) && _aCompleterOuvert === d.cle;
+    var carte = document.createElement('button');
+    carte.type = 'button';
+    carte.className = 'dash-queue-card' + (noms && noms.length ? ' has-pending' : '');
+    carte.setAttribute('data-acompleter', d.cle);
+    carte.setAttribute('aria-expanded', ouvert ? 'true' : 'false');
+    carte.setAttribute('aria-controls', 'dash-acompleter-liste');
+    if(!noms) carte.title = 'La liste des portraits du dépôt est absente de cette page : republiez le site.';
+    carte.innerHTML = '<span class="dash-queue-count">' + (noms ? noms.length.toLocaleString('fr-FR') : '—')
+      + '</span><span class="dash-queue-label">' + d.label + '</span>';
+    carte.addEventListener('click', function(){
+      _aCompleterOuvert = _aCompleterOuvert === d.cle ? null : d.cle;
+      renderACompleter();
+    });
+    grille.appendChild(carte);
+    if(actif === d.cle) carte.focus();
+    if(!ouvert) return;
+
+    var note = document.createElement('p');
+    note.className = 'dash-acompleter-note';
+    note.textContent = d.note;
+    var conteneur = document.createElement('div');
+    conteneur.className = 'dash-acompleter-noms';
+    noms.forEach(function(nom){
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'dash-acompleter-nom';
+      b.textContent = nom;
+      b.addEventListener('click', function(){ admOuvrirFicheDe(nom); });
+      conteneur.appendChild(b);
+    });
+    hote.appendChild(note);
+    hote.appendChild(conteneur);
+    hote.setAttribute('data-liste', d.cle);
+    hote.hidden = false;
+    conteneur.scrollTop = defilement;
+  });
+}
+
+// Ouvre l'onglet « Fiche cinéaste » sur un nom, comme si on l'avait cherché.
+// Une saisie non enregistrée sur la fiche précédente n'est jamais perdue sans
+// qu'on le demande.
+function admOuvrirFicheDe(nom){
+  function ouvrir(){
+    admOuvrirOnglet('fiche');
+    document.getElementById('fiche-adm-result').classList.remove('a-modifs');
+    document.getElementById('courant-fiche-cineaste-input').value = nom;
+    _courantFicheSelected = nom;
+    ficheAdmSelectionner(nom);
+  }
+  if(_ficheAdmNom && (document.getElementById('fiche-adm-result').classList.contains('a-modifs') || ficheSlotsModifies())){
+    showConfirmModal('Abandonner les modifications de « ' + _ficheAdmNom + ' » ?\n\nElles ne sont pas enregistrées.',
+      ouvrir, { oui: 'Abandonner', danger: true });
+    return;
+  }
+  ouvrir();
 }
 
 // ═══════════════════════════════════════════════════════════════

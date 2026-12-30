@@ -132,6 +132,12 @@
       <div id="dash-json-warning" style="color:#A33025;font-size:13px;margin-bottom:0.5rem;"></div>
       <div class="section-title">En attente de modération</div>
       <div class="dash-queue-grid" id="dash-queue-grid"></div>
+
+      <!-- Fiches à compléter : deux compteurs, chacun dépliant sa liste de noms.
+           Rempli par renderACompleter() dans admin.js. -->
+      <div class="section-title">Fiches à compléter</div>
+      <div class="dash-queue-grid" id="dash-acompleter-grid"></div>
+      <div class="dash-acompleter-liste" id="dash-acompleter-liste" hidden></div>
     </div>
 
     <!-- ── TAB 2 : IMPORT MANUEL ── -->
@@ -703,6 +709,11 @@
     <a href="mentions-legales.html">Mentions légales</a>
   </footer>
 
+<!-- Les fichiers de /portraits, énumérés par Jekyll à chaque publication : un
+     navigateur ne sait pas lister un dossier. Ce sont des données et non du
+     code ; admin.js s'en sert pour compter les cinéastes sans photo. Le « null »
+     final absorbe la dernière virgule. -->
+<script type="application/json" id="portraits-depot">[{% for f in site.static_files %}{% if f.path contains '/portraits/' %}{{ f.name | jsonify }},{% endif %}{% endfor %}null]</script>
 <script defer src="admin.js?v={{ site.time | date: '%Y%m%d%H%M%S' }}"></script>
 
 <script data-goatcounter="https://topscineastes.goatcounter.com/count"

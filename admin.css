@@ -486,6 +486,28 @@ body {
 .dash-queue-card.has-pending .dash-queue-count { color: var(--rouge-texte); }
 .dash-queue-label { font-family: system-ui, sans-serif; font-size: 13px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--brun-pale); }
 
+/* Fiches à compléter : les deux compteurs reprennent les cartes ci-dessus, et
+   la liste dépliée se place dessous. */
+.dash-queue-card[aria-expanded="true"] { background: var(--bg-subtle); }
+.dash-acompleter-liste {
+  margin: -1.6rem 0 2.5rem;
+  padding: 1rem 1.2rem;
+  border: 1px solid var(--border-dim);
+}
+.dash-acompleter-liste[hidden] { display: none; }
+.dash-acompleter-note { margin: 0 0 12px; font-size: 13px; font-style: italic; line-height: 1.45; color: var(--brun-pale); }
+.dash-acompleter-noms { display: flex; flex-wrap: wrap; gap: 7px; max-height: 420px; overflow-y: auto; }
+.dash-acompleter-nom {
+  padding: 5px 10px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-dim);
+  cursor: pointer;
+}
+.dash-acompleter-nom:hover { border-color: var(--rouge); }
+
 /* ── IMPORT MANUEL ── */
 .import-form {
   display: flex;
