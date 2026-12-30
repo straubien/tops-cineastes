@@ -515,11 +515,28 @@ Faute de studio intégré depuis les années 1930, elle est fournie par **deux m
 
 ### Clause 2 — la sortie nationale ordinaire, époque par époque
 
-| Fenêtre | Comment la conjonction se lit |
+| Fenêtre | Comment le terme de la sortie se lit |
 |---|---|
 | 1955–1968 | 16 mm, salles du réseau art et essai naissant, films non sortis |
 | 1969–1990 | GREC, autoproduction, sorties de quelques salles, films restés inexploités |
-| depuis 1991 | apport de chaîne absent, ou réduit au plancher qui n'emporte pas l'échelle (clause 1), **et** sortie de cinq à quarante copies chez un distributeur indépendant |
+| depuis 1991 | **moins de 80 copies à la semaine de sortie nationale**, chez un distributeur non intégré ; apport de chaîne absent ou réduit au plancher qui n'emporte pas l'échelle (clause 1) |
+
+**D'où vient le seuil de 80.** Ce n'est pas une estimation, mais la définition que le CNC donne du label **« Recherche et découverte »** de son classement art et essai : les films « sortant sur moins de 80 copies lors de la semaine de sortie nationale ». La réforme du classement adoptée en juin 2024 la confirme en faisant compter double les séances de ces films. Le seuil est donc une convention professionnelle française, datée et officielle, exprimée dans l'unité même que cette clause mesure. Il remplace la bande « cinq à quarante copies », dont la borne haute coupait la cohorte en son milieu : les sorties mesurées à 40, 40 et 57 copies relevaient du circuit parallèle, celle à 103 copies du circuit dominant.
+
+**Ce que le seuil ne fait pas.** Il ne vaut que pour le terme de la **sortie**. Le §5.1 exige les deux termes, et le §9.1 le redit — « un seuil de copies est un indice, jamais un couperet », et « elle ne vaut pas contre la conjonction ». Un film sorti sous les 80 copies mais devisé au niveau ordinaire relève du circuit dominant, et ce cas n'est pas rare : c'est le film dont l'échelle et la sortie se sont découplées. Le seuil ne le tranche pas, et n'a pas à le trancher.
+
+**Les registres de la fenêtre, et ce que chacun vaut.**
+
+| Registre | Depuis | Consultable | Ce qu'on en tire |
+|---|---|---|---|
+| Label **« Recherche et découverte »**, CNC et AFCAE | classement art et essai | par le classement | le seuil lui-même |
+| **GNCR**, films soutenus — `gncr.fr/?post_type=films-soutenus` | créé en 1991 ; liste vérifiée depuis 2008, filtre par année depuis 2006 | oui, paginée ; fiche par film avec réalisateur, **distributeur** et date de sortie | un soutien établi vaut présomption de sortie en réseau de recherche |
+| **ACID**, films accompagnés | manifeste « Résister », novembre 1991 ; association créée en novembre 1992 | **non** — aucune liste accessible, fiches isolées ne mentionnant pas le soutien | un soutien **documenté** vaut le même indice ; son absence ne vaut rien |
+
+**Deux précautions, que le §9.1 impose.**
+
+- **Aucune rétroactivité.** Ces marqueurs n'existent pas avant 1991 — « un marqueur ne date pas le circuit qu'il sert à reconnaître ». L'absence de soutien GNCR ou ACID ne dit rien d'un film de 1960 ni de 1985, et le seuil de 80 copies ne se transpose pas aux deux fenêtres antérieures, où les copies ne se comptaient pas ainsi. CARPITA, HANOUN, EUSTACHE ou MOULLET ne s'évaluent pas à une liste qui n'existait pas.
+- **Un soutien manquant n'est pas un fait.** Le GNCR soutient 25 à 30 films par an et l'ACID une trentaine, soit quelques dizaines sur plusieurs centaines de sorties annuelles. Ne pas y figurer est le cas ordinaire, y compris pour un film pleinement parallèle. Le soutien est un indice **positif seulement** (P4).
 
 ### Clause 3 — ce qui ne vaut rien en plus du §5.2
 
@@ -690,3 +707,4 @@ Registre de ce qui a été supprimé, pour éviter qu'on le réécrive.
 | Le référentiel de circuit en **sept clauses**, et l'interdiction de rattacher tant qu'il manque | il gelait quarante pays sur quarante-deux. Remplacé par la conjonction universelle du §5.1, les trois clauses du §9.1 et la lecture directe du §5.3 |
 | « Apport de diffuseur » lu comme un **test de présence** (§9.3, clause 1) | depuis les années 1990, la coproduction de chaîne accompagne la quasi-totalité de l'art et essai français : le test rangeait dans le circuit dominant la cohorte même que `CINEMA INDEPENDANT FRANCAIS` nomme, et d'autant plus sûrement que le film était récent. Remplacé par une marque de **montant** — l'apport rapporté au devis, et le devis à la production ordinaire de l'année |
 | `L` mesuré **jusqu'à la date du jour** dans une fenêtre ouverte, quelle que soit la date de mort du cinéaste (§4.4) | il donnait la même longueur à tous et faisait croître `E` d'un an par an : la branche 2 du §4.4 ne pouvait plus être satisfaite par personne dans une fenêtre ouverte de longue date. Remplacé par le terme de l'activité — la mort, ou aujourd'hui si le cinéaste vit |
+| La bande de **« cinq à quarante copies »** (§9.3, clause 2, fenêtre depuis 1991) | sa borne haute coupait la cohorte en son milieu, les sorties mesurées à 40, 40 et 57 copies étant parallèles et celle à 103 copies dominante, et elle laissait hors bande tout ce qui va de 41 copies à la centaine. Remplacée par le seuil de **80 copies à la semaine de sortie nationale**, qui n'est pas une estimation mais la définition du label CNC « Recherche et découverte » |
