@@ -98,6 +98,11 @@ test('pages écrites : adresses, liens, plan du site, rien de privé ni de sensi
   assert.match(lire('courants/cinema-independant.html'), /<em>Shadows<\/em>/);
   assert.match(lire('courants/cinema-independant.html'), /<li>Top SANS/);
   assert.ok(!fs.existsSync(path.join(sortie, 'cineastes/top-sans.html')));
+  const plan = lire('courants/index.html');
+  assert.match(plan, /<h2 id="categorie">Catégories<\/h2>/);
+  assert.match(plan, /États-Unis · depuis 1913/);
+  assert.match(lire('cineastes/index.html'), /class="page-vignette"><img src="https:\/\/image\.tmdb\.org\/t\/p\/w185\/abc\.jpg"/);
+  assert.match(lire('cineastes/index-c.html'), /<strong aria-current="page">C<\/strong>/);
   const tout = [];
   ['cineastes', 'courants'].forEach(function(d){ fs.readdirSync(path.join(sortie, d)).forEach(function(f){ tout.push(lire(d + '/' + f)); }); });
   const ensemble = tout.join('\n') + lire('sitemap.xml');

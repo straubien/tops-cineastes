@@ -382,7 +382,7 @@ function gabarit(p, ctx){
 </head>
 <body>
 ${ctx.entete}
-<main class="doc">
+<main class="doc${p.large ? ' page-large' : ''}">
 ${p.corps}
 </main>
 <footer class="doc-pied">
@@ -436,8 +436,12 @@ ${reste > 0 ? '<p class="doc-precision">Et ' + (reste > 1 ? reste + ' autres tit
   };
 }
 
+function anneesDuCourant(k){
+  return k.annee_debut ? (k.annee_fin ? k.annee_debut + '–' + k.annee_fin : 'depuis ' + k.annee_debut) : '';
+}
+
 function pageCourant(k){
-  const annees = k.annee_debut ? (k.annee_fin ? k.annee_debut + '–' + k.annee_fin : 'depuis ' + k.annee_debut) : '';
+  const annees = anneesDuCourant(k);
   const texte = (k.description_fr || '').trim();
   const sousTitre = [k.typeNom, annees, k.pays ? site.tcCountryLabel(k.pays) : ''].filter(Boolean).join(' · ');
   return {
@@ -455,34 +459,79 @@ ${k.membres.map(function(c){ return '<li>' + lienCineaste(c) + '</li>'; }).join(
   };
 }
 
+// Le haut des trois sortes de listes : le lien « Plan du site » du pied de page
+// y mène, et les deux onglets font passer des cinéastes aux courants.
+function hautDePlan(titre, ici, publies, courants){
+  const onglet = function(cle, adresse, nom, n){
+    return '<a href="' + adresse + '"' + (cle === ici ? ' class="actif" aria-current="true"' : '') + '>' + nom
+      + ' <span class="page-nombre">' + n + '</span></a>';
+  };
+  return '<a class="doc-retour" href="../index.html#' + (ici === 'courants' ? 'statistiques' : 'index') + '">&#8592; Retour au site</a>\n'
+    + '<p class="page-surtitre">Plan du site</p>\n<h1>' + titre + '</h1>\n<nav class="page-onglets" aria-label="Plan du site">'
+    + onglet('cineastes', '../cineastes/', 'Cinéastes', publies.length)
+    + onglet('courants', '../courants/', 'Courants et catégories', courants.length) + '</nav>\n';
+}
+
+function vignette(c){
+  const photo = [].concat(c.photo_tmdb || []).filter(function(f){ return /^\/[\w.-]+$/.test(f || ''); })[0];
+  return '<li><a href="' + c.adresse + '.html"><span class="page-vignette">'
+    + (photo ? '<img src="https://image.tmdb.org/t/p/w185' + photo + '" alt="" width="185" height="278" loading="lazy">' : '')
+    + '</span>' + esc(c.affiche) + '</a><span class="doc-precision">' + pluriel(c.nbTops, 'top') + '</span></li>';
+}
+
+// « Société de production » → « Sociétés de production »
+function typeAuPluriel(nom){ return nom.replace(/^[^\s]*[^\sxs](?=\s|$)/, '$&s'); }
+
 function pagesListes(publies, courants){
   const lettres = Array.from(new Set(publies.map(function(c){ return initiale(c.nom); }))).sort();
+  const ecrireLettre = function(l){ return l === '0' ? '#' : l.toUpperCase(); };
   const alphabet = function(ici){
     return '<nav class="page-alphabet" aria-label="Cinéastes par initiale">' + lettres.map(function(l){
-      const nom = l === '0' ? '#' : l.toUpperCase();
+      const nom = ecrireLettre(l);
       return l === ici ? '<strong aria-current="page">' + nom + '</strong>' : '<a href="index-' + l + '.html">' + nom + '</a>';
     }).join(' ') + '</nav>';
   };
-  const pages = lettres.map(function(l){
+  const pages = lettres.map(function(l, i){
     const ceux = publies.filter(function(c){ return initiale(c.nom) === l; });
-    const nom = l === '0' ? '#' : l.toUpperCase();
-    return { chemin: 'cineastes/index-' + l + '.html', titre: 'Cinéastes : lettre ' + nom, maj: '',
+    const nom = ecrireLettre(l);
+    const voisine = function(v, avant, apres){
+      return v ? '<a href="index-' + v + '.html">' + avant + 'Lettre ' + ecrireLettre(v) + apres + '</a>' : '<span></span>';
+    };
+    return { chemin: 'cineastes/index-' + l + '.html', titre: 'Cinéastes : lettre ' + nom, maj: '', large: true,
       description: raccourcir(ceux.length + ' cinéastes, de ' + ceux[0].affiche + ' à ' + ceux[ceux.length - 1].affiche + ' : leurs films préférés des cinéphiles.', 160),
-      corps: '<a class="doc-retour" href="../index.html#index">&#8592; Retour au site</a>\n<h1>Cinéastes : ' + nom + '</h1>\n' + alphabet(l)
-        + '\n<ul class="page-liste">\n' + ceux.map(function(c){ return '<li>' + lienCineaste(c) + '</li>'; }).join('\n') + '\n</ul>' };
+      corps: hautDePlan('Cinéastes : ' + nom, 'cineastes', publies, courants) + alphabet(l)
+        + '\n<h2>' + pluriel(ceux.length, 'cinéaste') + '</h2>'
+        + '\n<ul class="page-liste">\n' + ceux.map(function(c){ return '<li>' + lienCineaste(c) + '</li>'; }).join('\n') + '\n</ul>'
+        + '\n<nav class="page-voisines" aria-label="Lettres voisines">' + voisine(lettres[i - 1], '&#8592; ', '') + voisine(lettres[i + 1], '', ' &#8594;') + '</nav>' };
   });
-  const connus = publies.slice().sort(function(a, b){ return b.nbTops - a.nbTops; }).slice(0, 60)
-    .sort(function(a, b){ return site.tcComparerNoms(a.nom, b.nom); });
-  pages.push({ chemin: 'cineastes/', titre: 'Tous les cinéastes', maj: '',
+  const connus = publies.slice().sort(function(a, b){ return b.nbTops - a.nbTops; }).slice(0, 30);
+  pages.push({ chemin: 'cineastes/', titre: 'Tous les cinéastes', maj: '', large: true,
     description: publies.length + ' cinéastes, de A à Z, et les films que les cinéphiles préfèrent chez chacun.',
-    corps: '<a class="doc-retour" href="../index.html#index">&#8592; Retour au site</a>\n<h1>Tous les cinéastes</h1>\n<p>'
-      + publies.length + ' cinéastes, de A à Z.</p>\n' + alphabet(null) + '\n<h2>Ceux qui ont le plus de tops</h2>\n<ul class="page-liste">\n'
-      + connus.map(function(c){ return '<li>' + lienCineaste(c) + '</li>'; }).join('\n') + '\n</ul>' });
-  pages.push({ chemin: 'courants/', titre: 'Courants et catégories du cinéma', maj: '',
+    corps: hautDePlan('Tous les cinéastes', 'cineastes', publies, courants) + alphabet(null)
+      + '\n<h2>Ceux qui ont le plus de tops</h2>\n<ul class="page-vignettes">\n' + connus.map(vignette).join('\n') + '\n</ul>' });
+
+  // Les courants, rangés par type : les types les plus fournis d'abord.
+  const parType = new Map();
+  courants.forEach(function(k){
+    if(!parType.has(k.typeNom)) parType.set(k.typeNom, []);
+    parType.get(k.typeNom).push(k);
+  });
+  const groupes = Array.from(parType).sort(function(a, b){ return b[1].length - a[1].length || a[0].localeCompare(b[0], 'fr'); });
+  pages.push({ chemin: 'courants/', titre: 'Courants et catégories du cinéma', maj: '', large: true,
     description: courants.length + ' courants, écoles, périodes et catégories du cinéma, avec leurs cinéastes.',
-    corps: '<a class="doc-retour" href="../index.html#statistiques">&#8592; Retour au site</a>\n<h1>Courants et catégories</h1>\n<ul class="page-liste">\n'
-      + courants.map(function(k){ return '<li><a href="' + k.adresse + '.html">' + esc(k.nom_fr) + '</a> <span class="doc-precision">'
-        + pluriel(k.membres.length, 'cinéaste') + '</span></li>'; }).join('\n') + '\n</ul>' });
+    corps: hautDePlan('Courants et catégories', 'courants', publies, courants)
+      + '<nav class="page-types" aria-label="Types de courants">' + groupes.map(function(g){
+        return '<a href="#' + enAdresse(g[0]) + '">' + esc(typeAuPluriel(g[0])) + ' <span class="page-nombre">' + g[1].length + '</span></a>';
+      }).join(' ') + '</nav>\n'
+      + groupes.map(function(g){
+        return '<h2 id="' + enAdresse(g[0]) + '">' + esc(typeAuPluriel(g[0])) + '</h2>\n<ul class="page-liste page-liste-courants">\n'
+          + g[1].map(function(k){
+            const detail = [k.pays ? site.tcCountryLabel(k.pays) : '', anneesDuCourant(k)].filter(Boolean).join(' · ');
+            return '<li><span><a href="' + k.adresse + '.html">' + esc(k.nom_fr) + '</a>'
+              + (detail ? '<span class="page-detail">' + esc(detail) + '</span>' : '') + '</span> <span class="doc-precision">'
+              + pluriel(k.membres.length, 'cinéaste') + '</span></li>';
+          }).join('\n') + '\n</ul>';
+      }).join('\n') });
   return pages;
 }
 

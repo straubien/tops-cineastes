@@ -8,17 +8,110 @@
   margin: 0.6rem 0 1rem 1.5rem;
 }
 .doc .page-bouton { font-weight: 700; }
-.page-alphabet { margin: 1rem 0 1.5rem; }
-.page-alphabet a, .page-alphabet strong {
-  display: inline-block;
-  min-width: 32px;
-  line-height: 36px;
-  text-align: center;
-  font-size: 17px;
-}
-.page-alphabet a { text-decoration: none; }
-.page-alphabet a:hover, .page-alphabet a:focus-visible { text-decoration: underline; }
-.doc .page-liste { list-style: none; padding-left: 0; }
-@media (min-width: 560px) { .page-liste { columns: 2; column-gap: 2rem; } }
-.page-liste li { break-inside: avoid; }
 @media (max-width: 560px) { .page-portrait { width: 84px; } }
+
+/* ── LE PLAN DU SITE : listes de cinéastes et de courants ────── */
+.doc.page-large { width: 100%; max-width: 1060px; }
+.page-large ~ .doc-pied { max-width: 1012px; }
+.doc .page-surtitre {
+  font-size: 13px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--brun-pale);
+  margin: 0.8rem 0 0;
+}
+.page-large h1 { margin-top: 0; }
+.page-nombre { font-size: 0.85em; color: var(--brun-pale); }
+
+/* Deux onglets : cinéastes, courants */
+.page-onglets {
+  display: flex;
+  gap: 1.8rem;
+  margin: 1.2rem 0 1.6rem;
+  border-bottom: 1px solid var(--border);
+}
+.doc .page-onglets a {
+  padding: 10px 0;
+  margin-bottom: -1px;
+  border-bottom: 3px solid transparent;
+  font-size: 18px;
+  line-height: 24px;
+  color: var(--text);
+  text-decoration: none;
+}
+.doc .page-onglets a.actif { border-bottom-color: var(--rouge); font-weight: 700; }
+.doc .page-onglets a:hover, .doc .page-onglets a:focus-visible { color: var(--rouge-texte); }
+
+/* L'alphabet : une rangée de cases */
+.page-alphabet { display: grid; grid-template-columns: repeat(auto-fit, minmax(34px, 1fr)); gap: 4px; }
+@media (max-width: 1040px) { .page-alphabet { grid-template-columns: repeat(13, 1fr); } }
+@media (max-width: 560px) { .page-alphabet { grid-template-columns: repeat(7, 1fr); } }
+.doc .page-alphabet a, .page-alphabet strong {
+  border: 1px solid var(--border-dim);
+  line-height: 42px;
+  text-align: center;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text);
+  text-decoration: none;
+}
+.doc .page-alphabet a:hover, .doc .page-alphabet a:focus-visible { border-color: var(--rouge); color: var(--rouge-texte); }
+.doc .page-alphabet strong { background: var(--rouge); border-color: var(--rouge); color: #fff; }
+
+/* Les listes : un nom à gauche, une précision à droite, un filet dessous */
+.doc .page-liste { list-style: none; padding-left: 0; columns: 280px 3; column-gap: 2.4rem; }
+.doc .page-liste-courants { columns: 380px 2; }
+.doc .page-liste li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  break-inside: avoid;
+  margin: 0;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border-dim);
+  line-height: 1.35;
+}
+.doc .page-liste a { color: var(--text); text-decoration: none; }
+.doc .page-liste a:hover, .doc .page-liste a:focus-visible { color: var(--rouge-texte); text-decoration: underline; }
+.page-liste .doc-precision { flex: none; font-size: 15px; }
+.page-detail { display: block; font-size: 15px; color: var(--brun-pale); }
+
+/* Les types de courants, en tête de page */
+.page-types { display: flex; flex-wrap: wrap; gap: 8px; }
+.doc .page-types a {
+  border: 1px solid var(--border-dim);
+  padding: 0 12px;
+  font-size: 16px;
+  line-height: 38px;
+  color: var(--text);
+  text-decoration: none;
+}
+.doc .page-types a:hover, .doc .page-types a:focus-visible { border-color: var(--rouge); color: var(--rouge-texte); }
+
+/* Les cinéastes les plus présents : 30 portraits, en rangées pleines */
+.doc .page-vignettes {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 1.5rem 1rem;
+}
+.doc .page-vignettes li { margin: 0; font-size: 16px; line-height: 1.25; }
+.doc .page-vignettes a { display: block; color: var(--text); text-decoration: none; }
+.doc .page-vignettes a:hover, .doc .page-vignettes a:focus-visible { color: var(--rouge-texte); }
+.page-vignettes .doc-precision { font-size: 15px; }
+.page-vignette { display: block; aspect-ratio: 2 / 3; margin-bottom: 8px; background: var(--bg-subtle); overflow: hidden; }
+.page-vignette img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+.page-voisines { display: flex; justify-content: space-between; margin-top: 1.5rem; }
+.page-voisines a { line-height: 44px; font-size: 17px; }
+
+@media (max-width: 900px) { .doc .page-vignettes { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+@media (max-width: 700px) {
+  .doc .page-vignettes { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.2rem 0.8rem; }
+  .page-onglets { gap: 1.2rem; }
+  .doc .page-onglets a { font-size: 16px; }
+}
+@media (max-width: 420px) { .doc .page-vignettes li { font-size: 14px; } }
+@media (max-width: 360px) { .doc .page-vignettes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

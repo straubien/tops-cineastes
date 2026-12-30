@@ -129,8 +129,7 @@ var TC_TRANSLATIONS = {
     sp_presence_ok: "✓ Choix enregistré",
     sp_presence_indispo: "Réglage indisponible pour le moment.",
     sp_presence_err: "Le choix n'a pas pu être enregistré : ",
-    footer_cineastes: "Tous les cinéastes",
-    footer_courants: "Courants",
+    footer_plan: "Plan du site",
     footer_confidentialite: "Confidentialité",
     footer_mentions: "Mentions légales",
     // ── Messages ajoutes par les actions A-082 a A-098 ──────────────────
@@ -1064,8 +1063,7 @@ var TC_TRANSLATIONS = {
     sp_presence_ok: "✓ Choice saved",
     sp_presence_indispo: "This setting is unavailable at the moment.",
     sp_presence_err: "Your choice could not be saved: ",
-    footer_cineastes: "All filmmakers",
-    footer_courants: "Movements",
+    footer_plan: "Site map",
     footer_confidentialite: "Privacy",
     footer_mentions: "Legal notice",
     // ── Added by actions A-082 to A-098 ─────────────────────────────────
