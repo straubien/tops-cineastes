@@ -1913,3 +1913,82 @@
 }
 
 #jp-invite-erreur { margin-top: 2px; }
+
+
+/* ==========================================================================
+   LE TELEPHONE PENDANT LA PARTIE
+   « jp-partie » et « jp-clavier » sont posees sur <body> par jpMajMode()
+   (photogramme.js). La requete est la meme que celle de jpPetitEcran().
+   ========================================================================== */
+@media (max-width: 680px), (pointer: coarse) and (max-height: 500px) {
+  /* L'en-tete du site et le titre prenaient 40 % de l'ecran avant l'image.
+     « Quitter », dans le bandeau noir, ramene a la liste et a l'en-tete. */
+  .jp-partie .header { display: none; }
+  .jp-partie .jp-main { padding-top: 0; }
+  .jp-partie .jp-bandeau { margin: 0 -14px; padding: 6px 14px; }
+  .jp-partie #jp-jeu-titre {
+    position: absolute; width: 1px; height: 1px; margin: 0;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+  }
+  .jp-partie .jp-scene { margin: 0 -14px; border-width: 0; }
+
+  /* Sous 16 px, Safari agrandit toute la page des qu'on touche un champ. */
+  .jp-chat-saisie input, .jp-indice-vif-ligne input { font-size: 16px; }
+}
+
+@media (max-width: 680px) {
+  .jp-partie .jp-scene { aspect-ratio: 4 / 3; max-height: 46vh; }
+  .jp-partie .jp-pellicule { margin-top: 10px; }
+}
+
+/* LE CLAVIER EST OUVERT. Le plateau occupe exactement ce qui reste visible :
+   le bandeau, l'image qui prend toute la place libre, puis le champ. */
+.jp-clavier { overflow: hidden; }
+.jp-clavier #jp-pendant {
+  position: fixed; left: 0; right: 0; z-index: 60;
+  top: var(--jp-vue-haut, 0); height: var(--jp-vue-hauteur, 100%);
+  display: flex !important; flex-direction: column;
+  background: var(--bg);
+  animation: none;
+}
+.jp-clavier .jp-bandeau { position: relative; flex: none; margin: 0; padding: 2px 12px; border-bottom-width: 2px; }
+.jp-clavier .jp-chrono { font-size: 19px; }
+.jp-clavier .jp-bandeau-score { font-size: 17px; }
+.jp-clavier .jp-bandeau-pousse,
+.jp-clavier .jp-colonne-cote,
+.jp-clavier .jp-refus,
+.jp-clavier .jp-pellicule { display: none; }
+.jp-clavier .jp-jeu { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 0; }
+.jp-clavier .jp-scene-col { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.jp-clavier .jp-scene { flex: 1; min-height: 0; max-height: none; aspect-ratio: auto; margin: 0; }
+.jp-clavier .jp-scene img { position: absolute; inset: 0; }
+.jp-clavier .jp-indices { flex: none; max-height: 58px; overflow-y: auto; margin: 0; padding: 0 10px; }
+.jp-clavier .jp-saisie-bloc { position: static; flex: none; padding: 5px 10px; box-shadow: none; }
+.jp-clavier .jp-saisie input { padding: 8px 12px; }
+.jp-clavier .jp-saisie button { min-height: 42px; }
+.jp-clavier .jp-verdict { margin-top: 3px; }
+
+/* ==========================================================================
+   LES RESULTATS SUR TELEPHONE : le podium sur une ligne, la discussion avant
+   les reponses, et les reponses sur deux colonnes.
+   ========================================================================== */
+@media (max-width: 680px) {
+  #jp-vue-resultats.jp-visible { display: flex; flex-direction: column; align-items: stretch; }
+  #jp-vue-resultats > .jp-fil, #jp-vue-resultats > .jp-btn { align-self: flex-start; }
+  #jp-vue-resultats > .jp-btn { margin: 8px 0 0 !important; }
+  #jp-vue-resultats > .jp-titre-reponses { order: 1; }
+  #jp-vue-resultats > .jp-solutions { order: 2; }
+
+  .jp-podium, .jp-podium-large { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .jp-podium .jp-marche { padding: 12px 6px; min-width: 0; }
+  .jp-podium .jp-marche .jp-pastille { width: 40px; height: 40px; font-size: 14px; margin-bottom: 6px; }
+  .jp-podium .jp-marche-nom { font-size: 16px; overflow-wrap: anywhere; }
+  .jp-podium .jp-marche-pts { font-size: 20px; }
+  .jp-podium .jp-marche-det-seule { font-size: 15px; }
+
+  .jp-solutions { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .jp-solution { min-width: 0; }
+  .jp-solution-corps { padding: 8px 9px 10px; overflow-wrap: anywhere; }
+  .jp-solution-titre { font-size: 17px; margin: 2px 0; }
+  .jp-solution-stat { margin-top: 4px; }
+}

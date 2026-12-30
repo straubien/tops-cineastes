@@ -42,6 +42,7 @@ var JP_MOI       = null;   // la ligne `contributors` correspondante
 var JP_DECALAGE  = 0;      // ecart entre l'horloge du serveur et celle d'ici (ms)
 var JP_VUE       = '';     // vue affichee
 var JP_FILTRE    = 'en_cours';
+var JP_FILTRE_CHOISI = false;  // le visiteur a-t-il lui-meme touche un onglet ?
 var JP_PARTIES   = [];     // les parties chargees pour la liste
 
 var JP_PARTIE    = null;   // la partie ouverte
@@ -623,8 +624,44 @@ function jpAfficher(vue){
   });
   var ch = jpEl('jp-chargement');
   if(ch) ch.style.display = 'none';
+  jpMajMode();
   window.scrollTo(0, 0);
 }
+
+// ── LE TELEPHONE PENDANT LA PARTIE ─────────────────────────────────────────
+// Deux classes sur <body>, et tout le reste est dans photogramme.css :
+//
+//   * « jp-partie »  : la partie tourne. Sur un petit ecran, l'en-tete du site
+//     s'efface et l'image prend sa place.
+//   * « jp-clavier » : le joueur ecrit. Le clavier d'un iPhone RECOUVRE la page
+//     sans la redimensionner : l'image passait dessous. Le plateau se cale donc
+//     exactement sur la partie encore visible de l'ecran, que le navigateur
+//     donne par « visualViewport ».
+function jpPetitEcran(){
+  try{
+    return window.matchMedia('(max-width: 680px), (pointer: coarse) and (max-height: 500px)').matches;
+  }catch(e){ return false; }
+}
+
+var JP_VUE_MIN = 0;   // la plus petite hauteur vue depuis que le champ est ouvert
+
+function jpMajMode(){
+  var joue = JP_VUE === 'jeu' && JP_ETAT === 'en_cours';
+  var ecrit = joue && !!window.visualViewport && jpTactile() && jpPetitEcran()
+    && document.activeElement === jpEl('jp-reponse') && !jpEl('jp-reponse').disabled;
+  document.body.classList.toggle('jp-partie', joue);
+  document.body.classList.toggle('jp-clavier', ecrit);
+  if(!ecrit){ JP_VUE_MIN = 0; return; }
+  var vv = window.visualViewport;
+  // Android peut refermer le clavier sans quitter le champ : la hauteur est
+  // revenue, on rend alors la page entiere avec sa pellicule.
+  JP_VUE_MIN = Math.min(JP_VUE_MIN || vv.height, vv.height);
+  if(vv.height - JP_VUE_MIN > 150){ JP_VUE_MIN = 0; jpEl('jp-reponse').blur(); return; }
+  document.body.style.setProperty('--jp-vue-haut', Math.round(vv.offsetTop) + 'px');
+  document.body.style.setProperty('--jp-vue-hauteur', Math.round(vv.height) + 'px');
+}
+
+function jpClavierOuvert(){ return document.body.classList.contains('jp-clavier'); }
 
 function jpAller(ancre){
   if(location.hash === ancre) jpRouter();
@@ -807,6 +844,14 @@ function jpRendreParties(){
   });
   // Les parties a venir se lisent de la plus proche a la plus lointaine.
   paquets.a_venir.sort(function(a, b){ return Date.parse(a.debut_at) - Date.parse(b.debut_at); });
+
+  // ON OUVRE SUR UN ONGLET QUI A QUELQUE CHOSE A MONTRER. Entre deux parties,
+  // « En cours » est vide : on arrivait devant une page blanche pendant que les
+  // parties jouees attendaient dans l'onglet d'a cote. Des que le visiteur
+  // choisit un onglet lui-meme, on n'y touche plus.
+  if(!JP_FILTRE_CHOISI){
+    JP_FILTRE = ['en_cours', 'a_venir', 'terminee'].filter(function(k){ return paquets[k].length; })[0] || 'en_cours';
+  }
 
   ['en_cours', 'a_venir', 'terminee', 'miennes'].forEach(function(k){
     var c = jpEl('jp-compte-' + k);
@@ -1998,26 +2043,34 @@ function jpBoutonNu(texte, libelle, action, desactive){
 // Echanger deux positions demande un detour : la contrainte d'unicite
 // (session, position) refuse le passage par un etat ou deux lignes portent
 // le meme numero. On gare donc la premiere sur une position libre.
+var JP_DEPLACE = false;   // un deplacement est en route
+
 function jpDeplacer(i, sens){
   var j = i + sens;
-  if(j < 0 || j >= JP_PHOTOS.length) return;
+  if(JP_DEPLACE || j < 0 || j >= JP_PHOTOS.length) return;
   var a = JP_PHOTOS[i], b = JP_PHOTOS[j];
-  // Position de garage, hors de la plage reellement utilisee (1 a 100) mais
-  // dans celle qu'autorise la contrainte (1 a 999).
-  //
-  // ATTENTION : c'est cette ligne qui fixe le plafond tenable. Avec 100
-  // photogrammes, i va de 0 a 99 et le garage monte a 999 — exactement la
-  // borne du CHECK. Relever JP_MAX_PHOTOGRAMMES au-dela de 100 demande donc
-  // d'abaisser cette base de 900, ou d'elargir le CHECK en base.
   var garage = 900 + i;
-  JP_SB.from('jeu_photogrammes').update({ position: garage }).eq('id', a.id)
-    .then(function(){ return JP_SB.from('jeu_photogrammes').update({ position: a.position }).eq('id', b.id); })
-    .then(function(){ return JP_SB.from('jeu_photogrammes').update({ position: b.position }).eq('id', a.id); })
+  // Une seule permutation a la fois, et chaque reponse est verifiee : la base
+  // rend ses refus sans lever d'erreur, et deux appuis rapproches se croisaient.
+  function placer(photo, position){
+    return JP_SB.from('jeu_photogrammes').update({ position: position }).eq('id', photo.id).then(function(r){
+      if(r && r.error) throw tcSbError(r.error, 'jeu_photogrammes/deplacer');
+    });
+  }
+  JP_DEPLACE = true;
+  placer(a, garage)
+    .then(function(){ return placer(b, a.position); })
+    .then(function(){ return placer(a, b.position); })
     .then(function(){
+      JP_DEPLACE = false;
       var tmp = a.position; a.position = b.position; b.position = tmp;
       JP_PHOTOS.sort(function(x, y){ return x.position - y.position; });
       jpRendreFiches();
-    }, function(e){ jpAlerte('jp-studio-msg', jpErreur(e)); });
+    }, function(e){
+      JP_DEPLACE = false;
+      jpAlerte('jp-studio-msg', jpErreur(e));
+      if(JP_BROUILLON) jpChargerPhotosStudio(JP_BROUILLON.id).catch(function(){});
+    });
 }
 
 // Le bouton « Melanger l'ordre » ne se montre qu'a bon escient : il faut au
@@ -2290,6 +2343,11 @@ function jpVraieImage(fichier){
 // « Enregistrer » pour le faire a sa place. Taper un titre puis renoncer ne
 // consomme donc aucune des cinq parties autorisees par jour.
 function jpDeposerFichiers(fichiers){
+  // UNE COPIE, TOUT DE SUITE. Le champ de fichiers est vide juste apres cet
+  // appel, et sa liste se vide avec lui. Au premier depot, le brouillon se
+  // cree d'abord : la liste revenait vide, et le studio repondait « 100
+  // photogrammes au maximum » a quelqu'un qui n'en avait depose aucun.
+  fichiers = Array.prototype.slice.call(fichiers || []);
   if(!jpExigeConnexion()) return;
   if(JP_BROUILLON) return jpEnvoyerFichiers(fichiers);
   jpAlerte('jp-studio-msg', '');
@@ -2510,6 +2568,8 @@ function jpQuitterPartie(){
   JP_PRECHARGE = false;
   JP_PLATEAU_PRET = false;
   JP_ETAT = '';
+  jpFermerPleinSansFocus();
+  jpMajMode();
 
   // ── CE QUE LES ANIMATIONS SE RAPPELLENT ──────────────────────────────────
   // Toutes les animations de cette page reposent sur une seule question :
@@ -2619,6 +2679,7 @@ function jpBasculerEtat(jeton, etat){
     // commencer. 350 ms, et le depart se voit. Pose APRES jpPreparerJeu,
     // pour que le plateau monte une fois rempli et non pendant.
     jpRejouer(jpEl('jp-pendant'), 'jp-rideau');
+    jpMajMode();
     return;
   }
 
@@ -2784,6 +2845,12 @@ function jpChargerJeu(jeton){
     if(jeton !== JP_JETON) return;
     if(res[0] && res[0].error) throw tcSbError(res[0].error, 'jeu_photogrammes/jeu');
     JP_PHOTOS = (res[0] && res[0].data) || [];
+    // AUCUNE IMAGE : LA BASE NE LES DONNE PAS ENCORE. Sans prechargement (le
+    // reglage par defaut), on les demande a l'instant du depart ; si l'horloge
+    // d'ici avance d'une fraction de seconde sur celle du serveur, la reponse
+    // est vide. On restait alors sur « Les images arrivent » jusqu'au
+    // rechargement de la page. On redemande donc, aussitot.
+    if(!JP_PHOTOS.length){ jpRetenterJeu(jeton, 600); return; }
     JP_PHOTOS.forEach(function(p){ JP_URLS[String(p.id)] = jpUrlImage(p.image_path); });
 
     JP_INDICES = {};
@@ -2823,7 +2890,28 @@ function jpChargerJeu(jeton){
     if(jeton !== JP_JETON) return;
     var at = jpEl('jp-scene-attente');
     if(at) at.textContent = jpErreur(e);
+    // Un reseau qui hoquette au depart ne doit pas couter la partie entiere.
+    jpRetenterJeu(jeton, 2500);
   });
+}
+
+function jpRetenterJeu(jeton, delai){
+  setTimeout(function(){
+    if(jeton === JP_JETON && JP_PARTIE && (JP_ETAT === 'en_cours' || JP_ETAT === 'preroll')) jpChargerJeu(jeton);
+  }, delai);
+}
+
+// ── LA PARTIE ELLE-MEME, RELUE DE TEMPS EN TEMPS ───────────────────────────
+// La cloture n'avait que le direct pour voie. Un telephone verrouille au
+// mauvais moment la manquait, et son joueur restait devant un plateau mort.
+function jpRelirePartie(){
+  if(!JP_PARTIE) return Promise.resolve();
+  var jeton = JP_JETON;
+  return JP_SB.from('jeu_sessions').select(JP_COLONNES_PARTIE).eq('id', JP_PARTIE.id).single()
+    .then(function(r){
+      if(jeton !== JP_JETON || !r || r.error || !r.data) return;
+      JP_PARTIE = Object.assign({}, JP_PARTIE, r.data);
+    }, function(){});
 }
 
 // Le préchargement. Les dix images partent en même temps, et `decode()`
@@ -3082,6 +3170,14 @@ function jpFermerPlein(){
   JP_PLEIN = false;
   var loupe = jpEl('jp-loupe');
   jpFocus(loupe);
+}
+
+// L'agrandissement ne survit pas a la partie : reste ouvert, il recouvrait
+// d'emblee la suivante.
+function jpFermerPleinSansFocus(){
+  var voile = jpEl('jp-plein');
+  if(voile) voile.hidden = true;
+  JP_PLEIN = false;
 }
 
 function jpBasculerPlein(){
@@ -3374,6 +3470,17 @@ function jpRepondre(){
     jpMajVignette(p.id);
     jpMajScoreBandeau();
 
+    // LE JOUEUR A DEJA CHANGE D'IMAGE pendant l'aller-retour : le verdict
+    // s'ecrivait sous un photogramme qui n'etait pas le sien. La pastille de
+    // la pellicule vient de le dire, au bon endroit ; ici, on se tait.
+    if(!JP_PHOTOS[JP_IDX] || String(JP_PHOTOS[JP_IDX].id) !== k){
+      if(d.statut === 'accepte'){
+        jpAnnoncer(t('jp_bravo', jpPoints(d.points)));
+        jpAnnoncerTrouvaille(p.position);
+      }
+      return;
+    }
+
     v.className = 'jp-verdict jp-verdict-anime';
     if(d.statut === 'accepte'){
       v.classList.add('jp-verdict-ok');
@@ -3390,7 +3497,9 @@ function jpRepondre(){
       // arrivait sous le clavier. On ne le fait que sur une reponse ACCEPTEE :
       // apres un refus, le joueur veut retenter tout de suite, et lui fermer
       // le clavier au nez serait pire que le defaut corrige.
-      if(jpTactile()) saisie.blur();
+      // Sur telephone, le plateau tient au-dessus du clavier (cf. jpMajMode) :
+      // l'image suivante est visible, on garde donc le clavier ouvert.
+      if(jpTactile() && !jpClavierOuvert()) saisie.blur();
       // On enchaine : le joueur n'a pas a chercher lui-meme l'image
       // suivante. 850 ms, le temps de voir le vert.
       setTimeout(function(){
@@ -3424,6 +3533,12 @@ function jpRepondre(){
     jpRendreEssais(d.essais_restants);
     jpFocusReponse();
   }).catch(function(e){
+    if(!JP_PHOTOS[JP_IDX] || String(JP_PHOTOS[JP_IDX].id) !== k){
+      // Meme precaution : sans elle, le titre perdu revenait dans le champ
+      // d'un autre photogramme.
+      jpFlash(jpErreur(e), null);
+      return;
+    }
     v.className = 'jp-verdict jp-verdict-non';
     txt.textContent = jpErreur(e);
     // Le texte est rendu : la frappe d'un joueur ne se perd pas sur une
@@ -4238,6 +4353,7 @@ function jpMajSaisie(p, replacerLeCurseur){
     if(valider) valider.disabled = false;
   }
   if(replacerLeCurseur && !saisie.disabled){ saisie.value = ''; jpFocusReponse(); }
+  jpMajMode();   // un champ qui se ferme rend l'ecran
 }
 
 // Le photogramme affiche est-il hors jeu pour moi ? (tombe par un autre)
@@ -4463,6 +4579,7 @@ function jpRafraichirIndices(){
     JP_INDICES_AMORCE = true;
     var p = JP_PHOTOS[JP_IDX];
     if(p) jpRendreIndices(p);
+    if(jpSuisCreateur() && JP_PHOTOS.length) jpRendreCommandesCreateur();
     // C11 · Un indice vaut la moitie des points du photogramme : il doit se
     // voir, y compris par qui regarde ailleurs. On annonce le dernier arrive
     // — les bandeaux se remplacent, ils ne s'empilent pas.
@@ -4502,6 +4619,7 @@ setInterval(function(){
   // rattrapait.
   jpChargerMesReponses();
   jpChargerRefus();
+  jpRelirePartie();
 }, 15000);
 
 // LE MEME FILET POUR LA DISCUSSION, qui n'en avait aucun. Un message n'a que
@@ -4517,6 +4635,12 @@ setInterval(function(){
   jpChargerChat();
 }, 20000);
 
+// LA LISTE DES PARTIES SUIT AUSSI. Restee ouverte, elle annoncait « a venir »
+// une partie deja commencee.
+setInterval(function(){
+  if(JP_VUE === 'parties' && document.visibilityState === 'visible') jpChargerParties();
+}, 30000);
+
 // Le retour d'un onglet mis en veille : le navigateur a pu couper le direct
 // pendant tout ce temps. On remet les compteurs d'aplomb sans attendre le
 // prochain quart de minute.
@@ -4528,6 +4652,7 @@ document.addEventListener('visibilitychange', function(){
   jpChargerChat();
   jpSAnnoncer();
   jpRendrePresents();
+  jpRelirePartie();
   if(JP_ETAT !== 'en_cours') return;
   jpRafraichirIndices();
   jpChargerScores().then(function(){
@@ -4976,9 +5101,13 @@ function jpRendreCommandesCreateur(){
   JP_PHOTOS.forEach(function(p){
     var sec = JP_SECRETS[String(p.id)];
     if(!sec || !sec.indices || !sec.indices.length) return;
-    var deja = (JP_INDICES[String(p.id)] || []).length;
+    // PAR RANG, ET NON PAR NOMBRE. Devoiler le deuxieme indice avant le
+    // premier faisait disparaitre le bouton du premier, qu'on ne pouvait plus
+    // donner.
+    var deja = {};
+    (JP_INDICES[String(p.id)] || []).forEach(function(x){ deja[Number(x.rang)] = 1; });
     sec.indices.forEach(function(ind, k){
-      if(k < deja) return;             // deja devoile
+      if(deja[k + 1]) return;          // deja devoile
       rien = false;
       var b = document.createElement('button');
       b.type = 'button';
@@ -4990,8 +5119,7 @@ function jpRendreCommandesCreateur(){
         b.disabled = true;
         JP_SB.rpc('jeu_reveler_indice', { p_photogramme_id: p.id, p_rang: k + 1 }).then(function(r){
           if(r && r.error){ b.disabled = false; alert(jpErreur(r.error)); return; }
-          jpRafraichirIndices();
-          jpRendreCommandesCreateur();
+          jpRafraichirIndices();       // redessine aussi ces boutons
         }, function(e){ b.disabled = false; alert(jpErreur(e)); });
       });
       zone.appendChild(b);
@@ -5098,6 +5226,7 @@ function jpRendreResultats(){
 }
 
 function jpMontrerResultats(jeton){
+  jpFermerPleinSansFocus();
   jpAfficher('resultats');
   // A4 · Le meme lever de rideau qu'au depart. La bascule etait un `display`
   // sec : le plateau disparaissait, les resultats etaient la. Trois cent
@@ -5538,6 +5667,7 @@ function jpBrancher(){
 
   document.querySelectorAll('.jp-onglet').forEach(function(b){
     b.addEventListener('click', function(){
+      JP_FILTRE_CHOISI = true;
       JP_FILTRE = this.getAttribute('data-filtre');
       jpRendreParties();
     });
@@ -5587,6 +5717,18 @@ function jpBrancher(){
   });
 
   jpEl('jp-btn-valider').addEventListener('click', jpRepondre);
+  // Toucher « Valider » ne doit pas prendre le clavier au champ : il se
+  // refermerait a chaque essai. Les deux fleches de l'image, de meme.
+  ['jp-btn-valider', 'jp-prec', 'jp-suiv'].forEach(function(id){
+    jpEl(id).addEventListener('mousedown', function(ev){ ev.preventDefault(); });
+  });
+  // Le plateau suit le clavier du telephone (cf. jpMajMode).
+  jpEl('jp-reponse').addEventListener('focus', jpMajMode);
+  jpEl('jp-reponse').addEventListener('blur', function(){ setTimeout(jpMajMode, 60); });
+  if(window.visualViewport){
+    window.visualViewport.addEventListener('resize', jpMajMode);
+    window.visualViewport.addEventListener('scroll', jpMajMode);
+  }
   jpEl('jp-prec').addEventListener('click', function(){ jpAllerPhoto(JP_IDX - 1); });
   jpEl('jp-suiv').addEventListener('click', function(){ jpAllerPhoto(JP_IDX + 1); });
 

@@ -24,6 +24,10 @@ var TC_TRANSLATIONS = {
     // Bandeau « une partie du jeu du photogramme est à venir » (haut de l'Index)
     jeu_bandeau_aria: "Jeu du photogramme : une partie est à venir",
     jeu_bandeau_titre: "Une partie du jeu du photogramme est à venir",
+    jeu_bandeau_aria_cours: "Jeu du photogramme : une partie est en cours, la rejoindre",
+    jeu_bandeau_titre_cours: "Une partie du jeu du photogramme est en cours",
+    jeu_bandeau_detail_cours: function(titre){ return "« " + titre + " » a commencé : il est encore temps d'y entrer."; },
+    jeu_bandeau_appel_cours: "Cliquez sur ce bandeau pour rejoindre la partie.",
     jeu_bandeau_detail: function(a){ return "« " + a[0] + " » — début le " + a[1]; },
     jeu_bandeau_appel: "Cliquez sur ce bandeau, ou sur le pictogramme « clap de cinéma » en haut de page, pour rejoindre le jeu.",
     // Notifications
@@ -960,6 +964,10 @@ var TC_TRANSLATIONS = {
     // "Upcoming game" banner for the photogram game (top of the Index page)
     jeu_bandeau_aria: "Guess the movie challenge: a game is coming up",
     jeu_bandeau_titre: "A guess the movie challenge is coming up",
+    jeu_bandeau_aria_cours: "Guess the movie challenge: a game is on, join it",
+    jeu_bandeau_titre_cours: "A guess the movie challenge is on",
+    jeu_bandeau_detail_cours: function(titre){ return "“" + titre + "” has started: there is still time to join."; },
+    jeu_bandeau_appel_cours: "Click this banner to join the game.",
     jeu_bandeau_detail: function(a){ return "“" + a[0] + "” — starts on " + a[1]; },
     jeu_bandeau_appel: "Click this banner, or the “clapperboard” icon at the top of the page, to join the game.",
     // Notifications

@@ -1265,16 +1265,21 @@ function tcClapIconSvg(){
 function tcRenderJeuBandeau(){
   var box=document.getElementById('index-jeu-bandeau');
   if(!box)return;
-  // La partie a pu commencer depuis la lecture : le bandeau s'efface alors de
-  // lui-même au tick suivant, sans nouvelle requête.
-  if(TC_JEU_A_VENIR&&Date.parse(TC_JEU_A_VENIR.debut_at)<=Date.now())TC_JEU_A_VENIR=null;
   if(!TC_JEU_A_VENIR){box.style.display='none';box.innerHTML='';return;}
   var p=TC_JEU_A_VENIR;
+  // La partie a pu commencer depuis la lecture : le bandeau passe alors de
+  // lui-même de « à venir » à « en cours » au tick suivant. On peut encore la
+  // rejoindre, et c'est même le moment où l'annonce sert le plus.
+  var enCours=Date.parse(p.debut_at)<=Date.now();
+  box.href=enCours?'photogramme.html#partie/'+encodeURIComponent(p.code):'photogramme.html';
+  var aria=enCours?'jeu_bandeau_aria_cours':'jeu_bandeau_aria';
+  box.setAttribute('data-i18n-aria',aria);
+  box.setAttribute('aria-label',t(aria));
   box.innerHTML='<span class="jeu-bandeau-icone">'+tcClapIconSvg()+'</span>'
     +'<span class="jeu-bandeau-texte">'
-      +'<span class="jeu-bandeau-titre">'+escapeHtml(t('jeu_bandeau_titre'))+'</span>'
-      +'<span class="jeu-bandeau-detail">'+escapeHtml(t('jeu_bandeau_detail',[p.titre||'',tcDateHeure(p.debut_at)]))+'</span>'
-      +'<span class="jeu-bandeau-appel">'+escapeHtml(t('jeu_bandeau_appel'))+'</span>'
+      +'<span class="jeu-bandeau-titre">'+escapeHtml(t(enCours?'jeu_bandeau_titre_cours':'jeu_bandeau_titre'))+'</span>'
+      +'<span class="jeu-bandeau-detail">'+escapeHtml(enCours?t('jeu_bandeau_detail_cours',p.titre||''):t('jeu_bandeau_detail',[p.titre||'',tcDateHeure(p.debut_at)]))+'</span>'
+      +'<span class="jeu-bandeau-appel">'+escapeHtml(t(enCours?'jeu_bandeau_appel_cours':'jeu_bandeau_appel'))+'</span>'
     +'</span>';
   box.style.display='';
 }
@@ -1282,20 +1287,30 @@ function tcRenderJeuBandeau(){
 // `annulee` peut valoir false ou null selon les parties : on écarte donc les
 // parties annulées par « not.is.true » plutôt que par une égalité à false,
 // qui laisserait de côté celles dont la colonne est vide.
+//
+// Une partie est finie à `cloture_at` si elle a été close, à `fin_at` sinon.
+// La base trie par départ : la partie en cours vient donc avant la suivante.
 function tcChargerJeuAVenir(){
   if(typeof TC_SB==='undefined'||!TC_SB)return;
   Promise.resolve(
-    TC_SB.from('jeu_sessions').select('id,code,titre,debut_at')
+    TC_SB.from('jeu_sessions').select('id,code,titre,debut_at,cloture_at')
       .eq('publiee',true).not('annulee','is',true)
-      .gt('debut_at',new Date().toISOString())
-      .order('debut_at',{ascending:true}).limit(1)
+      .gt('fin_at',new Date().toISOString())
+      .order('debut_at',{ascending:true}).limit(20)
   ).then(function(res){
-    if(!res||res.error||!res.data||!res.data.length)return;
-    TC_JEU_A_VENIR=res.data[0];
+    if(!res||res.error||!res.data)return;
+    TC_JEU_A_VENIR=res.data.filter(function(p){
+      return !p.cloture_at||Date.parse(p.cloture_at)>Date.now();
+    })[0]||null;
     tcRenderJeuBandeau();
   }).catch(function(){ /* sans bandeau, l'Index reste celui d'avant */ });
 }
 tcChargerJeuAVenir();
+// Relue toutes les deux minutes : une partie close doit quitter l'Index, une
+// partie publiée entre-temps doit y entrer.
+setInterval(function(){
+  if(document.visibilityState==='visible')tcChargerJeuAVenir();
+},120000);
 
 function loadAllCineastes(offset,pageSize){
   return tcLoadAllCineastes(TC_SB,offset,pageSize);
