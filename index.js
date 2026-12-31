@@ -6374,12 +6374,13 @@ function renderCourantTimeline(el,keys){
   // est toujours en place, il n'y a rien a refaire.
   var langue=document.documentElement.getAttribute('lang')||'fr';
   var signature=langue+'|'+keys.join(',');
-  if(signature===_tcFriseSignature&&el.children.length)return;
+  if(signature===_tcFriseSignature&&el.children.length===keys.length)return;
   _tcFriseSignature=signature;
 
   el.className='courants-timeline is-miroir';
   var prevDebut={courant:null,categorie:null};
-  var ligneHtml=function(k){
+  var html='';
+  keys.forEach(function(k){
     var estCategorie=tcCourantType(Number(k))==='categorie';
     var cote=estCategorie?'categorie':'courant';
     var flag=tcCourantFlagHtml(Number(k),'ranking-flag');
@@ -6389,7 +6390,7 @@ function renderCourantTimeline(el,keys){
     var debutHtml=(debut!==''&&debut===prevDebut[cote])?'':debut;
     prevDebut[cote]=debut;
     var famille=escapeHtml(t(estCategorie?'ranking_famille_categorie':'ranking_famille_courant'));
-    return '<div class="courant-tl-item'+(estCategorie?'':' is-droite')+'" data-courant="'+escapeHtml(String(k))+'">'
+    html+='<div class="courant-tl-item'+(estCategorie?'':' is-droite')+'" data-courant="'+escapeHtml(String(k))+'">'
       +'<div class="courant-tl-year">'+debutHtml+'</div>'
       +'<div class="courant-tl-dot'+(estCategorie?'':' is-courant')+'" title="'+famille+'"></div>'
       +'<div class="courant-tl-content">'
@@ -6397,26 +6398,7 @@ function renderCourantTimeline(el,keys){
         +yearsHtml
       +'</div>'
     +'</div>';
-  };
-  // MÊME ANNÉE DE DÉBUT, MÊME LIGNE. Une catégorie et un courant nés la même
-  // année partagent leur ligne, points côte à côte sur l'axe. S'il y en a
-  // plusieurs, ils s'apparient dans l'ordre du tri ; ceux qui restent seuls
-  // gardent leur propre ligne. Une entrée sans année ne s'apparie jamais.
-  var html='',i=0;
-  while(i<keys.length){
-    var an=((_TC_COURANTS_CACHE&&_TC_COURANTS_CACHE[keys[i]])||{}).annee_debut||null;
-    var cats=[],cours=[],j=i;
-    do{
-      (tcCourantType(Number(keys[j]))==='categorie'?cats:cours).push(keys[j]);
-      j++;
-    }while(an&&j<keys.length&&((_TC_COURANTS_CACHE[keys[j]]||{}).annee_debut===an));
-    var paires=Math.min(cats.length,cours.length);
-    for(var p=0;p<paires;p++){
-      html+='<div class="courant-tl-paire">'+ligneHtml(cats[p])+ligneHtml(cours[p])+'</div>';
-    }
-    html+=cats.slice(paires).concat(cours.slice(paires)).map(ligneHtml).join('');
-    i=j;
-  }
+  });
   el.innerHTML=html;
 
   // Un seul ecouteur, pose une fois pour toutes : il survit aux
