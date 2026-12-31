@@ -139,6 +139,12 @@ function makeLocalAvatar(n, initiale, taille){
   var isInvite = hash.includes('type=invite') || hash.includes('type=recovery')
     || search.includes('type=invite') || search.includes('type=recovery')
     || hash.includes('type=signup') || search.includes('type=signup');
+  var lienInscription = hash.includes('type=signup') || search.includes('type=signup');
+  // Lien reçu par courriel expiré ou déjà utilisé : on le dit, au lieu de
+  // montrer un écran de connexion muet.
+  if(hash.includes('error_code=otp_expired') || search.includes('error_code=otp_expired')){
+    showError(t('ins_err_lien'));
+  }
 
   // Personnaliser le message de chargement si on connaît déjà le nom
   var knownName = null;
@@ -178,6 +184,9 @@ function makeLocalAvatar(n, initiale, taille){
     // désigne tout autre chose : quelqu'un qui arrive par un lien d'invitation
     // envoyé par courriel, et à qui l'on demande de choisir un mot de passe.)
     if(tcEstInvite(session)) session = null;
+    // Inscrit depuis le site, et de retour par le lien de confirmation : son
+    // mot de passe est déjà choisi, on ne le lui redemande pas.
+    if(session && lienInscription && estInscritSurLeSite(session.user)) isInvite = false;
     // Session initiale
     if(event === 'INITIAL_SESSION'){
       if(session && isInvite){
@@ -253,6 +262,141 @@ async function sendPasswordReset(){
   }
 }
 
+// ── INSCRIPTION ──────────────────────────────────────────────
+// 1. le formulaire crée le compte Supabase, qui envoie un lien de confirmation ;
+// 2. au retour par ce lien, onLogin ne trouve pas de fiche et appelle
+//    creerFiche : la base (fonction tc_inscription_creer) crée la fiche, sans
+//    aucun droit d'administration ;
+// 3. si le nom a été pris entre-temps, on en redemande un.
+// Le nom voyage dans les métadonnées du compte (tc_nom), où il marque aussi
+// les comptes nés sur le site, à distinguer des invitations.
+function estInscritSurLeSite(user){
+  return !!(user && user.user_metadata && user.user_metadata.tc_nom);
+}
+
+function nettoyerNom(nom){
+  return String(nom || '').normalize('NFC').replace(/[‘’ʼ]/g, "'").replace(/\s+/g, ' ').trim();
+}
+
+// Mêmes règles que la base, pour les annoncer avant l'envoi du courriel.
+function nomValide(nom){
+  return nom.length >= 2 && nom.length <= 32
+    && /^[\p{L}\p{N} '.-]+$/u.test(nom) && /[a-z]/i.test(nom.normalize('NFD'));
+}
+
+function messageDans(id, texte){
+  var el = document.getElementById(id);
+  el.textContent = texte;
+  el.style.display = texte ? 'block' : 'none';
+}
+
+function erreurFiche(error){
+  if(error.code === '23505') return t('ins_err_nom_pris');
+  if(error.code === '22023') return t('ins_err_nom');
+  return friendlyError(error);
+}
+
+function erreurInscription(error){
+  var code = error.code || '';
+  if(code === 'user_already_exists' || code === 'email_exists') return t('ins_err_existe');
+  if(code === 'weak_password') return t('ins_err_pwd_faible');
+  if(code === 'email_address_invalid' || code === 'validation_failed') return t('ins_err_email');
+  if(error.status === 429) return t('ins_err_trop');
+  // Réglage d'envoi des courriels côté Supabase, ou inscriptions fermées.
+  if(code === 'email_address_not_authorized' || code === 'signup_disabled' || error.status === 500) return t('ins_err_envoi');
+  return friendlyError(error);
+}
+
+function montrerInscription(oui){
+  document.getElementById('section-login').style.display = oui ? 'none' : 'block';
+  document.getElementById('section-inscription').style.display = oui ? 'block' : 'none';
+  if(oui){
+    document.getElementById('ins-form').style.display = '';
+    messageDans('ins-error', '');
+    messageDans('ins-msg', '');
+    document.getElementById('ins-nom').focus();
+  }
+}
+
+async function inscrire(){
+  var nom = nettoyerNom(document.getElementById('ins-nom').value);
+  var champEmail = document.getElementById('ins-email');
+  var email = champEmail.value.trim();
+  var pwd = document.getElementById('ins-password').value;
+  var btn = document.getElementById('btn-inscription');
+  var refus = '';
+  if(!nom || !email || !pwd) refus = t('ins_err_champs');
+  else if(!nomValide(nom)) refus = t('ins_err_nom');
+  else if(!champEmail.checkValidity()) refus = t('ins_err_email');
+  else if(pwd.length < 8) refus = t('sp_pwd_min');
+  else if(pwd !== document.getElementById('ins-confirm').value) refus = t('sp_pwd_match');
+  messageDans('ins-error', refus);
+  if(refus || btn.disabled) return;
+
+  btn.disabled = true;
+  btn.textContent = t('ins_en_cours');
+  try{
+    var libre = await tcWithRetryTimeout(function(){ return sb.rpc('jeu_pseudo_libre', { p_pseudo: nom }); });
+    if(libre.error){ messageDans('ins-error', friendlyError(libre.error)); return; }
+    if(libre.data === false){ messageDans('ins-error', t('ins_err_nom_pris')); return; }
+
+    var res = await sb.auth.signUp({
+      email: email,
+      password: pwd,
+      options: {
+        data: { tc_nom: nom },
+        emailRedirectTo: window.location.origin + window.location.pathname
+      }
+    });
+    if(res.error){ messageDans('ins-error', erreurInscription(res.error)); return; }
+    // Email déjà inscrit : Supabase répond sans erreur, mais sans identité.
+    var u = res.data && res.data.user;
+    if(u && u.identities && !u.identities.length){ messageDans('ins-error', t('ins_err_existe')); return; }
+
+    document.getElementById('ins-password').value = '';
+    document.getElementById('ins-confirm').value = '';
+    document.getElementById('ins-form').style.display = 'none';
+    messageDans('ins-msg', t('ins_envoye', email));
+  }catch(err){
+    messageDans('ins-error', friendlyError(err));
+  }finally{
+    btn.disabled = false;
+    btn.textContent = t('ins_btn');
+  }
+}
+
+// Un seul appel à la fois : Supabase signale parfois deux fois la même connexion.
+var ficheEnCours = false;
+async function creerFiche(user, nom){
+  if(ficheEnCours) return;
+  ficheEnCours = true;
+  var btn = document.getElementById('btn-nom');
+  btn.disabled = true;
+  var error = null;
+  try{
+    var res = await tcWithRetryTimeout(function(){ return sb.rpc('tc_inscription_creer', { p_nom: nettoyerNom(nom) }); });
+    error = res.error;
+  }catch(err){ error = err; }
+  btn.disabled = false;
+  ficheEnCours = false;
+  if(!error){ await onLogin(user); return; }
+  document.getElementById('section-login').style.display = 'none';
+  document.getElementById('section-nom').style.display = 'block';
+  document.getElementById('nom-choisi').value = nom;
+  messageDans('nom-error', erreurFiche(error));
+}
+
+document.getElementById('btn-vers-inscription').addEventListener('click', function(){ montrerInscription(true); });
+document.getElementById('btn-vers-connexion').addEventListener('click', function(){ montrerInscription(false); });
+document.getElementById('ins-form').addEventListener('submit', function(e){ e.preventDefault(); inscrire(); });
+document.getElementById('nom-form').addEventListener('submit', function(e){
+  e.preventDefault();
+  var nom = nettoyerNom(document.getElementById('nom-choisi').value);
+  if(!nomValide(nom)){ messageDans('nom-error', t('ins_err_nom')); return; }
+  messageDans('nom-error', '');
+  if(currentUser) creerFiche(currentUser, nom);
+});
+
 function formatPrenom(displayName){
   if(!displayName) return '';
   var prenom = displayName.split(' ')[0];
@@ -270,6 +414,13 @@ async function onLogin(user){
   });
 
   if(error || !data){
+    // Inscrit depuis le site : son email est confirmé, sa fiche reste à créer.
+    // PGRST116 = « aucune ligne » ; toute autre erreur est une panne, pas une
+    // absence de fiche.
+    if(estInscritSurLeSite(user) && (!error || error.code === 'PGRST116')){
+      await creerFiche(user, user.user_metadata.tc_nom);
+      return;
+    }
     // Vérifier si c'est un compte invité récent (email confirmé très récemment = premier login)
     var confirmedAt = user.email_confirmed_at ? new Date(user.email_confirmed_at).getTime() : 0;
     var now = Date.now();
@@ -291,6 +442,8 @@ async function onLogin(user){
 
   // Afficher l'interface
   document.getElementById('section-login').style.display = 'none';
+  document.getElementById('section-inscription').style.display = 'none';
+  document.getElementById('section-nom').style.display = 'none';
   document.getElementById('section-submit').style.display = 'block';
   tcEnteteMembre({ nom: data.display_name, avatar: data.avatar_url || null, admin: data.is_admin });
   if(location.hash !== '#mon-profil') history.pushState(null, '', '#mon-profil');
@@ -310,6 +463,8 @@ function onLogout(){
   try{ localStorage.removeItem('tc-display-name'); }catch(e){}
   document.getElementById('section-loading').style.display = 'none';
   document.getElementById('section-login').style.display = 'block';
+  document.getElementById('section-inscription').style.display = 'none';
+  document.getElementById('section-nom').style.display = 'none';
   document.getElementById('section-submit').style.display = 'none';
   tcEnteteMembre(null);
   tcOublierMembre();

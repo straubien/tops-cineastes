@@ -2535,6 +2535,12 @@ html.tc-entre.tc-fiche-ouverte { scrollbar-gutter: auto; }
     text-align: left;
   }
   .courants-timeline.is-miroir .courant-tl-item.is-droite .courant-tl-name { justify-content: flex-start; }
+  /* Une categorie et un courant de meme annee de debut : une seule ligne,
+     chacun dans sa moitie, les deux points cote a cote sur l'axe. */
+  .courants-timeline.is-miroir .courant-tl-paire { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .courants-timeline.is-miroir .courant-tl-paire .courant-tl-item { padding-right: 0; padding-left: 0; }
+  .courants-timeline.is-miroir .courant-tl-paire .courant-tl-dot { left: auto; right: 1px; margin-left: 0; }
+  .courants-timeline.is-miroir .courant-tl-paire .is-droite .courant-tl-dot { left: 3px; right: auto; }
 }
 
 /* ── PAGE PROFIL CONTRIBUTEUR ────────────────────────────────── */

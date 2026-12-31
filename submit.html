@@ -289,7 +289,47 @@ body { background: var(--bg); color: var(--text); font-family: var(--font); min-
       <div class="login-error" id="login-error" style="display:none"></div>
       <button type="button" id="btn-forgot" style="font-family:var(--font);font-size:14px;font-style:italic;color:var(--brun);background:none;border:none;cursor:pointer;text-decoration:underline;margin-top:6px;" data-i18n="forgot_btn">Mot de passe oublié ?</button>
       <div id="forgot-msg" style="display:none;font-size:14px;font-style:italic;color:var(--vert);margin-top:6px;"></div>
+      <button type="button" class="btn-secondary" id="btn-vers-inscription" style="margin-top:14px" data-i18n="ins_creer">Créer un compte</button>
     </div>
+  </div>
+</div>
+
+<!-- INSCRIPTION -->
+<div id="section-inscription" style="display:none">
+  <div class="login-wrap">
+    <div class="login-title" data-i18n="ins_creer">Créer un compte</div>
+    <div class="login-sub" data-i18n="ins_sub">Rejoignez les cinéphiles du site</div>
+    <form class="login-form" id="ins-form" novalidate>
+      <input type="text" id="ins-nom" maxlength="32" placeholder="Prénom NOM ou pseudo" aria-label="Prénom NOM ou pseudo" autocomplete="name" data-i18n-ph="ins_nom_ph" data-i18n-aria="ins_nom_ph">
+      <div style="font-size:15px;font-style:italic;color:var(--brun)" data-i18n="ins_nom_note">Ce nom sera public.</div>
+      <input type="email" id="ins-email" placeholder="Votre adresse email" aria-label="Votre adresse email" autocomplete="email" data-i18n-ph="login_email_ph" data-i18n-aria="login_email_ph">
+      <div class="pwd-wrap">
+        <input type="password" id="ins-password" placeholder="Mot de passe (8 caractères minimum)" aria-label="Mot de passe (8 caractères minimum)" autocomplete="new-password" data-i18n-ph="ins_pwd_ph" data-i18n-aria="ins_pwd_ph">
+        <button type="button" class="pwd-toggle" data-for="ins-password" data-i18n-title="titre_voir_masquer" title="Voir/masquer">&#128065;</button>
+      </div>
+      <div class="pwd-wrap">
+        <input type="password" id="ins-confirm" placeholder="Confirmer le mot de passe" aria-label="Confirmer le mot de passe" autocomplete="new-password" data-i18n-ph="setpwd_confirm_ph" data-i18n-aria="setpwd_confirm_ph">
+        <button type="button" class="pwd-toggle" data-for="ins-confirm" data-i18n-title="titre_voir_masquer" title="Voir/masquer">&#128065;</button>
+      </div>
+      <button type="submit" class="btn-primary" id="btn-inscription" data-i18n="ins_btn">Créer mon compte</button>
+      <a href="confidentialite.html" style="font-size:14px;font-style:italic;color:var(--brun)" data-i18n="ins_confidentialite">Ce que le site fait de vos données</a>
+    </form>
+    <div class="login-error" id="ins-error" role="alert" style="display:none"></div>
+    <div id="ins-msg" role="status" style="display:none;font-size:18px;line-height:1.5;color:var(--vert)"></div>
+    <button type="button" id="btn-vers-connexion" style="font-family:var(--font);font-size:14px;font-style:italic;color:var(--brun);background:none;border:none;cursor:pointer;text-decoration:underline;margin-top:16px;" data-i18n="ins_deja">Déjà un compte ? Se connecter</button>
+  </div>
+</div>
+
+<!-- NOM DÉJÀ PRIS : l'email est confirmé, il ne manque qu'un nom libre -->
+<div id="section-nom" style="display:none">
+  <div class="login-wrap">
+    <div class="login-title" data-i18n="ins_nom_titre">Choisissez votre nom</div>
+    <div class="login-sub" data-i18n="ins_nom_sub">Dernière étape avant votre profil</div>
+    <form class="login-form" id="nom-form" novalidate>
+      <input type="text" id="nom-choisi" maxlength="32" placeholder="Prénom NOM ou pseudo" aria-label="Prénom NOM ou pseudo" autocomplete="name" data-i18n-ph="ins_nom_ph" data-i18n-aria="ins_nom_ph">
+      <button type="submit" class="btn-primary" id="btn-nom" data-i18n="setpwd_btn">Valider</button>
+    </form>
+    <div class="login-error" id="nom-error" role="alert" style="display:none"></div>
   </div>
 </div>
 
