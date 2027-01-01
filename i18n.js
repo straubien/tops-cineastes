@@ -371,6 +371,8 @@ var TC_TRANSLATIONS = {
     ranking_mode_ratio: "Ratio films/tops",
     ratio_in_ranking: "films/top",
     occurrences_in_ranking: "cinéastes",
+    courant_vue_liste: "Liste",
+    courant_vue_portraits: "Portraits",
     courant_sort_age: "Ordre chronologique",
     courant_sort_alpha: "Alphabétique",
     // Dynamique – fonctions ou chaînes
@@ -1278,6 +1280,8 @@ var TC_TRANSLATIONS = {
     ranking_mode_ratio: "Films/tops ratio",
     ratio_in_ranking: "films/top",
     occurrences_in_ranking: "filmmakers",
+    courant_vue_liste: "List",
+    courant_vue_portraits: "Portraits",
     courant_sort_age: "Oldest first",
     courant_sort_alpha: "Alphabetical",
     // Dynamique

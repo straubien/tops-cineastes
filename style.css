@@ -5060,10 +5060,17 @@ li.tc-nc-sep:not(:first-child) { border-top: 0.5px solid var(--border-dark,#d0c8
 .pp-note, .cmp-note { font-size: 16px; }
 
 /* Fiche d'un courant ou d'une catégorie */
-.fiche:has(.courant-fiche-header) { max-width: 860px; }
+.fiche:has(.courant-mur) { max-width: 860px; }
 .courant-mur { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1.7rem 1.1rem; padding: 0.6rem 1.8rem 2.2rem; }
 .courant-mur .mt-vignette { content-visibility: auto; contain-intrinsic-size: auto 210px; }
 .courant-mur .mt-portrait { background: var(--bg-subtle); }
+.courant-commandes { display: flex; flex-wrap: wrap; gap: 10px 16px; margin: 0 1.8rem 0.8rem; }
+.courant-commandes .ranking-toggle { margin: 0; }
+/* Le nom puis le prénom. Un nom trop long est réduit par tcAjusterNomsFamille
+   (index.js) : il ne se coupe donc jamais au milieu d'un mot. */
+.nom-famille, .nom-prenom { display: block; }
+.nom-famille { font-weight: 700; overflow-wrap: normal; }
+.courant-liste { margin-top: 1rem; }
 
 
 
@@ -5122,6 +5129,7 @@ li.tc-nc-sep:not(:first-child) { border-top: 0.5px solid var(--border-dark,#d0c8
   #page-profil .profil-autres-grid .mt-vignette-nom { font-size: min(12.5px, 3.2vw); }
   #page-profil .profil-presentation-text { font-size: 20px; }
   .courant-mur { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.4rem 0.8rem; padding: 0.6rem 1.2rem 2rem; }
+  .courant-commandes { margin: 0 1.2rem 0.8rem; }
   .compare-avatar, .compare-avatar-placeholder { width: 76px; height: 76px; }
   .compare-score-ring { width: 88px; height: 88px; }
   .compare-score-ring span { width: 72px; height: 72px; font-size: 22px; }

@@ -4228,6 +4228,9 @@ function tcMemoriserDefilementFiche(){
   var copie = {};
   Object.keys(d).forEach(function(k){ copie[k] = d[k]; });
   copie.y = ov.scrollTop;
+  // Une fiche courant retient aussi son affichage et son classement : sans
+  // eux, le defilement releve ne correspondrait plus a la meme liste.
+  if(d.t === 'cour'){ copie.vue = COURANT_DETAIL_VUE; copie.tri = COURANT_DETAIL_SORT; }
   try{ history.replaceState({fiche: copie}, '', location.href); }catch(e){}
 }
 
@@ -4278,7 +4281,7 @@ function tcRestituerFiche(d){
     }
     else if(d.t === 'tops')  showImportedPanel(d.c);
     else if(d.t === 'phile') openContribDetail(d.c);
-    else if(d.t === 'cour')  openCourantDetail(d.c);
+    else if(d.t === 'cour')  openCourantDetail(d.c, d.vue, d.tri);
     else if(d.t === 'theme') openFicheThematique(d.c);
     else return false;
   } catch(err){
@@ -6144,6 +6147,8 @@ function tcCourantDetailBirthYear(c){
 // Sélecteur de tri de la fiche courant/catégorie : 'age' (par défaut, du
 // plus vieux au plus jeune) ou 'alpha' (ordre alphabétique).
 var COURANT_DETAIL_SORT='age';
+// Affichage des cinéastes : 'liste' (par défaut) ou 'portraits'.
+var COURANT_DETAIL_VUE='liste';
 var _courantDetailCineastes=null;
 function tcSortCourantDetailList(list){
   var sorted=list.slice();
@@ -6161,6 +6166,72 @@ function tcSortCourantDetailList(list){
   }
   return sorted;
 }
+// ── LE NOM SUR UNE LIGNE, LE PRÉNOM SUR LA SUIVANTE ─────────────────────
+// Pour l'affichage « Portraits » ; la liste garde « NOM, Prénom » (formatNom).
+// Trois formes existent en base : « NOM, Prénom » (et « NOM, Prénom & Prénom »
+// pour une fratrie), un nom seul, et « NOM & NOM » pour un duo — chacun des
+// deux noms prend alors sa propre ligne.
+function tcNomDeuxLignesHtml(nom){
+  nom=tcNomNu(nom);
+  var i=nom.indexOf(',');
+  var familles=(i===-1?nom:nom.slice(0,i)).split(' & ');
+  var prenom=i===-1?'':nom.slice(i+1).trim();
+  return familles.map(function(f,k){
+    return '<b class="nom-famille">'+escapeHtml(f.trim())+(k<familles.length-1?'\u00a0&amp;':'')+'</b>';
+  }).join(' ')+(prenom?' <span class="nom-prenom">'+escapeHtml(prenom)+'</span>':'');
+}
+// La largeur qu'il faut à un nom de famille : celle du nom entier s'il est
+// simple ; s'il est composé, celle de la plus longue de ses deux lignes, à la
+// meilleure coupure possible (une espace, ou après un trait d'union).
+function tcLargeurNomFamille(texte,mesurer){
+  var largeur=mesurer(texte);
+  var re=/[ -]/g,m;
+  while((m=re.exec(texte))){
+    var debut=texte.slice(0,m.index+(m[0]==='-'?1:0)),fin=texte.slice(m.index+1);
+    if(debut&&fin)largeur=Math.min(largeur,Math.max(mesurer(debut),mesurer(fin)));
+  }
+  return largeur;
+}
+// Réduit la police des seuls noms de famille qui débordent, et juste assez
+// pour qu'ils tiennent. Sans effet tant que la fiche n'est pas visible.
+var _tcMesureNoms=null;
+function tcAjusterNomsFamille(racine){
+  var noms=racine?Array.prototype.slice.call(racine.querySelectorAll('.nom-famille')):[];
+  if(!noms.length||!racine.clientWidth)return;
+  noms.forEach(function(el){ if(el.style.fontSize)el.style.fontSize=''; });
+  if(!_tcMesureNoms)_tcMesureNoms=document.createElement('canvas').getContext('2d');
+  if(!_tcMesureNoms)return;
+  var style=getComputedStyle(noms[0]),corps=parseFloat(style.fontSize);
+  _tcMesureNoms.font=style.fontWeight+' '+style.fontSize+' '+style.fontFamily;
+  var mesurer=function(s){ return _tcMesureNoms.measureText(s).width; };
+  // Toutes les lectures d'abord, les écritures ensuite : une seule mise en page.
+  var corpsVoulus=noms.map(function(el){
+    // Une vignette hors de l'écran n'est pas mise en page (content-visibility) :
+    // on lit donc la largeur de la vignette, que le nom occupe en entier.
+    var dispo=el.closest('.mt-vignette').clientWidth-1;
+    var voulu=tcLargeurNomFamille(el.textContent,mesurer);
+    return dispo>0&&voulu>dispo?Math.floor(corps*dispo/voulu*10)/10:0;
+  });
+  noms.forEach(function(el,k){ if(corpsVoulus[k])el.style.fontSize=corpsVoulus[k]+'px'; });
+}
+// Refait l'ajustement quand la largeur de la fiche change, et quand la police
+// du site finit d'arriver.
+var _tcSuiviNoms=null;
+function tcSuivreNomsFamille(container){
+  if(_tcSuiviNoms){ _tcSuiviNoms.disconnect(); _tcSuiviNoms=null; }
+  if(typeof window.ResizeObserver==='function'){
+    var largeur=container.clientWidth;
+    _tcSuiviNoms=new window.ResizeObserver(function(){
+      if(container.clientWidth===largeur)return;
+      largeur=container.clientWidth;
+      tcAjusterNomsFamille(container);
+    });
+    _tcSuiviNoms.observe(container);
+  }
+  if(document.fonts&&document.fonts.status!=='loaded'){
+    document.fonts.ready.then(function(){ if(container.isConnected)tcAjusterNomsFamille(container); });
+  }
+}
 function renderCourantDetailList(){
   var container=document.getElementById('contrib-detail-list');
   if(!container||!_courantDetailCineastes)return;
@@ -6170,16 +6241,41 @@ function renderCourantDetailList(){
       btn.classList.toggle('active',btn.getAttribute('data-mode')===COURANT_DETAIL_SORT);
     });
   }
+  var vues=document.getElementById('courant-detail-vue-toggle');
+  if(vues){
+    vues.querySelectorAll('.ranking-toggle-btn').forEach(function(btn){
+      btn.classList.toggle('active',btn.getAttribute('data-mode')===COURANT_DETAIL_VUE);
+    });
+  }
+  if(COURANT_DETAIL_VUE==='liste'){
+    container.className='cineaste-list courant-liste';
+    container.innerHTML='';
+    tcSortCourantDetailList(_courantDetailCineastes).forEach(function(c){
+      var dates=formatDates(c);
+      var row=document.createElement('div');
+      row.className='cineaste-row';
+      row.innerHTML='<div class="c-bar"></div>'
+        +'<div class="c-info"><span class="c-name">'+formatNom(c.nom)+'</span>'
+        +(dates?'<span class="c-dates">'+dates+'</span>':'')+'</div>';
+      tcRendreActivable(row,function(){
+        closeFiche(true);
+        openFiche(c);
+      });
+      container.appendChild(row);
+    });
+    return;
+  }
   container.className='courant-mur';
   container.innerHTML=tcSortCourantDetailList(_courantDetailCineastes).map(function(c){
     var dates=formatDates(c);
     return '<button type="button" class="mt-vignette" data-action="portrait-fiche" data-cineaste="'+escapeHtml(c.nom)+'">'
       +tcPortraitMurHtml(c.nom,185)
-      +'<span class="mt-vignette-nom">'+formatNom(c.nom)+'</span>'
+      +'<span class="mt-vignette-nom">'+tcNomDeuxLignesHtml(c.nom)+'</span>'
       +(dates?'<span class="mt-vignette-meta">'+dates+'</span>':'')
     +'</button>';
   }).join('');
   tcCablerPortraits(container);
+  tcAjusterNomsFamille(container);
 }
 
 // ── LES ETIQUETTES DE COURANT MENENT A LA FICHE DU COURANT ──────────────
@@ -6212,12 +6308,15 @@ function tcActiverEtiquettesCourant(racine){
   });
 }
 
-function openCourantDetail(courantId){
+// `vue` et `tri` ne sont fournis qu'au Retour, pour rouvrir la fiche telle
+// qu'on l'avait laissée (cf. tcRestituerFiche).
+function openCourantDetail(courantId,vue,tri){
   var courant=tcCourantLabel(courantId);
   var cin=DATA.cineastes.filter(function(c){
     return tcCourantIds(c).indexOf(courantId)!==-1;
   });
-  COURANT_DETAIL_SORT='age';
+  COURANT_DETAIL_SORT=tri||'age';
+  COURANT_DETAIL_VUE=vue||'liste';
   _courantDetailCineastes=cin;
   var courFlagInner=tcCourantFlagHtml(courantId,'fiche-flag');
   var courFlagsHtml=courFlagInner?('<div class="fiche-flags">'+courFlagInner+'</div>'):'';
@@ -6246,15 +6345,25 @@ function openCourantDetail(courantId){
     // tcPosePresentation, qui cree un <p> par paragraphe.
     +'<div class="fiche-presentation" id="courant-presentation" data-courant="'+escapeHtml(String(courantId))+'" hidden></div>'
     +'<div class="fiche-section" style="margin:1.2rem 1.8rem 0.5rem">'+t('cin_classes')+'</div>'
-    +'<div id="courant-detail-sort-toggle" class="ranking-toggle" style="margin:0 1.8rem 0.8rem">'
+    +'<div class="courant-commandes">'
+    +'<div id="courant-detail-vue-toggle" class="ranking-toggle">'
+      +'<button type="button" class="ranking-toggle-btn" data-action="courant-detail-vue" data-mode="liste" data-i18n="courant_vue_liste">'+t('courant_vue_liste')+'</button>'
+      +'<button type="button" class="ranking-toggle-btn" data-action="courant-detail-vue" data-mode="portraits" data-i18n="courant_vue_portraits">'+t('courant_vue_portraits')+'</button>'
+    +'</div>'
+    +'<div id="courant-detail-sort-toggle" class="ranking-toggle">'
       +'<button type="button" class="ranking-toggle-btn" data-action="courant-detail-sort" data-mode="age" data-i18n="courant_sort_age">'+t('courant_sort_age')+'</button>'
       +'<button type="button" class="ranking-toggle-btn" data-action="courant-detail-sort" data-mode="alpha" data-i18n="courant_sort_alpha">'+t('courant_sort_alpha')+'</button>'
+    +'</div>'
     +'</div>'
     +'<div id="contrib-detail-list"></div>';
 
   renderCourantDetailList();
   tcRemplirPresentationCourant(courantId);
   tcOuvrirOverlay(courant, null, {t:'cour', c:courantId});
+  // La fiche est visible : les noms ont enfin une largeur à mesurer.
+  var noms=document.getElementById('contrib-detail-list');
+  tcAjusterNomsFamille(noms);
+  tcSuivreNomsFamille(noms);
 }
 
 // LE TEXTE DE PRESENTATION DU COURANT, sous le header de sa fiche.
@@ -7777,6 +7886,10 @@ document.addEventListener('click',function(e){
       break;
     case 'courant-detail-sort':
       COURANT_DETAIL_SORT=el.getAttribute('data-mode')||'age';
+      renderCourantDetailList();
+      break;
+    case 'courant-detail-vue':
+      COURANT_DETAIL_VUE=el.getAttribute('data-mode')||'liste';
       renderCourantDetailList();
       break;
     case 'frise-vue':
